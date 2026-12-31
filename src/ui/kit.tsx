@@ -1,6 +1,6 @@
 /** Interface kit. Screens are built only from these pieces, so everything looks and behaves the same. */
 import {createContext, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
-import type {Status} from '../db/types'; import {calc} from '../domain/engine'; import {dec, mm, fmt, second} from './format'; import {SIZES, DN} from '../data/tables';
+import type {Status} from '../db/types'; import {calc} from '../domain/engine'; import {dec, mm, fmt, second} from './format'; import {getSettings} from './settings'; import {SIZES, DN} from '../data/tables';
 
 // ---- layout
 export function Page({title, sub, up, children}: {title: string; sub?: ReactNode; /** where Back goes */ up?: string; children: ReactNode}) {
@@ -46,21 +46,28 @@ export const Text = ({label, value, onChange, area, placeholder, hint, type = 't
 export const Pick = ({label, value, options, onChange, none}: {label: string; value: string; options: [string, string][]; onChange: (v: string) => void; none?: string}) => <label className="field"><span>{label}</span><select value={value} onChange={e => onChange(e.target.value)}>{none != null && <option value="">{none}</option>}{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>;
 
 const FR = ['1/16','1/8','3/16','1/4','5/16','3/8','7/16','1/2','9/16','5/8','11/16','3/4','13/16','7/8','15/16'];
+const BARE = /^-?(\d+\.?\d*|\.\d+)$/;
 /** Glove keypad. len = feet, inches, fractions or mm. num = signed decimal. */
-function Keypad({label, kind, value, unit, done}: {label: string; kind: 'len' | 'num'; value: string; unit: string; done: (v: string) => void}) {
-  const ui = useUi(), [t, setT] = useState(value), fresh = useRef(true), L = kind === 'len';
-  const v = t.trim() === '' ? null : L ? calc.parseLen(t) : /^-?(\d+\.?\d*|\.\d+)$/.test(t.trim()) ? +t : null, ok = v !== null;
-  const hit = (k: string) => { const f = fresh.current; fresh.current = false; setT(t => {
-    if (FR.includes(k)) { const b = f ? '' : t; return /\d+\/\d+"?$/.test(b) ? b.replace(/\d+\/\d+"?$/, k) : /\d$/.test(b) ? b + '-' + k : b + k; }
-    switch (k) { case '⌫': return t.slice(0, -1); case 'C': return ''; case '±': return t.startsWith('-') ? t.slice(1) : '-' + t; case 'mm': return /mm$/.test(t) ? t.replace(/\s*mm$/, '') : t + ' mm'; case "' ft": return t.includes("'") ? t : t + "' "; case '– in': return t + '-'; default: return (f ? '' : t) + k; } }); };
-  const end = () => { if (t.trim() !== '' && !ok) return ui.toast('That is not a complete number yet.'); ui.close(); done(t.trim()); };
+function Keypad({label, kind, value, unit, metric, done}: {label: string; kind: 'len' | 'num'; value: string; unit: string; /** a bare length is mm, not inches */ metric: boolean; done: (v: string) => void}) {
+  const ui = useUi(), [t, setT] = useState(value), fresh = useRef(true), signed = useRef(false), L = kind === 'len';
+  // With the app set to mm, 500 means 500 mm. The unit is stored with the number, so changing the setting later cannot change what was typed.
+  const full = (x: string) => L && metric && BARE.test(x.trim()) ? `${x.trim()} mm` : x.trim();
+  const v = t.trim() === '' ? null : L ? calc.parseLen(full(t)) : /^-?(\d+\.?\d*|\.\d+)$/.test(t.trim()) ? +t : null, ok = v !== null;
+  const hit = (k: string) => {
+    // The first digit replaces the old number. Tapping ± first flips the sign and the next digit still replaces the number, so 2, ±, 5 is -5 and never -25.
+    if (k === '±') { if (fresh.current) signed.current = true; return setT(t => t.startsWith('-') ? t.slice(1) : '-' + t); }
+    const f = fresh.current, neg = signed.current; fresh.current = false; setT(t => { const start = f ? (neg && t.startsWith('-') ? '-' : '') : t;
+    if (FR.includes(k)) { const b = start; return /\d+\/\d+"?$/.test(b) ? b.replace(/\d+\/\d+"?$/, k) : /\d$/.test(b) ? b + '-' + k : b + k; }
+    switch (k) { case '⌫': return t.slice(0, -1); case 'C': return ''; case 'mm': return /mm$/.test(t) ? t.replace(/\s*mm$/, '') : t + ' mm'; case 'in': return /"$/.test(t) ? t : t.replace(/\s*mm$/, '') + '"'; case "' ft": return t.includes("'") ? t : t + "' "; case '– in': return t + '-'; default: return start + k; } }); };
+  const end = () => { if (t.trim() !== '' && !ok) return ui.toast('That is not a complete number yet.'); ui.close(); done(full(t)); };
   const keys = L ? ['7','8','9',"' ft",'4','5','6','– in','1','2','3','⌫','0','.','/','C'] : ['7','8','9','⌫','4','5','6','C','1','2','3','±','0','.'];
   return <><h2>{label}</h2><div className="lcd" aria-live="polite">{t || '\u00a0'}<small>{t.trim() === '' ? 'Enter a value' : !ok ? 'Not a complete number yet' : L ? `${calc.fmtFtIn(v!, 16)} · ${dec(v!)} · ${mm(v!)}` : unit}</small></div>
     <div className="pad">{keys.map(k => <button key={k} data-k={k} onClick={() => hit(k)}>{k}</button>)}{!L && <button className="ok" data-k="ok" onClick={end}>Done</button>}</div>
-    {L && <><div className="pad frs">{FR.map(k => <button key={k} data-k={k} onClick={() => hit(k)}>{k}</button>)}</div><div className="pad"><button className="sm" onClick={ui.close}>Cancel</button><button className="sm" data-k="mm" onClick={() => hit('mm')}>mm</button><button className="ok" data-k="ok" onClick={end}>Done</button></div></>}</>;
+    {L && <><div className="pad frs">{FR.map(k => <button key={k} data-k={k} onClick={() => hit(k)}>{k}</button>)}</div><div className="pad"><button className="sm" onClick={ui.close}>Cancel</button><button className="sm" data-k={metric ? 'in' : 'mm'} onClick={() => hit(metric ? 'in' : 'mm')}>{metric ? 'inches' : 'mm'}</button><button className="ok" data-k="ok" onClick={end}>Done</button></div></>}</>;
 }
 /** A big button showing a value; tapping opens the keypad. `value` is the text as typed; `show` is how to display it. */
-export function NumField({label, kind, value, unit = '', placeholder = 'Tap to enter', show, side, onChange}: {label: string; kind: 'len' | 'num'; value: string; unit?: string; placeholder?: string; show?: string; side?: string; onChange: (v: string) => void}) {
-  const ui = useUi(); return <div className="field"><span>{label}</span><button className={'inp' + (value === '' ? ' none' : '')} data-field={label} aria-label={`${label}: ${value === '' ? 'not entered' : show ?? value} ${unit}`} onClick={() => ui.open(<Keypad label={label} kind={kind} value={value} unit={unit} done={onChange} />)}>{value === '' ? placeholder : show ?? value}<i>{side ?? unit}</i></button></div>;
+export function NumField({label, kind, value, unit = '', placeholder = 'Tap to enter', show, side, inches, onChange}: {label: string; /** a bare number is inches here even in mm mode */ inches?: boolean; kind: 'len' | 'num'; value: string; unit?: string; placeholder?: string; show?: string; side?: string; onChange: (v: string) => void}) {
+  const ui = useUi(), metric = kind === 'len' && !inches && getSettings().units === 'mm';
+  return <div className="field"><span>{label}</span><button className={'inp' + (value === '' ? ' none' : '')} data-field={label} aria-label={`${label}: ${value === '' ? 'not entered' : show ?? value} ${unit}`} onClick={() => ui.open(<Keypad label={label} kind={kind} metric={metric} value={metric && BARE.test(value) ? value + '"' : value} unit={unit} done={onChange} />)}>{value === '' ? placeholder : show ?? value}<i>{side ?? unit}</i></button></div>;
 }
 export function useSizePicker() { const ui = useUi(); return (current: string, done: (s: string) => void, title = 'Pipe size') => ui.open(<><h2>{title}</h2><div className="sizes">{SIZES.map(s => <button key={s} aria-pressed={s === current} onClick={() => { ui.close(); done(s); }}>{s}"<small>DN {DN[s]}</small></button>)}</div><Btn onClick={ui.close}>Close</Btn></>); }

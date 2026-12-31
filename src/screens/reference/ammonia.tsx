@@ -29,7 +29,7 @@ const Settled = () => <><Section title="Has the ammonia table been checked?"><p 
 export function AmmoniaPage() {
   const s = useSettings(), elev = s.elev, v = (k: string, kind: 'press' | 'temp') => readReading(s.calc[ID]?.[k], kind)?.base ?? null;
   if (elev == null) return <Page title="R-717 ammonia" sub="Pressure, temperature, superheat and subcooling" up="#/"><TrackView refId="entry:r717" />
-    <Callout kind="confirm" title="Set the site elevation first"><p>A gauge reads against the local air, and the air is thinner higher up. At Calgary, a sea-level chart is about 2 °F (1 °C) out on the suction side.</p><p>Calgary is about 3,500 ft. Edmonton is about 2,200 ft.</p></Callout>
+    <Callout kind="confirm" title="Set the site elevation first"><p>A gauge reads against the local air, and the air is thinner higher up. At Calgary, a sea-level chart reads about 2 °F (1 °C) too warm at 25 psig, 4 to 5 °F (2.5 °C) at 0 psig, and more in a vacuum.</p><p>Calgary is about 3,500 ft. Edmonton is about 2,200 ft.</p></Callout>
     <Elevation /><SaveBar refId="entry:r717" title="R-717 ammonia" /><Settled /></Page>;
   const air = calc.atmPsia(elev), t = v('t', 'temp'), p = v('p', 'press');
   const pressureAt = (f: number): Answered => { const r = calc.satPress(f, SAT); return isRefusal(r) ? {r} : {r: null, rows: [{label: 'Saturation pressure', text: gaugeParts(r - air)[0], text2: [gaugeParts(r - air)[1], `${r.toFixed(2)} psia`].filter(Boolean).join(' · '), key_: true}]}; };

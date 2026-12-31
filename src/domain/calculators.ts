@@ -4,12 +4,12 @@
  * Missing or unusable input never becomes a number: the result is `wait` (still to be typed) or `error` (cannot be done).
  */
 import {calc, isRefusal, type Refusal} from './engine';
-import {FITTINGS, SETS, fittingTitle, pipeOf, tableEntryId, type Fitting, type Table} from '../data/tables';
+import {FITTINGS, SETS, fittingTitle, pipeOf, sizeNote, tableEntryId, type Fitting, type Table} from '../data/tables';
 
 type SetId = keyof typeof SETS;
 export type Text = Record<string, string | undefined>;
 export type Field =
-  | {k: string; label: string; kind: 'len'; placeholder?: string; preset?: string; hint?: string}
+  | {k: string; label: string; kind: 'len'; placeholder?: string; preset?: string; hint?: string; /** a bare number is always inches here, even with the app set to mm */ inches?: boolean}
   | {k: string; label: string; kind: 'num'; unit: string; placeholder?: string; hint?: string}
   | {k: string; label: string; kind: 'temp'; placeholder?: string; hint?: string}
   | {k: string; label: string; kind: 'opt'; options: [string, string][]; preset?: string; hint?: string};
@@ -18,9 +18,9 @@ export type Value = {label: string; v: number; as: 'in' | 'dim' | 'exact' | 'deg
 /** A table a result was worked out from, so the screen can show whether anyone has checked it. */
 export type Used = {setId: SetId; table: Table; block: string};
 export type SupportGroup = Used & {row: Record<string, number | null | undefined>};
-export type Done = {main: Value; rows: Value[]; note?: string; drawing?: Record<string, number>; uses: Used[]};
-/** Shortest span first. `tightest` is the smallest number in any document, `from` every document that gives it, `overAshrae` whether some span is longer than the short end of ASHRAE's 8 to 10 ft. */
-export type Supports = {groups: SupportGroup[]; tightest: number; from: SupportGroup[]; overAshrae: boolean; uses: Used[]};
+export type Done = {main: Value; rows: Value[]; note?: string; /** shown above the answer */ warnings?: string[]; drawing?: Record<string, number>; uses: Used[]};
+/** Shortest span first. `tightest` is the smallest number in any document, `from` every document that gives it, `overAshrae` whether some span is longer than the short end of ASHRAE's 8 to 10 ft, `ashraeLeads` whether every span is. */
+export type Supports = {groups: SupportGroup[]; tightest: number; from: SupportGroup[]; overAshrae: boolean; ashraeLeads: boolean; uses: Used[]};
 export type Result = {wait: string} | Refusal | Done | Supports;
 export type Calculator = {id: string; name: string; hint: string; /** uses the pipe size at the top of the screen */ sized?: boolean; drawing?: string; sketch?: string[]; fields: (t: Text, size: string) => Field[]; run: (t: Text, size: string) => Result; confirm?: string};
 
@@ -80,14 +80,19 @@ export function takeoffs(t: Table, rowKey: string): (Takeoff & {port: string})[]
 export const MAKEUP = 'It depends on make-up: how deep your die is set and how hard the joint is pulled up both change it. Make up one joint, measure it, and compare before you cut.';
 
 // ---- cut length
-export type EndChoice = {id: string; label: string; fitting: Fitting; port: string; take: Takeoff};
-const JOINT_OF = (t: Fitting): Joint | null => t.drawing.startsWith('thd') ? 'thd' : t.drawing.startsWith('sw') ? 'sw' : t.drawing.startsWith('bw') || t.drawing === 'fl-wn' ? 'bw' : null;
-const label = (t: Fitting, port: string) => { const e = PORTS[t.drawing]?.find(p => p[0] === port)?.[1]; return fittingTitle(t) + (e ? `, ${e}` : ''); };
-/** Straight fittings of this joint type that have a figure at this size. */
-export const endChoices = (joint: Joint, size: string): EndChoice[] => FITTINGS.filter(t => JOINT_OF(t) === joint && t.drawing !== 'bw-redtee').flatMap(t =>
-  takeoffs(t, size).filter(o => o.take != null).map(o => ({id: `${t.id}.${o.port}`, label: label(t, o.port), fitting: t, port: o.port, take: o})));
+export type EndChoice = {id: string; label: string; fitting: Fitting; port: string; row: string; take: Takeoff};
+export const JOINT_OF = (t: Fitting): Joint | null => t.drawing.startsWith('thd') ? 'thd' : t.drawing.startsWith('sw') ? 'sw' : t.drawing.startsWith('bw') || t.drawing === 'fl-wn' ? 'bw' : null;
+export const isTee = (t: Fitting) => t.drawing.endsWith('-tee');
+const label = (t: Fitting, port: string, row?: string) => { const e = PORTS[t.drawing]?.find(p => p[0] === port)?.[1]; return fittingTitle(t) + (row?.includes('x') ? ` ${row.split('x').map(n => n + '"').join(' × ')}` : '') + (e ? `, ${e}` : ''); };
+const REDTEE = FITTINGS.find(t => t.drawing === 'bw-redtee');
+/** Fittings of this joint type that have a figure where this pipe size joins them. A reducing tee is listed under its run size and under its outlet size. */
+export const endChoices = (joint: Joint, size: string): EndChoice[] => [
+  ...FITTINGS.filter(t => JOINT_OF(t) === joint && t !== REDTEE).flatMap(t => takeoffs(t, size).filter(o => o.take != null).map(o => ({id: `${t.id}.${o.port}`, label: label(t, o.port), fitting: t, port: o.port, row: size, take: o}))),
+  ...(joint === 'bw' && REDTEE ? Object.keys(REDTEE.rows).flatMap(row => { const [run, outlet] = row.split('x'); return takeoffs(REDTEE, row).filter(o => o.take != null && (o.port === 'M' ? outlet : run) === size).map(o => ({id: `${REDTEE.id}.${o.port}.${row}`, label: label(REDTEE, o.port, row), fitting: REDTEE, port: o.port, row, take: o})); }) : [])];
 /** Name for a stored choice, whether or not it exists at this size. */
-const choiceName = (id: string) => { const [tid, port] = id.split('.'), t = FITTINGS.find(f => f.id === tid); return t && port ? label(t, port) : null; };
+const choiceName = (id: string) => { const [tid, port, row] = id.split('.'), t = FITTINGS.find(f => f.id === tid); return t && port ? label(t, port, row) : null; };
+/** A reducing tee is a different length from the straight tees in these tables. */
+export const TEE_WARNING: Record<Joint, string> = {bw: 'This figure is for a straight tee, all three openings the same size. For a reducing tee, pick it by size from the list.', sw: 'This figure is for a straight tee, all three openings the same size. A reducing tee can be longer. Measure it and pick "Type my own takeoff".', thd: 'This figure is for a straight tee, all three openings the same size. A reducing tee is a different length. Measure it and pick "Type my own takeoff".'};
 const PLAIN = 'plain', OWN = 'own';
 /** A takeoff typed for one pipe size is kept under that size and is not offered at another. */
 const ownKey = (end: 'a' | 'b', size: string) => `t${end}@${size}`;
@@ -110,7 +115,7 @@ function cutLength(joint: Joint): Pick<Calculator, 'fields' | 'run' | 'sized'> {
       const pick = (k: 'a' | 'b') => text(t, k) || wait(`Pick what is on ${NAMES[k]}. Pick plain end if there is no fitting.`);
       const picks = {a: pick('a'), b: pick('b')}, welds = [picks.a, picks.b].filter(p => p !== PLAIN).length;
       const uses: Used[] = [], add = (u: Used) => { if (!uses.some(x => x.block === u.block)) uses.push(u); };
-      let flange = false;
+      let flange = false; const warnings: string[] = [], warn = (w: string | null) => { if (w && !warnings.includes(w)) warnings.push(w); };
       // Fittings are checked before the gap is asked for, so a choice left over from another size is reported first.
       const end = (k: 'a' | 'b') => {
         const p = picks[k];
@@ -119,6 +124,7 @@ function cutLength(joint: Joint): Pick<Calculator, 'fields' | 'run' | 'sized'> {
         const c = endChoices(joint, size).find(e => e.id === p);
         if (!c) { const n = choiceName(p); return refuse(n ? `${n} at ${NAMES[k]} has no figure for ${size}" pipe. Pick the fitting again.` : `The fitting at ${NAMES[k]} is not known for ${size}" pipe. Pick it again.`); }
         add(used(c.fitting.fam, c.fitting)); if (joint === 'thd') add(used('threads', table('threads', 'npt')!)); if (c.take.from === 'flange') flange = true;
+        const own = sizeNote(c.fitting, c.row); warn(own && `${c.label}: ${own}`); if (isTee(c.fitting)) warn(TEE_WARNING[joint]);
         return {dim: c.take.dim, plain: false, own: false, thread: c.take.take!};
       };
       const A = end('a'), B = end('b');
@@ -127,7 +133,7 @@ function cutLength(joint: Joint): Pick<Calculator, 'fields' | 'run' | 'sized'> {
       const net = (e: ReturnType<typeof end>, k: 'a' | 'b') => { if (e.plain) return 0; if (joint === 'thd') return e.own ? e.dim : e.thread!; if (e.dim <= 0) refuse(`The ${OWN_LABEL[joint]} at ${NAMES[k]} must be more than zero.`); return ok(calc.takeoffSocket({centreToBottom: e.dim, gap})); };
       const takeA = net(A, 'a'), takeB = net(B, 'b'), r = ok(calc.cutLength({centreToCentre: cc, takeoffA: takeA, takeoffB: takeB}));
       const why = (e: ReturnType<typeof end>) => e.plain ? 'plain end' : e.own ? (joint === 'thd' ? 'as you typed it' : 'as you typed it, plus the gap') : joint === 'thd' ? 'centre to end less thread make-up' : 'table figure plus the gap';
-      return {main: {label: 'Cut length', v: r.cut, as: 'in'}, uses,
+      return {main: {label: 'Cut length', v: r.cut, as: 'in'}, uses, warnings,
         rows: [{label: 'Exact', v: r.cut, as: 'exact'}, {label: 'Taken off at end A', v: takeA, as: 'dim', note: why(A)}, {label: 'Taken off at end B', v: takeB, as: 'dim', note: why(B)}, ...(gap && welds ? [{label: welds === 2 ? 'Gaps, both ends together' : 'Gap', v: gap * welds, as: 'dim' as const, note: 'already included above'}] : [])],
         note: [joint === 'thd' ? welds ? `The takeoff is the centre to end less thread make-up. ${MAKEUP}` : '' : joint === 'sw' ? welds ? 'The gap is taken once per socket. Follow the weld procedure if it differs.' : '' : welds ? 'The root gap is taken once per weld. Use the figure in your weld procedure.' : '',
           flange ? 'At a flange, measure from the gasket face, raised face included. No allowance is made for the gasket.' : ''].filter(Boolean).join(' ') || undefined};
@@ -166,7 +172,7 @@ export const CALCS: Calculator[] = [
       const a = number(t, 'ang', 'the angle') ?? wait('Enter the angle.'), from = text(t, 'rad', 'lr'), tb = from === 'own' ? null : table('buttweld', from === 'sr' ? 'bw-90sr' : 'bw-90lr')!;
       const radius = (tb ? tb.rows[size]?.A ?? refuse(`No ${from === 'sr' ? 'short' : 'long'} radius 90 is listed for ${size}" pipe. Pick "Type the radius" and measure your elbow.`) : length(t, elbowKey(size), 'the radius')) ?? wait(`Enter the centreline radius for ${size}" pipe.`);
       const od = pipeOf(size).od, r = ok(calc.oddElbow({angle: a, radius, od}));
-      return {drawing: {angle: a, radius, od, ...r}, main: {label: 'Takeoff', v: r.takeoff, as: 'dim'}, uses: tb ? [used('buttweld', tb)] : [],
+      return {drawing: {angle: a, radius, od, ...r}, main: {label: 'Takeoff', v: r.takeoff, as: 'dim'}, uses: tb ? [used('buttweld', tb)] : [], warnings: tb && sizeNote(tb, size) ? [sizeNote(tb, size)!] : [],
         rows: [{label: 'Mark on the outside (heel)', v: r.back, as: 'dim'}, {label: 'Mark on the centreline', v: r.centre, as: 'dim'}, {label: 'Mark on the inside (throat)', v: r.throat, as: 'dim'}, {label: 'Elbow radius used', v: radius, as: 'dim'}, {label: 'Pipe outside diameter used', v: od, as: 'exact'}],
         note: 'Measure the marks from the good face of the 90, along the elbow. No allowance is made for the width of the cut or for grinding.'};
     })},
@@ -175,7 +181,7 @@ export const CALCS: Calculator[] = [
   {id: 'cut-bw', name: 'Cut length, butt weld', hint: 'With the root gap', ...cutLength('bw')},
   {id: 'slope', name: 'Slope', hint: 'Per foot, percent, degrees or drop', drawing: 'slope', sketch: ['run', 'drop', 'degrees'],
     fields: t => { const by = (t.by && t.by in SLOPE ? t.by : 'ipf') as keyof typeof SLOPE;
-      return [{k: 'run', label: 'Length of run, measured level', kind: 'len'}, {k: 'by', label: 'I know the', kind: 'opt', options: Object.entries(SLOPE).map(([k, v]) => [k, v[0]] as [string, string]), preset: 'ipf'}, by === 'pct' ? {k: 'pct', label: 'Percent', kind: 'num', unit: '%'} : by === 'deg' ? {k: 'deg', label: 'Degrees', kind: 'num', unit: 'degrees'} : {k: by, label: SLOPE[by][0], kind: 'len'}]; },
+      return [{k: 'run', label: 'Length of run, measured level', kind: 'len'}, {k: 'by', label: 'I know the', kind: 'opt', options: Object.entries(SLOPE).map(([k, v]) => [k, v[0]] as [string, string]), preset: 'ipf'}, by === 'pct' ? {k: 'pct', label: 'Percent', kind: 'num', unit: '%'} : by === 'deg' ? {k: 'deg', label: 'Degrees', kind: 'num', unit: 'degrees'} : {k: by, label: SLOPE[by][0], kind: 'len', inches: by === 'ipf'}]; },
     run: guarded(t => {
       const run = length(t, 'run', 'the run') ?? wait('Enter the run.'), by = (t.by && t.by in SLOPE ? t.by : 'ipf') as keyof typeof SLOPE, name = SLOPE[by][0].toLowerCase();
       const x = (by === 'pct' || by === 'deg' ? number(t, by, name) : length(t, by, name)) ?? wait(`Enter the ${name}.`), r = ok(calc.slope({run, [SLOPE[by][1]]: x}));
@@ -200,7 +206,7 @@ export const CALCS: Calculator[] = [
       const groups = SETS.supports.tables.filter(t => t.rows[size]?.S != null).map(t => ({...used('supports', t), row: t.rows[size]})).sort((a, b) => a.row.S! - b.row.S!);
       if (!groups.length) return {error: `No support spacing is listed for ${size}" pipe, so nothing is shown. Use the job spec.`};
       const tightest = groups[0].row.S!;
-      return {groups, tightest, from: groups.filter(g => g.row.S === tightest), overAshrae: groups.some(g => g.row.S! > 8), uses: groups.map(({setId, table, block}) => ({setId, table, block}))};
+      return {groups, tightest, from: groups.filter(g => g.row.S === tightest), overAshrae: groups.some(g => g.row.S! > 8), ashraeLeads: tightest > 8, uses: groups.map(({setId, table, block}) => ({setId, table, block}))};
     },
     confirm: 'Confirm against ASME B31.5, CSA B52 and the job spec. Insulation, valves, frost and ice all shorten the span.'},
 ];

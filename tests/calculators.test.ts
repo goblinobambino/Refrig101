@@ -55,10 +55,23 @@ describe('cut length, butt weld: centre to weld face + root gap at each end', ()
 test('every fitting offered, every size: the table figure is taken off once, with make-up or gap', () => {
   let n = 0; const npt = SETS.threads.tables[0].rows;
   for (const size of SIZES) for (const [joint, id] of [['thd', 'cut-thd'], ['sw', 'cut-sw'], ['bw', 'cut-bw']] as const) for (const e of endChoices(joint, size)) {
-    const dim = e.fitting.rows[size][e.port]!, off = joint === 'thd' ? dim - npt[size].EN! : dim + .125; expect(dim, e.id).toBeGreaterThan(0);
+    const dim = e.fitting.rows[e.row][e.port]!, off = joint === 'thd' ? dim - npt[size].EN! : dim + .125; expect(dim, e.id).toBeGreaterThan(0);
     expect(done(id, {cc: '200', a: e.id, b: 'plain', gap: '1/8'}, size).main.v, `${size} ${e.id}`).toBeCloseTo(200 - off, 9); n++;
   }
   expect(n).toBeGreaterThan(200);
+});
+
+describe('tees: straight and reducing are never mixed up', () => {
+  test('outlet of an 8 x 4 reducing tee on 4" pipe: 6.12 + 1/8 off 120', () => { const d = done('cut-bw', {cc: '120', a: 'bw-redtee.M.8x4', b: 'plain', gap: '1/8'}, '4'); expect(d.main.v).toBeCloseTo(113.755, 9); expect(d.warnings!.join()).toMatch(/Reducing tee 8" × 4", outlet: Measure/); });
+  test('run of the same tee on 8" pipe: 7 + 1/8 off 120', () => expect(done('cut-bw', {cc: '120', a: 'bw-redtee.C.8x4', b: 'plain', gap: '1/8'}, '8').main.v).toBeCloseTo(112.875, 9));
+  test('the run is not offered on outlet pipe, nor the outlet on run pipe', () => { const ids = (s: string) => endChoices('bw', s).map(e => e.id); expect(ids('4')).toContain('bw-redtee.M.8x4'); expect(ids('4')).not.toContain('bw-redtee.C.8x4'); expect(ids('8')).toContain('bw-redtee.C.8x4'); expect(ids('8')).not.toContain('bw-redtee.M.8x4'); });
+  test('a reducing tee left over from another size is refused by name', () => expect(refused(run('cut-bw', {cc: '120', a: 'bw-redtee.M.8x4', b: 'plain', gap: '1/8'}, '3'))).toMatch(/Reducing tee 8" × 4", outlet.*3"/));
+  test('every straight tee is called straight and warns about reducing tees', () => { let n = 0; for (const [j, id] of [['thd', 'cut-thd'], ['sw', 'cut-sw'], ['bw', 'cut-bw']] as const) for (const e of endChoices(j, '1').filter(e => e.fitting.drawing.endsWith('-tee'))) { n++; expect(e.label).toMatch(/^Straight tee/); expect(done(id, {cc: '60', a: e.id, b: 'plain', gap: '0'}, '1').warnings!.join()).toMatch(/straight tee.*reducing tee/i); } expect(n).toBeGreaterThan(5); });
+});
+
+describe('sizes where makers disagree warn beside the answer', () => {
+  test('3/4" long radius 90 warns, 1" does not', () => { const t = {cc: '60', a: 'bw-90lr.A', b: 'plain', gap: '0'}; expect(done('cut-bw', t, '3/4').warnings!.join()).toMatch(/1-1\/8/); expect(done('cut-bw', t, '1').warnings).toEqual([]); });
+  test('so does an odd elbow cut from it', () => expect(done('odd', {ang: '30'}, '3/4').warnings!.join()).toMatch(/1-1\/8/));
 });
 
 describe('missing or stale information is refused, never guessed', () => {
@@ -113,6 +126,7 @@ describe('support spacing', () => {
   test('a blank span is left out: 5" gas', () => { expect(SETS.supports.tables.find(t => t.id === 'anvil-b311-gas')!.rows['5'].S).toBeNull(); expect(list('5')).toEqual([['iiar2-2014', 16], ['anvil-b311-water', 16]]); });
   test('never the longest, at any size', () => { for (const s of SIZES) { const r = groups(s); for (const g of r.groups) expect(r.tightest).toBeLessThanOrEqual(g.row.S!); } });
   test('the ASHRAE warning appears once a span is over 8 ft', () => { expect(groups('1/2').overAshrae).toBe(false); expect(groups('1').overAshrae).toBe(true); });
+  test('ASHRAE leads only when every table is longer than 8 ft', () => { expect([groups('1').tightest, groups('1').ashraeLeads]).toEqual([7, false]); expect([groups('8').tightest, groups('8').ashraeLeads]).toEqual([19, true]); });
   test('18" rod size is blank in the 2014 copy', () => expect(groups('18').groups.find(g => g.table.id === 'iiar2-2014')!.row.ROD).toBeNull());
 });
 

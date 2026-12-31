@@ -44,6 +44,7 @@ export default {
    "sources": ["matco","weldbend","anvil","etb","gosurvey","calcbasis","piperef","quetzal"],
    "check": "two-source",
    "note": "Measure NPS 3/4 before you cut: 1.50 is the current figure (B16.9-2018 prints 38 mm), but older editions and the Anvil handbook print 1-1/8, and those fittings are still around. 0.12 is 1/8, 0.38 is 3/8, 0.62 is 5/8, 0.88 is 7/8.",
+   "sizeNotes": {"3/4": "Measure this one before you cut. It is listed at 1-1/2 centre to end, but older editions and the Anvil handbook print 1-1/8, and those elbows are still around."},
    "rows": {
     "1/2": {"A":1.5,"OD":0.84},
     "3/4": {"A":1.5,"OD":1.05},
@@ -104,6 +105,7 @@ export default {
    "sources": ["matco","weldbend","anvil","etb","gosurvey","calcbasis","piperef","quetzal","texasflange","wermac"],
    "check": "two-source",
    "note": "Measure NPS 3/4 before you cut: 0.75 is the current figure, but older editions and the Anvil handbook print 7/16. On NPS 14, Matco-Norca prints 8.70, the worked-out value; Texas Flange and Wermac print 8.75 (222 mm). 0.12 is 1/8, 0.38 is 3/8, 0.62 is 5/8, 0.88 is 7/8.",
+   "sizeNotes": {"3/4": "Measure this one before you cut. It is listed at 3/4 centre to end, but older editions and the Anvil handbook print 7/16, and those elbows are still around."},
    "rows": {
     "1/2": {"B":0.62,"OD":0.84},
     "3/4": {"B":0.75,"OD":1.05},
@@ -166,6 +168,7 @@ export default {
    "sources": ["matco","gosurvey","quetzal","pipingengineer","aienginear","pipingworld"],
    "check": "two-source",
    "note": "Measure the outlet on runs NPS 14 and larger: B16.9 only recommends M there, it does not require it. No maker's sheet was found for 26 of these sizes (listed under what is blank or weak), so measure those too. Size is run x outlet. 0.12 is 1/8, 0.38 is 3/8, 0.62 is 5/8, 0.88 is 7/8.",
+   "sizeNotes": {"*": "Measure the outlet before you cut. No maker's sheet was found for some sizes, and on runs of 14 in and larger B16.9 only recommends this figure."},
    "rows": {
     "3/4x1/2": {"C":1.12,"M":1.12},
     "1x3/4": {"C":1.5,"M":1.5},

@@ -77,6 +77,7 @@ export default {
    "sources": ["peng","ferro","gosurvey","quetzal","bonney"],
    "check": "two-source",
    "note": "Measure the 3/4 before you cut: Bonney Forge prints 1-1/4 where this table shows 1.12. Forged steel, not malleable.",
+   "sizeNotes": {"3/4": "Measure this one before you cut. Bonney Forge prints 1-1/4 centre to end where this table shows 1.12."},
    "rows": {
     "1/8": {"C":0.69,"H":0.88},
     "1/4": {"C":0.75,"H":1},
@@ -92,7 +93,7 @@ export default {
     "4": {"C":3.12,"H":6}
    }},
   {"id": "thd-tee-f3000",
-   "name": "Tee, forged steel",
+   "name": "Straight tee, forged steel",
    "std": "ASME B16.11 forged steel",
    "cls": "3000",
    "drawing": "thd-tee",
@@ -161,6 +162,7 @@ export default {
    "sources": ["wermac","ppl","bonney"],
    "check": "two-source",
    "note": "Makers differ on street elbows, so measure the one in your hand. Forged steel, not malleable. Converted from mm; Bonney Forge's inch figures match on 3/4 and 1 in.",
+   "sizeNotes": {"*": "Measure this fitting before you cut. Makers differ on street elbows."},
    "rows": {
     "1/2": {"A":1.1,"J":1.61},
     "3/4": {"A":1.38,"J":1.89},
@@ -201,6 +203,7 @@ export default {
    "sources": ["ferro","quetzal","bonney"],
    "check": "two-source",
    "note": "Measure before you cut: Bonney Forge prints 1-1/8 on 3/4 where this shows 0.98, and 1-3/4 on 2 in where this shows 1.69. Forged steel, not malleable. Converted from two mm tables.",
+   "sizeNotes": {"3/4": "Measure this one before you cut. Bonney Forge prints 1-1/8 centre to end where this table shows 0.98.", "2": "Measure this one before you cut. Bonney Forge prints 1-3/4 centre to end where this table shows 1.69."},
    "rows": {
     "1/2": {"C":0.87},
     "3/4": {"C":0.98},
@@ -213,7 +216,7 @@ export default {
     "4": {"C":3.11}
    }},
   {"id": "thd-tee-f2000",
-   "name": "Tee, forged steel",
+   "name": "Straight tee, forged steel",
    "std": "ASME B16.11 forged steel",
    "cls": "2000",
    "drawing": "thd-tee",
@@ -276,7 +279,7 @@ export default {
     "4": {"C":3.11}
    }},
   {"id": "thd-tee-f6000",
-   "name": "Tee, forged steel",
+   "name": "Straight tee, forged steel",
    "std": "ASME B16.11 forged steel",
    "cls": "6000",
    "drawing": "thd-tee",
@@ -330,6 +333,7 @@ export default {
    "sources": ["wermac","ppl"],
    "check": "two-source",
    "note": "Makers differ on street elbows, so measure the one in your hand. Forged steel, not malleable. Converted from two mm tables.",
+   "sizeNotes": {"*": "Measure this fitting before you cut. Makers differ on street elbows."},
    "rows": {
     "1/2": {"A":1.38,"J":1.89},
     "3/4": {"A":1.73,"J":2.24},
@@ -388,7 +392,7 @@ export default {
     "6": {"C":3.46}
    }},
   {"id": "thd-tee-m150",
-   "name": "Tee, malleable",
+   "name": "Straight tee, malleable",
    "std": "ASME B16.3 malleable iron",
    "cls": "150",
    "drawing": "thd-tee",
@@ -583,7 +587,7 @@ export default {
     "4": {"C":2.8}
    }},
   {"id": "thd-tee-m300",
-   "name": "Tee, malleable",
+   "name": "Straight tee, malleable",
    "std": "ASME B16.3 malleable iron",
    "cls": "300",
    "drawing": "thd-tee",

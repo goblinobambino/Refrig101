@@ -3,7 +3,7 @@ import type {Dim, SatRow} from '../domain/engine';
 import pipe_ from './tables/pipe.js'; import threaded from './tables/threaded.js'; import threads from './tables/threads.js'; import buttweld from './tables/buttweld.js'; import socketweld from './tables/socketweld.js';
 import flanges from './tables/flanges.js'; import supports from './tables/supports.js'; import expansion from './tables/expansion.js'; import r717_ from './tables/r717.js';
 export type TableSource = {title: string; publisher?: string; edition?: string; url?: string; how?: string};
-export type Table = {id: string; name: string; std: string; cls?: string; drawing: string; dims: Dim[]; rows: Record<string, Record<string, number | null | undefined>>; sources: string[]; check: 'two-source' | 'one-source' | 'computed'; note?: string};
+export type Table = {id: string; name: string; std: string; cls?: string; drawing: string; dims: Dim[]; rows: Record<string, Record<string, number | null | undefined>>; sources: string[]; check: 'two-source' | 'one-source' | 'computed'; note?: string; /** warnings for one row, or `*` for all of them */ sizeNotes?: Record<string, string>};
 export type TableSet = {id: string; sources: Record<string, TableSource>; gaps: string[]; confirm: string[]; tables: Table[]; gap?: {value: number; text: string}};
 export type Wall = {sch: string[]; t: number}; export type PipeSize = {nps: string; od: number; walls: Wall[]};
 export const PIPE = pipe_ as unknown as {sources: Record<string, TableSource>; gaps: string[]; confirm: string[]; std: string; sizes: PipeSize[]};
@@ -23,3 +23,6 @@ export const fittingTitle = (t: Table) => t.name + (t.cls ? `, Class ${t.cls}` :
 export const rowsFor = (t: Table, size: string) => Object.keys(t.rows).filter(k => k === size || k.startsWith(size + 'x'));
 /** Entry id used for a table in the database, so favourites, search and verification all point at the same thing. */
 export const tableEntryId = (setId: string, tableId: string) => `table-${setId}-${tableId}`;
+
+/** The warning that belongs to this row of a table, if there is one. Shown above the figures, never only below. */
+export const sizeNote = (t: Table, row: string): string | null => t.sizeNotes?.[row] ?? t.sizeNotes?.['*'] ?? null;

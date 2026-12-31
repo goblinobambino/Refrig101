@@ -92,6 +92,7 @@ export default {
    "sources": ["unified","fpf","ferrobend","teshi","wermac","bonney","quetzal","piperef"],
    "check": "two-source",
    "note": "A is to the BOTTOM of the socket, not the end of the fitting. The pipe end sits back from there by the gap. On 2 in, one table prints 0.88 where the others print 1.0: measure that one.",
+   "sizeNotes": {"2": "Measure this one before you cut. One published table prints 0.88 to the socket bottom where the others print 1.0."},
    "rows": {
     "1/8": {"A":0.3125,"B":0.42,"J":0.375},
     "1/4": {"A":0.3125,"B":0.555,"J":0.375},
@@ -127,7 +128,7 @@ export default {
     "2": {"A":1.125,"B":2.406,"J":0.625}
    }},
   {"id": "sw-tee-3000",
-   "name": "Tee",
+   "name": "Straight tee",
    "std": "ASME B16.11",
    "cls": "3000",
    "drawing": "sw-tee",
@@ -150,7 +151,7 @@ export default {
     "4": {"A":2.625,"B":4.545,"J":0.75}
    }},
   {"id": "sw-tee-6000",
-   "name": "Tee",
+   "name": "Straight tee",
    "std": "ASME B16.11",
    "cls": "6000",
    "drawing": "sw-tee",

@@ -5,7 +5,7 @@ import {dec, fmt, len, mm, second} from '../../ui/format';
 import {go, useRoute} from '../../ui/router';
 import {getSettings, set, useSettings, type Settings} from '../../ui/settings';
 import {calc} from '../../domain/engine';
-import {DN, SETS, SIZES, fittingTitle, pipeOf, rowsFor, schName, tableEntryId, wallOf, type Fitting, type Table} from '../../data/tables';
+import {DN, SETS, SIZES, fittingTitle, pipeOf, rowsFor, schName, sizeNote, tableEntryId, wallOf, type Fitting, type Table} from '../../data/tables';
 import {takeoffs, type Takeoff, type Used, type Value} from '../../domain/calculators';
 import type {Status} from '../../db/types';
 import {all} from '../../db/client';
@@ -76,7 +76,7 @@ export function useStatuses(): (entryId: string) => Status | undefined {
 export function FittingRow({t, size, status}: {t: Fitting; size: string; status?: Status}) {
   const keys = rowsFor(t, size), r = t.rows[keys[0]], tk = keys.length === 1 ? takeoffs(t, keys[0]).find(x => x.take != null) : undefined, first = t.dims.find(d => r[d.key] != null);
   const [right, what] = keys.length > 1 ? [`${keys.length} sizes`, 'pick the second size'] : tk ? [short(tk.take), tk.from === 'thd' ? 'takeoff, depends on make-up' : tk.from === 'flange' ? 'face to weld' : tk.from === 'sw' ? 'takeoff before the gap' : 'takeoff'] : r.N && r.BD ? [`${r.N} × ${short(r.BD)}`, 'studs'] : first ? [short(r[first.key], first.unit, isExact(t.fam, first.key)), first.label.toLowerCase()] : ['—', 'blank'];
-  return <Row to={`#/fitting/${tableEntryId(t.fam, t.id)}`} title={fittingTitle(t)} badge={status && <StatusBadge s={status} short />} sub={`${t.std} · ${what}`} right={right} />;
+  return <Row to={`#/fitting/${tableEntryId(t.fam, t.id)}`} title={fittingTitle(t)} badge={status && <StatusBadge s={status} short />} sub={`${t.std} · ${what}${keys.length === 1 && sizeNote(t, keys[0]) ? ', measure it first' : ''}`} right={right} />;
 }
 
 // ---- has this been checked
