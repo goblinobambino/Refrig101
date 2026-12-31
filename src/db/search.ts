@@ -34,9 +34,8 @@ export async function refreshIndex() {
   if (log.length > 400) { await tx(rebuildIndex()); return; }
   if (has('manufacturer') || has('equipment_model') || has('document')) { // names of makers and models appear in several rows, and there are few of these
     s.push(["DELETE FROM search_index WHERE grp IN ('maker','model','doc','entry','tool')"], [ROWS.maker], [ROWS.model], [ROWS.doc], [ROWS.entry]); }
-  if (has('document')) s.push([`DELETE FROM search_index WHERE grp='page' AND substr(ref,5) ${IN}`, [of('document')]], [`${ROWS.page} AND r.document_id ${IN}`, [of('document')]]);
-  if (has('document_revision')) { const ids = of('document_revision');
-    s.push([`DELETE FROM search_index WHERE grp='page' AND substr(route, instr(route,'?rev=')+5, instr(route,'&page=')-instr(route,'?rev=')-5) ${IN}`, [ids]], [`${ROWS.page} AND r.id ${IN}${has('document') ? ` AND r.document_id NOT ${IN}` : ''}`, has('document') ? [ids, of('document')] : [ids]]); }
+  if (has('document') || has('document_revision')) { const ids = [of('document'), of('document_revision')]; // both removals before the single refill, or one would undo the other
+    s.push([`DELETE FROM search_index WHERE grp='page' AND (substr(ref,5) ${IN} OR substr(route, instr(route,'?rev=')+5, instr(route,'&page=')-instr(route,'?rev=')-5) ${IN})`, ids], [`${ROWS.page} AND (r.document_id ${IN} OR r.id ${IN})`, ids]); }
   if (has('note')) s.push([`DELETE FROM search_index WHERE grp='note' AND substr(ref,6) ${IN}`, [of('note')]], [`${ROWS.note} AND n.id ${IN}`, [of('note')]]);
   await tx([...s, stateStmt('index_seq', String(Math.max(...log.map(l => l.seq))))]);
 }
@@ -107,7 +106,7 @@ export async function search(input: string): Promise<Results> {
     if (q.maybe && !size) { const rest = q.terms.filter((_, i) => q.words[i] !== q.maybe).join(' AND '), r = rest ? await match(rest) : []; if (sized(r, q.maybe).length) { size = q.maybe; expr = rest; rows = r; } }
     if (!rows.length) rows = await match(expr);
     if (!rows.length) { // words are stored by their root, so a half-typed "evaporato" needs its shorter forms
-      const w = q.words.at(-1)!, cut = [1, 2, 3, 4, 5].map(n => w.slice(0, -n)).filter(x => x.length >= 4); if (cut.length && /^[a-z]+$/.test(w)) rows = await match([...q.terms.slice(0, -1), '(' + cut.map(c => `"${c}"`).join(' OR ') + ')'].join(' AND ')); }
+      const w = q.words.at(-1)!; for (let n = 1; !rows.length && n <= 5 && w.length - n >= 4 && /^[a-z]+$/.test(w); n++) rows = await match([...q.terms.slice(0, -1), `"${w.slice(0, -n)}"*`].join(' AND ')); }
     if (!rows.length && q.terms.length > 1) { rows = await match(q.terms.join(' OR ')); loose = rows.length > 0; }
     if (size) rows = rows.filter(r => { const c = COVERS[r.ref.slice(6)]; return r.grp !== 'tool' || !c || c.has(size!); });
   }
@@ -121,7 +120,7 @@ export async function search(input: string): Promise<Results> {
     const hit: Hit = {ref: r.ref, title: it.title, sub: it.sub, route: it.route, status: it.status, sample: it.sample}; let rank = r.rank;
     if (r.grp === 'page') { const [page, ...rev] = r.sub.split('|'); Object.assign(hit, {route: r.route, sub: `Page ${page} · ${revName(rev.join('|'))}`, snippet: snips.get(r.rowid)}); }
     else if (r.grp === 'note') Object.assign(hit, {title: r.sub && !it.missing ? it.title : 'Note', sub: 'Your note', route: r.sub && !it.missing ? it.route : '#/saved?tab=notes', status: undefined, snippet: snips.get(r.rowid)});
-    else { const t = it.title.toLowerCase(); if (t === typed) rank *= 4; else if (t.startsWith(typed)) rank *= 1.6; if (size && COVERS[r.ref.slice(6)]?.has(size)) { hit.route = withSize(it.route, size); hit.ref = `${r.ref}@${size}`; hit.sub = `At ${size}" · ${it.sub}`; } }
+    else { const t = it.title.toLowerCase(); if (t === typed) rank *= 4; else if (t.startsWith(typed)) rank *= 1.6; else if (` ${t} `.includes(` ${typed} `)) rank *= 1.3; if (size && COVERS[r.ref.slice(6)]?.has(size)) { hit.route = withSize(it.route, size); hit.ref = `${r.ref}@${size}`; hit.sub = `At ${size}" · ${it.sub}`; } }
     (out.get(id) ?? out.set(id, []).get(id)!).push({hit, rank});
   });
   const groups = [...out].map(([id, h]) => ({id, best: Math.min(...h.map(x => x.rank)), h: h.sort((a, b) => a.rank - b.rank)})).sort((a, b) => a.best - b.best).map(({id, h}) => ({id, name: GROUPS[id], hits: h.slice(0, LIMIT[id]).map(x => x.hit)}));

@@ -17,3 +17,8 @@
 .tick{display:flex;align-items:center;gap:12px;min-height:54px;padding:8px 2px;border-bottom:1px solid var(--line);font-weight:700}.tick input{width:26px;height:26px;flex:none;accent-color:var(--act)}.tick small{display:block;font-weight:500;color:var(--muted);font-size:16px}
 .facts{margin:10px 0}.facts div{display:flex;gap:12px;padding:9px 0;border-bottom:1px solid var(--line)}.facts dt{flex:0 0 42%;color:var(--muted);font-weight:600}.facts dd{margin:0;flex:1;font-weight:700;min-width:0}
 @media(max-width:359px){.viewer .bar button{font-size:16px}}
+/* Phone on its side: buttons beside the page, so the page gets the height. */
+@media(max-height:500px) and (orientation:landscape){.viewer.full{display:grid;grid-template-columns:1fr 136px;grid-template-rows:auto 1fr auto}
+.viewer.full .oldrev{grid-column:1/-1;display:flex;align-items:center;gap:4px 14px;padding:4px 6px 4px 12px}.viewer.full .oldrev b,.viewer.full .oldrev{font-size:16px;line-height:1.2}.viewer.full .oldrev a{margin:0 0 0 auto;padding:4px 14px}
+.viewer.full .pdf{grid-column:1;grid-row:2/4}.viewer.full .bar{grid-column:2;grid-row:2;align-content:start;grid-template-columns:1fr 1fr;gap:6px}.viewer.full .bar.zoom{grid-row:3}.viewer.full .bar .page,.viewer.full .bar.zoom button:last-child{grid-column:1/-1}.viewer.full .bar .page{order:-1}.viewer.full .bar button{min-height:48px;font-size:16px;white-space:nowrap}}
+@media(max-height:359px) and (orientation:landscape){.viewer.full .bar.zoom .page{display:none}}

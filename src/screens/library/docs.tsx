@@ -1,5 +1,5 @@
 /** The document library, the add form and one document with its viewer. */
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {DOC_TYPES} from '../../db/types';
 import {deleteDocument, docRoute, documentModels, getDocument, listDocuments, listEquipmentTypes, listMakers, listModels, listRevisions, makeCurrent, revisionFile, revName, type RevRow} from '../../db/documents';
 import {Btn, Callout, Empty, Page, Pair, Pick, Row, Section, useUi} from '../../ui/kit';
@@ -15,7 +15,8 @@ import {Viewer} from './viewer';
 let list = '#/docs';
 export function DocsPage() {
   const {q} = useRoute(), g = (k: string) => q.get(k) ?? '';
-  return q.has('add') ? <AddDocument key={q.toString()} maker={g('maker')} model={g('model')} type={g('type')} /> : <Library />;
+  const add = q.has('add'), was = useRef(add); useEffect(() => { if (was.current !== add) scrollTo(0, 0); was.current = add; }, [add]);
+  return add ? <AddDocument key={q.toString()} maker={g('maker')} model={g('model')} type={g('type')} /> : <Library />;
 }
 function Library() {
   const {q, raw} = useRoute(), g = (k: string) => q.get(k) ?? '', maker = g('maker'), type = g('type'), model = g('model'), kind = g('kind'), [words, setWords] = useState(g('q'));
@@ -39,6 +40,8 @@ function Library() {
 
 export function DocPage({id}: {id: string}) {
   const {q} = useRoute(), ui = useUi(), {data, error, reload} = useLoad(async () => ({id, doc: await getDocument(id), revs: await listRevisions(id), models: await documentModels(id)}), [id, q.has('add'), q.has('edit')]);
+  const at = [id, q.has('add'), q.has('edit'), q.get('rev') ?? data?.revs.find(r => r.state === 'current')?.id ?? ''].join(), was = useRef('');
+  useEffect(() => { if (!data) return; if (was.current && was.current !== at) scrollTo(0, 0); was.current = at; }, [at, !data]); // same address path, but a different thing to read. Turning a page does not count.
   if (!data || data.id !== id) return <Page title="Document" up={list}><Failed text={error} /></Page>; const {doc, revs, models} = data; if (!doc) return <Missing title="Document" up={list} what="This document" />;
   if (q.has('add') && doc.origin === 'user') return <AddRevision doc={doc} revs={revs} />; if (q.has('edit') && doc.origin === 'user') return <EditDocument doc={doc} revs={revs} models={models.map(m => m.id)} />;
   const cur = revs.find(r => r.state === 'current'), asked = q.get('rev'), rev = asked ? revs.find(r => r.id === asked) : cur, page = Math.max(1, Math.floor(+(q.get('page') ?? 1)) || 1), old = rev?.state === 'superseded', mine = doc.origin === 'user';

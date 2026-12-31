@@ -8,7 +8,6 @@ import {Icon} from './screens/icons';
 import {HomePage} from './screens/Home'; import {SearchPage} from './screens/Search'; import {isSection, SectionPage} from './screens/SectionPage'; import {EntryPage} from './screens/Entry'; import {SavedPage} from './screens/Saved';
 import {SettingsPage} from './screens/Settings'; import {SourcesPage} from './screens/Sources'; import {AssistantPage} from './screens/Assistant'; import {DrawingsPage} from './screens/Drawings';
 import {AmmoniaPage, CalcListPage, CalcPage, ChecksPage, FittingPage, FittingsPage, PipePage, ThreadsPage} from './screens/reference';
-import * as R from './screens/reference';
 
 const library = () => import('./screens/library'), L = {Makers: lazy(async () => ({default: (await library()).MakersPage})), Maker: lazy(async () => ({default: (await library()).MakerPage})), Model: lazy(async () => ({default: (await library()).ModelPage})), Docs: lazy(async () => ({default: (await library()).DocsPage})), Doc: lazy(async () => ({default: (await library()).DocPage}))};
 const NEEDS_DB = new Set(['makers', 'maker', 'model', 'docs', 'doc']);
@@ -18,7 +17,7 @@ function screen({path: [a, b, c]}: Route, db: boolean): ReactNode {
   switch (a) {
     case undefined: return <HomePage />; case 'search': return <SearchPage />; case 'saved': return <SavedPage />; case 'settings': return <SettingsPage />; case 'sources': return <SourcesPage />; case 'assistant': return <AssistantPage />;
     case 'drawings': return <DrawingsPage key={b} id={b} />; case 's': if (b === 'drawings' && !c) return <DrawingsPage />; if (isSection(b)) return <SectionPage key={b + '/' + c} section={b} category={c} />; break; case 'e': if (b) return <EntryPage key={b} id={b} />; break;
-    case 'pipe': return <PipePage />; case 'fittings': return <FittingsPage key={b} {...{fam: b} as object} />; case 'fitting': if (b) return <FittingPage key={b} entryId={b} />; break; case 'threads': return <ThreadsPage />;
+    case 'pipe': return <PipePage />; case 'fittings': return <FittingsPage key={b} />; case 'fitting': if (b) return <FittingPage key={b} entryId={b} />; break; case 'threads': return <ThreadsPage />;
     case 'calc': return b ? <CalcPage key={b} id={b} /> : <CalcListPage />; case 'r717': return <AmmoniaPage />; case 'checks': return <ChecksPage />;
     case 'makers': return <L.Makers />; case 'docs': return <L.Docs />; case 'maker': if (b) return <L.Maker key={b} id={b} />; break; case 'model': if (b) return <L.Model key={b} id={b} />; break; case 'doc': if (b) return <L.Doc key={b} id={b} />; break;
   }
@@ -40,6 +39,7 @@ function useScroll(raw: string) {
     const k = history.state?.k as number | undefined; if (k != null && k !== here.current && seen.current.has(k)) { here.current = k; const y = seen.current.get(k)!, end = Date.now() + 700; const go = () => { scrollTo(0, y); if (Math.abs(scrollY - y) > 2 && Date.now() < end) requestAnimationFrame(go); }; go(); return; } // rows arrive a moment later
     here.current = k ?? ++n.current; if (k == null) history.replaceState({...history.state, k: here.current}, ''); n.current = Math.max(n.current, here.current); scrollTo(0, 0);
   }, [path]);
+  useEffect(() => { if (history.state?.k == null) history.replaceState({...history.state, k: here.current}, ''); }, [raw]); // changing ?size= clears the mark
 }
 function Shell({boot}: {boot: Boot}) {
   const route = useRoute(), s = useSettings(), ui = useUi(), off = useOffline(), main = useRef<HTMLElement>(null), first = useRef(true), at = route.path[0], path = route.raw.split('?')[0]; useScroll(route.raw);

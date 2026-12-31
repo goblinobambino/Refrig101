@@ -69,7 +69,7 @@ export function Viewer({id, load, mime, name, page, onPage, old}: {
 
   const goTo = () => ui.open(<GoTo pages={pages} page={n} done={v => { ui.close(); onPage(v); }} />);
   return <div className={'viewer' + (full ? ' full' : '') + (old ? ' stale' : '')} role="group" aria-label={name}>
-    {old && <div className="oldrev" role="alert"><b>⚠ OLD REVISION. DO NOT WORK FROM THIS.</b>{old.text}<a href={old.to}>{old.label}</a></div>}
+    {old && <div className="oldrev" role="alert"><b>⚠ OLD REVISION. DO NOT WORK FROM THIS.</b><span>{old.text}</span><a href={old.to}>{old.label}</a></div>}
     {err ? <><Callout kind="warn" title={d ? `Page ${n} could not be shown` : 'This document did not open'}>{err}</Callout><Btn onClick={() => { setErr(''); setRetry(r => r + 1); }}>Try again</Btn></>
       : <div className="pdf" ref={box} tabIndex={0} aria-label={`Page ${n}`} aria-busy={busy}>
         <div className="leaf" ref={leaf} style={{width: w || '100%', height: h || 320}} />
