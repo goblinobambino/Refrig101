@@ -34,7 +34,7 @@ export function PipePage() {
     <SaveBar refId={ref} title={`${size}" pipe`} />
     <h2>Everything for {size}"</h2>
     {thread && <Row to="#/threads" title="NPT thread" sub={`${thread.TPI} threads per inch · normal make-up`} right={short(thread.EN)} />}
-    <Row to="#/calc/support" title="Support spacing" sub="Tightest listed span and rod size" />
+    <Row to="#/calc/support" title="Support spacing" sub="Hanger spacing and rod size" />
     {FAMILIES.map(fam => { const list = FITTINGS.filter(t => t.fam === fam.id && rowsFor(t, size).length); return list.length ? <Section key={fam.id} title={fam.name}>{list.map(t => <FittingRow key={t.id} t={t} size={size} status={status(`table-${fam.id}-${t.id}`)} />)}</Section> : null; })}
     <Section title="Have the pipe sizes been checked?"><p className="small">Weight is 10.69 × (outside diameter − wall) × wall. Volume is worked out from the inside diameter. Both are bare steel pipe at nominal wall.</p><Verify blockId="pipe.values" /></Section>
     <Confirm items={PIPE.confirm} /><Gaps items={PIPE.gaps} />

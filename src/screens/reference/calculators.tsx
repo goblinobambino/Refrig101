@@ -51,11 +51,14 @@ function Input({id, f, t}: {id: string; f: Field; t: Text}) {
   return <><NumField label={f.label} kind="len" value={value} placeholder={f.placeholder} show={v == null ? value : typedLength(v)} side={v == null ? '' : units === 'mm' ? dec(v) : mm(v)} onChange={save} />{hint}</>;
 }
 
-/** Leads with the tightest span. Each document then keeps its own number, note and checked mark together, so none can be read under another's name. */
-function Supports({r: {groups, tightest, from, ashrae}}: {r: SupportResult}) {
-  return <><Figs rows={[fig('Tightest span listed', tightest, 'ft', {key_: true, note: `from ${from.map(documentName).join(', and ')}`})]} />
-    <p className="small">Start from this one. Longer spans below apply only to what their own document says, such as dry gas.</p>
-    {ashrae && <Callout kind="confirm" title={tightest > 8 ? 'ASHRAE may be tighter still for ammonia' : 'ASHRAE is tighter than some spans below'}><p>The ASHRAE Refrigeration Handbook chapter on ammonia says hangers no more than 8 to 10 ft apart, depending on pipe size, and one within 2 ft of any change in direction. Use the tighter figure.</p></Callout>}
+/** Leads with ASHRAE's ammonia spacing whenever any table allows more, otherwise with the tightest span. Each document then keeps its own number, note and checked mark together, so none can be read under another's name. */
+function Supports({r: {groups, tightest, from, overAshrae}}: {r: SupportResult}) {
+  const allLonger = tightest > 10;
+  const table = fig('Tightest span in the tables', tightest, 'ft', {key_: !overAshrae, note: `from ${from.map(documentName).join(', and ')}`});
+  return <>{overAshrae
+    ? <><Figs rows={[{label: 'Ammonia piping, most between hangers', note: 'ASHRAE Refrigeration Handbook, ammonia chapter', text: '8 to 10 ft', text2: '2.4 to 3 m', key_: true}, table]} />
+      <Callout kind="warn" title="On ammonia, use the ASHRAE spacing"><p>8 to 10 ft apart, depending on pipe size, and one hanger within 2 ft of any change in direction. The tables below allow longer spans, but {allLonger ? 'every one of them' : 'some of them'} may be too long for ammonia. The job spec can be tighter still.</p></Callout></>
+    : <><Figs rows={[table]} /><p className="small">Start from this one, with a hanger within 2 ft of any change in direction (ASHRAE, ammonia chapter).</p></>}
     {groups.map(g => <Section key={g.block} title={g.table.std}><p className="sub">{fittingTitle(g.table)}</p><Figs rows={g.table.dims.map(d => fig(d.label, g.row[d.key], d.unit))} />{g.table.note && <p className="small">{g.table.note}</p>}<SourceWarning check={g.table.check} /><Verify blockId={g.block} /></Section>)}</>;
 }
 const documentName = (g: SupportGroup) => `${g.table.std} (${g.table.name.toLowerCase().includes('gas') ? 'gas' : g.table.name.toLowerCase().includes('liquid') ? 'liquid' : 'ammonia pipe'})`;

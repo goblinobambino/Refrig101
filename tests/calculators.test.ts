@@ -112,7 +112,7 @@ describe('support spacing', () => {
   test('3-1/2" now has 13 ft liquid and 15 ft gas', () => { expect(list('3-1/2')).toEqual([['anvil-b311-water', 13], ['anvil-b311-gas', 15]]); expect(from('3-1/2')).toEqual([13, ['anvil-b311-water']]); });
   test('a blank span is left out: 5" gas', () => { expect(SETS.supports.tables.find(t => t.id === 'anvil-b311-gas')!.rows['5'].S).toBeNull(); expect(list('5')).toEqual([['iiar2-2014', 16], ['anvil-b311-water', 16]]); });
   test('never the longest, at any size', () => { for (const s of SIZES) { const r = groups(s); for (const g of r.groups) expect(r.tightest).toBeLessThanOrEqual(g.row.S!); } });
-  test('the ASHRAE warning appears once a span is over 8 ft', () => { expect(groups('1/2').ashrae).toBe(false); expect(groups('1').ashrae).toBe(true); });
+  test('the ASHRAE warning appears once a span is over 8 ft', () => { expect(groups('1/2').overAshrae).toBe(false); expect(groups('1').overAshrae).toBe(true); });
   test('18" rod size is blank in the 2014 copy', () => expect(groups('18').groups.find(g => g.table.id === 'iiar2-2014')!.row.ROD).toBeNull());
 });
 

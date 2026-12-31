@@ -19,8 +19,8 @@ export type Value = {label: string; v: number; as: 'in' | 'dim' | 'exact' | 'deg
 export type Used = {setId: SetId; table: Table; block: string};
 export type SupportGroup = Used & {row: Record<string, number | null | undefined>};
 export type Done = {main: Value; rows: Value[]; note?: string; drawing?: Record<string, number>; uses: Used[]};
-/** Shortest span first. `tightest` is the smallest number in any document, `from` every document that gives it, `ashrae` whether some span is longer than ASHRAE's 8 to 10 ft. */
-export type Supports = {groups: SupportGroup[]; tightest: number; from: SupportGroup[]; ashrae: boolean; uses: Used[]};
+/** Shortest span first. `tightest` is the smallest number in any document, `from` every document that gives it, `overAshrae` whether some span is longer than the short end of ASHRAE's 8 to 10 ft. */
+export type Supports = {groups: SupportGroup[]; tightest: number; from: SupportGroup[]; overAshrae: boolean; uses: Used[]};
 export type Result = {wait: string} | Refusal | Done | Supports;
 export type Calculator = {id: string; name: string; hint: string; /** uses the pipe size at the top of the screen */ sized?: boolean; drawing?: string; sketch?: string[]; fields: (t: Text, size: string) => Field[]; run: (t: Text, size: string) => Result; confirm?: string};
 
@@ -195,12 +195,12 @@ export const CALCS: Calculator[] = [
       return {main: {label: r.change < 0 ? 'Pipe gets shorter by' : r.change > 0 ? 'Pipe gets longer by' : 'No change in length', v: size, as: 'in'}, rows: [{label: 'Exact', v: size, as: 'exact'}], uses: [used('expansion', tb)], note: 'Free movement only. This does not check stress, loops or the load on anchors.'};
     }),
     confirm: 'Flexibility and anchors must be checked to ASME B31.5 by the designer.'},
-  {id: 'support', name: 'Support spacing', hint: 'Tightest listed span and rod size', sized: true, fields: () => [],
+  {id: 'support', name: 'Support spacing', hint: 'Hanger spacing and rod size', sized: true, fields: () => [],
     run: (_t, size) => {
       const groups = SETS.supports.tables.filter(t => t.rows[size]?.S != null).map(t => ({...used('supports', t), row: t.rows[size]})).sort((a, b) => a.row.S! - b.row.S!);
       if (!groups.length) return {error: `No support spacing is listed for ${size}" pipe, so nothing is shown. Use the job spec.`};
       const tightest = groups[0].row.S!;
-      return {groups, tightest, from: groups.filter(g => g.row.S === tightest), ashrae: groups.some(g => g.row.S! > 8), uses: groups.map(({setId, table, block}) => ({setId, table, block}))};
+      return {groups, tightest, from: groups.filter(g => g.row.S === tightest), overAshrae: groups.some(g => g.row.S! > 8), uses: groups.map(({setId, table, block}) => ({setId, table, block}))};
     },
     confirm: 'Confirm against ASME B31.5, CSA B52 and the job spec. Insulation, valves, frost and ice all shorten the span.'},
 ];
