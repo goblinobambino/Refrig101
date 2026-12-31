@@ -1,0 +1,66 @@
+/** Interface kit. Screens are built only from these pieces, so everything looks and behaves the same. */
+import {createContext, useContext, useEffect, useRef, useState, type ReactNode} from 'react';
+import type {Status} from '../db/types'; import {calc} from '../domain/engine'; import {dec, mm, fmt, second} from './format'; import {SIZES, DN} from '../data/tables';
+
+// ---- layout
+export function Page({title, sub, up, children}: {title: string; sub?: ReactNode; /** where Back goes */ up?: string; children: ReactNode}) {
+  useEffect(() => { document.title = `${title} · Refrigeration`; }, [title]);
+  return <article>{up && <a className="back" href={up}>‹ Back</a>}<h1>{title}</h1>{sub && <p className="sub">{sub}</p>}{children}</article>;
+}
+export const Section = ({title, children}: {title: string; children: ReactNode}) => <section><h2>{title}</h2>{children}</section>;
+export const Row = ({to, onClick, title, sub, right, badge}: {to?: string; onClick?: () => void; title: ReactNode; sub?: ReactNode; right?: ReactNode; badge?: ReactNode}) => {
+  const in_ = <><span className="row-t">{title}{badge}{sub && <small>{sub}</small>}</span>{right != null && <b>{right}</b>}<i aria-hidden="true">›</i></>;
+  return to ? <a className="row" href={to}>{in_}</a> : <button className="row" onClick={onClick}>{in_}</button>;
+};
+export const Btn = ({main, danger, children, ...p}: {main?: boolean; danger?: boolean; children: ReactNode; onClick?: () => void; disabled?: boolean; type?: 'button' | 'submit'; 'aria-pressed'?: boolean}) => <button type="button" {...p} className={'btn' + (main ? ' main' : '') + (danger ? ' danger' : '')}>{children}</button>;
+export const Pair = ({children}: {children: ReactNode}) => <div className="pair">{children}</div>;
+export const Chips = <T extends string>({label, value, options, onPick}: {label: string; value: T | null; options: [T, string][]; onPick: (v: T) => void}) => <div className="chips" role="group" aria-label={label}>{options.map(([v, n]) => <button key={v} className="chip" aria-pressed={v === value} onClick={() => onPick(v)}>{n}</button>)}</div>;
+export const Seg = <T extends string>({label, value, options, onPick}: {label: string; value: T; options: [T, string][]; onPick: (v: T) => void}) => <div className="seg" role="group" aria-label={label}>{options.map(([v, n]) => <button key={v} aria-pressed={v === value} onClick={() => onPick(v)}>{n}</button>)}</div>;
+export const Empty = ({children}: {children: ReactNode}) => <div className="empty">{children}</div>;
+/** kind: confirm = check before relying on it; warn = something is wrong or unsafe; sample = placeholder content; info = plain note */
+export const Callout = ({kind, title, children}: {kind: 'confirm' | 'warn' | 'sample' | 'info'; title?: string; children: ReactNode}) => <div className={'callout ' + kind} role={kind === 'warn' ? 'alert' : undefined}>{title && <b>{title}</b>}{children}</div>;
+export const Confirm = ({items}: {items: string[]}) => items.length ? <Callout kind="confirm" title="Confirm before relying on this">{items.map(t => <p key={t}>{t}</p>)}</Callout> : null;
+export const Svg = ({svg}: {svg: string}) => <div className="draw" dangerouslySetInnerHTML={{__html: svg}} />;
+const LABEL: Record<Status, string> = {verified: 'Verified', unverified: 'Unverified', insufficient: 'Insufficient information', outdated: 'Outdated'};
+const MARK: Record<Status, string> = {verified: '✓', unverified: '?', insufficient: '–', outdated: '!'};
+/** Shape and word as well as colour, so it reads in sun glare and for colour-blind users. */
+export const StatusBadge = ({s, short}: {s: Status; short?: boolean}) => <span className={'status ' + s} title={LABEL[s]}><i aria-hidden="true">{MARK[s]}</i>{short ? <span className="vh">{LABEL[s]}</span> : LABEL[s]}</span>;
+export const SampleTag = () => <span className="tag-sample">Sample</span>;
+
+// ---- figures
+export type Fig = {label: ReactNode; note?: ReactNode; v?: number | null; unit?: string; exact?: boolean; text?: string; text2?: string; key_?: boolean};
+export const Figures = ({rows}: {rows: Fig[]}) => <table className="figs"><tbody>{rows.map((r, i) => { const a = r.text ?? fmt(r.v, r.unit, r.exact), b = r.text2 ?? (r.text == null ? second(r.v, r.unit, r.exact) : ''); return <tr key={i} className={r.key_ ? 'key' : ''}><th scope="row">{r.label}{r.note && <small>{r.note}</small>}</th><td>{a}{b && <small>{b}</small>}</td></tr>; })}</tbody></table>;
+
+// ---- sheet and toast
+type Ui = {open: (n: ReactNode) => void; close: () => void; toast: (m: string) => void};
+const Ctx = createContext<Ui>(null!); export const useUi = () => useContext(Ctx);
+export function UiProvider({children}: {children: ReactNode}) {
+  const [node, setNode] = useState<ReactNode>(null), [msg, setMsg] = useState(''), t = useRef(0), from = useRef<HTMLElement | null>(null), box = useRef<HTMLDivElement>(null), was = useRef(false);
+  const ui = useRef<Ui>({open: n => { if (!was.current) from.current = document.activeElement as HTMLElement; was.current = true; setNode(n); }, close: () => { was.current = false; setNode(null); setTimeout(() => from.current?.focus?.({preventScroll: true})); }, toast: m => { setMsg(m); clearTimeout(t.current); t.current = window.setTimeout(() => setMsg(''), 3500); }}).current;
+  useEffect(() => { if (!node) return; document.body.style.overflow = 'hidden'; if (!box.current?.contains(document.activeElement)) box.current?.focus({preventScroll: true}); const k = (e: KeyboardEvent) => e.key === 'Escape' && ui.close(), h = () => ui.close(); addEventListener('keydown', k); addEventListener('hashchange', h); return () => { document.body.style.overflow = ''; removeEventListener('keydown', k); removeEventListener('hashchange', h); }; }, [node]);
+  return <Ctx.Provider value={ui}>{children}{node && <div className="veil" onClick={e => e.target === e.currentTarget && ui.close()}><div className="sheet" role="dialog" aria-modal="true" tabIndex={-1} ref={box}>{node}</div></div>}<div className={'toast' + (msg ? ' on' : '')} role="status" aria-live="polite">{msg}</div></Ctx.Provider>;
+}
+
+// ---- inputs
+export const Text = ({label, value, onChange, area, placeholder, hint, type = 'text', required}: {label: string; value: string; onChange: (v: string) => void; area?: boolean; placeholder?: string; hint?: string; type?: string; required?: boolean}) => <label className="field"><span>{label}{required && ' (needed)'}</span>{area ? <textarea value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} /> : <input type={type} value={value} placeholder={placeholder} autoComplete="off" onChange={e => onChange(e.target.value)} />}{hint && <small>{hint}</small>}</label>;
+export const Pick = ({label, value, options, onChange, none}: {label: string; value: string; options: [string, string][]; onChange: (v: string) => void; none?: string}) => <label className="field"><span>{label}</span><select value={value} onChange={e => onChange(e.target.value)}>{none != null && <option value="">{none}</option>}{options.map(([v, n]) => <option key={v} value={v}>{n}</option>)}</select></label>;
+
+const FR = ['1/16','1/8','3/16','1/4','5/16','3/8','7/16','1/2','9/16','5/8','11/16','3/4','13/16','7/8','15/16'];
+/** Glove keypad. len = feet, inches, fractions or mm. num = signed decimal. */
+function Keypad({label, kind, value, unit, done}: {label: string; kind: 'len' | 'num'; value: string; unit: string; done: (v: string) => void}) {
+  const ui = useUi(), [t, setT] = useState(value), fresh = useRef(true), L = kind === 'len';
+  const v = t.trim() === '' ? null : L ? calc.parseLen(t) : /^-?(\d+\.?\d*|\.\d+)$/.test(t.trim()) ? +t : null, ok = v !== null;
+  const hit = (k: string) => { const f = fresh.current; fresh.current = false; setT(t => {
+    if (FR.includes(k)) { const b = f ? '' : t; return /\d+\/\d+"?$/.test(b) ? b.replace(/\d+\/\d+"?$/, k) : /\d$/.test(b) ? b + '-' + k : b + k; }
+    switch (k) { case '⌫': return t.slice(0, -1); case 'C': return ''; case '±': return t.startsWith('-') ? t.slice(1) : '-' + t; case 'mm': return /mm$/.test(t) ? t.replace(/\s*mm$/, '') : t + ' mm'; case "' ft": return t.includes("'") ? t : t + "' "; case '– in': return t + '-'; default: return (f ? '' : t) + k; } }); };
+  const end = () => { if (t.trim() !== '' && !ok) return ui.toast('That is not a complete number yet.'); ui.close(); done(t.trim()); };
+  const keys = L ? ['7','8','9',"' ft",'4','5','6','– in','1','2','3','⌫','0','.','/','C'] : ['7','8','9','⌫','4','5','6','C','1','2','3','±','0','.'];
+  return <><h2>{label}</h2><div className="lcd" aria-live="polite">{t || '\u00a0'}<small>{t.trim() === '' ? 'Enter a value' : !ok ? 'Not a complete number yet' : L ? `${calc.fmtFtIn(v!, 16)} · ${dec(v!)} · ${mm(v!)}` : unit}</small></div>
+    <div className="pad">{keys.map(k => <button key={k} data-k={k} onClick={() => hit(k)}>{k}</button>)}{!L && <button className="ok" data-k="ok" onClick={end}>Done</button>}</div>
+    {L && <><div className="pad frs">{FR.map(k => <button key={k} data-k={k} onClick={() => hit(k)}>{k}</button>)}</div><div className="pad"><button className="sm" onClick={ui.close}>Cancel</button><button className="sm" data-k="mm" onClick={() => hit('mm')}>mm</button><button className="ok" data-k="ok" onClick={end}>Done</button></div></>}</>;
+}
+/** A big button showing a value; tapping opens the keypad. `value` is the text as typed; `show` is how to display it. */
+export function NumField({label, kind, value, unit = '', placeholder = 'Tap to enter', show, side, onChange}: {label: string; kind: 'len' | 'num'; value: string; unit?: string; placeholder?: string; show?: string; side?: string; onChange: (v: string) => void}) {
+  const ui = useUi(); return <div className="field"><span>{label}</span><button className={'inp' + (value === '' ? ' none' : '')} data-field={label} aria-label={`${label}: ${value === '' ? 'not entered' : show ?? value} ${unit}`} onClick={() => ui.open(<Keypad label={label} kind={kind} value={value} unit={unit} done={onChange} />)}>{value === '' ? placeholder : show ?? value}<i>{side ?? unit}</i></button></div>;
+}
+export function useSizePicker() { const ui = useUi(); return (current: string, done: (s: string) => void, title = 'Pipe size') => ui.open(<><h2>{title}</h2><div className="sizes">{SIZES.map(s => <button key={s} aria-pressed={s === current} onClick={() => { ui.close(); done(s); }}>{s}"<small>DN {DN[s]}</small></button>)}</div><Btn onClick={ui.close}>Close</Btn></>); }
