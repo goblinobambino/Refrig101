@@ -1,11 +1,11 @@
 /** Pieces the reference screens share: the size bar, how a published figure is shown, and the "has this been checked" block. */
-import {useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
+import {Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {Callout, Row, Section, Seg, useSizePicker, useUi, StatusBadge, type Fig} from '../../ui/kit';
 import {dec, fmt, len, mm, second} from '../../ui/format';
 import {go, useRoute} from '../../ui/router';
 import {getSettings, set, useSettings, type Settings} from '../../ui/settings';
 import {calc} from '../../domain/engine';
-import {DN, SETS, SIZES, fittingTitle, pipeOf, rowsFor, schName, tableEntryId, wallOf, type Fitting} from '../../data/tables';
+import {DN, SETS, SIZES, fittingTitle, pipeOf, rowsFor, schName, tableEntryId, wallOf, type Fitting, type Table} from '../../data/tables';
 import {takeoffs, type Takeoff, type Used, type Value} from '../../domain/calculators';
 import type {Status} from '../../db/types';
 import {all} from '../../db/client';
@@ -25,7 +25,7 @@ export function useSize(): {size: string; pick: (s: string) => void} {
 export function SizeBar({size, pick}: {size: string; pick: (s: string) => void}) {
   const open = useSizePicker(), i = SIZES.indexOf(size);
   return <div className="sizebar"><button aria-label="Smaller pipe" disabled={i <= 0} onClick={() => pick(SIZES[i - 1])}>‹</button>
-    <button className="size" aria-label={`Pipe size ${size} inch. Change`} onClick={() => open(size, pick)}>{size}"<small>DN {DN[size]} · tap to change</small></button>
+    <button className="size" aria-label={`Pipe size ${size} inch. Change`} onClick={() => open(size, pick)}>{size}"<small>DN {DN[size]} · change</small></button>
     <button aria-label="Larger pipe" disabled={i >= SIZES.length - 1} onClick={() => pick(SIZES[i + 1])}>›</button></div>;
 }
 export const UnitSeg = () => <Seg label="Length units" value={useSettings().units} options={[['frac', 'Fraction'], ['dec', 'Decimal'], ['mm', 'mm']]} onPick={(units: Settings['units']) => set({units})} />;
@@ -54,6 +54,15 @@ export function valueFig(r: Value, key_ = false): Fig {
 /** Socket bore and pipe wall: a rounded 1/16 would mislead. */
 export const isExact = (fam: string, key: string) => fam === 'socketweld' && key === 'B';
 
+/** The figures table, with each number kept on one line. A length split across two lines (8- / 13/16) can be misread. The small line may break only between its parts. */
+export const Figs = ({rows}: {rows: Fig[]}) => <table className="figs"><tbody>{rows.map((r, i) => <tr key={i} className={r.key_ ? 'key' : ''}><th scope="row">{r.label}{r.note && <small>{r.note}</small>}</th>
+  <td style={{overflowWrap: 'normal'}}><span style={{whiteSpace: 'nowrap'}}>{r.text}</span>{r.text2 && <small>{r.text2.split(' · ').map((p, k) => <Fragment key={k}>{k > 0 && ' · '}<span style={{whiteSpace: 'nowrap'}}>{p}</span></Fragment>)}</small>}</td></tr>)}</tbody></table>;
+/** The thread table carries "NPT" where fittings carry a pressure class. */
+export const tableTitle = (t: Table) => t.cls === 'NPT' ? t.name : fittingTitle(t);
+/** Notes that carry a safety limit (malleable iron on ammonia) go above the figures as a warning, not under them. */
+export const isWarning = (t: Table) => !!t.note && (/^SAFETY/.test(t.note) || /malleable/i.test(`${t.name} ${t.std}`));
+export const TableWarnings = ({tables, named}: {tables: Table[]; named?: boolean}) => <>{tables.filter(isWarning).map(t => <Callout key={t.id} kind="warn" title={named ? tableTitle(t) : 'Read this before using these figures'}><p>{t.note}</p></Callout>)}</>;
+
 // ---- takeoffs in words
 export const takeoffLabel = (t: Takeoff) => `Takeoff${t.end ? `, ${t.end}` : ''}`;
 export const takeoffNote = (t: Takeoff) => t.from === 'thd' ? t.take == null ? t.why : `centre to end ${short(t.dim)} less ${short(t.engagement)} thread make-up` : t.from === 'sw' ? 'centre to socket bottom. Add your gap at the bottom' : t.from === 'flange' ? 'gasket face to weld end. Gasket and root gap not included' : 'centre to weld face. Root gap not included';
@@ -75,7 +84,7 @@ const FROM = {'two-source': '', 'one-source': 'Only one published source was fou
 export const SourceWarning = ({check}: {check: keyof typeof FROM}) => FROM[check] ? <Callout kind="confirm" title="One source only"><p>{FROM[check]}</p></Callout> : null;
 /** For each table behind a page: what it is, whether a person has checked it, and the note that belongs to it and nothing else. */
 export function Checked({uses, title = 'Have these figures been checked?'}: {uses: Used[]; title?: string}) {
-  return uses.length ? <Section title={title}>{uses.map(u => <div key={u.block}><h3>{fittingTitle(u.table)}</h3><p className="small muted">{u.table.std}</p>{u.table.note && <p className="small">{u.table.note}</p>}<SourceWarning check={u.table.check} /><Verify blockId={u.block} /></div>)}</Section> : null;
+  return uses.length ? <Section title={title}>{uses.map(u => <div key={u.block}><h3>{tableTitle(u.table)}</h3><p className="small muted">{u.table.std}</p>{u.table.note && !isWarning(u.table) && <p className="small">{u.table.note}</p>}<SourceWarning check={u.table.check} /><Verify blockId={u.block} /></div>)}</Section> : null;
 }
 export const Gaps = ({items}: {items: string[]}) => items.length ? <Section title="Left blank or not certain">{items.map(g => <p key={g} className="small">{g}</p>)}</Section> : null;
 export const setConfirms = (uses: Used[]) => [...new Set(uses.flatMap(u => SETS[u.setId].confirm))];

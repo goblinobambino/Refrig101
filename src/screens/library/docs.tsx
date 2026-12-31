@@ -2,7 +2,7 @@
 import {useEffect, useState} from 'react';
 import {DOC_TYPES} from '../../db/types';
 import {deleteDocument, docRoute, documentModels, getDocument, listDocuments, listEquipmentTypes, listMakers, listModels, listRevisions, makeCurrent, revisionFile, revName, type RevRow} from '../../db/documents';
-import {Btn, Callout, Empty, Page, Pick, Row, Section, useUi} from '../../ui/kit';
+import {Btn, Callout, Empty, Page, Pair, Pick, Row, Section, useUi} from '../../ui/kit';
 import {fileSize} from '../../ui/format';
 import {go, useRoute} from '../../ui/router';
 import {SaveBar, TrackView} from '../shared';
@@ -28,10 +28,10 @@ function Library() {
   return <Page title="Documents" up="#/" sub="Manuals, drawings and bulletins stored on this phone."><Failed text={error} />
     <LinkBtn main to={`#/docs?add=1${maker ? '&maker=' + encodeURIComponent(maker) : ''}`}>Add a document</LinkBtn>
     <label className="field"><span>Words in the title or document number</span><input type="search" value={words} autoComplete="off" onChange={e => setWords(e.target.value)} /></label>
-    <Pick label="Maker" value={maker} none="All makers" options={(lists?.makers ?? []).map(m => [m.id, m.name])} onChange={v => put({maker: v, model: fits(model, v, type) ? model : ''})} />
-    <Pick label="Equipment type" value={type} none="All equipment types" options={(lists?.types ?? []).map(t => [t.id, t.name])} onChange={v => put({type: v, model: fits(model, maker, v) ? model : ''})} />
-    <Pick label="Model" value={model} none="All models" options={models.map(m => [m.id, maker ? m.model : `${m.model} · ${m.maker}`])} onChange={v => put({model: v})} />
-    <Pick label="Document type" value={kind} none="All document types" options={Object.entries(DOC_TYPES)} onChange={v => put({kind: v})} />
+    <Pair><Pick label="Maker" value={maker} none="All makers" options={(lists?.makers ?? []).map(m => [m.id, m.name])} onChange={v => put({maker: v, model: fits(model, v, type) ? model : ''})} />
+    <Pick label="Equipment type" value={type} none="All types" options={(lists?.types ?? []).map(t => [t.id, t.name])} onChange={v => put({type: v, model: fits(model, maker, v) ? model : ''})} /></Pair>
+    <Pair><Pick label="Model" value={model} none="All models" options={models.map(m => [m.id, maker ? m.model : `${m.model} · ${m.maker}`])} onChange={v => put({model: v})} />
+    <Pick label="Document type" value={kind} none="All types" options={Object.entries(DOC_TYPES)} onChange={v => put({kind: v})} /></Pair>
     {any && <Btn onClick={() => { setWords(''); go('#/docs', true); }}>Clear filters</Btn>}
     {docs && <><p className="muted" role="status">{plural(docs.length, 'document')}{any ? ' match' + (docs.length === 1 ? 'es' : '') : ''}</p><DocList docs={docs} />{!docs.length && <Empty>{any ? 'No document matches all of those together. Clear one and try again.' : 'No documents yet. Add a PDF or picture from this phone.'}</Empty>}
       <p className="muted small">To find words inside a manual, use <a href={'#/search' + (words.trim() ? '?q=' + encodeURIComponent(words.trim()) : '')}>Search</a>.</p></>}</Page>;

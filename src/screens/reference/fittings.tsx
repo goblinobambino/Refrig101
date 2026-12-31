@@ -1,12 +1,12 @@
 import {useState} from 'react';
-import {Callout, Chips, Confirm, Empty, Figures, Page, Row, Svg} from '../../ui/kit';
+import {Callout, Chips, Confirm, Empty, Page, Row, Svg} from '../../ui/kit';
 import {go, useRoute} from '../../ui/router';
 import {set, useSettings} from '../../ui/settings';
 import {draw} from '../../domain/engine';
 import {FAMILIES, FITTINGS, SETS, fittingTitle, rowsFor, tableEntryId, type FamilyId} from '../../data/tables';
 import {MAKEUP, takeoffs, used} from '../../domain/calculators';
 import {SaveBar, TrackView} from '../shared';
-import {Checked, FittingRow, Gaps, SizeBar, UnitSeg, fig, isExact, short, takeoffLabel, takeoffNote, useSize, useStatuses} from './parts';
+import {Checked, FittingRow, Gaps, SizeBar, TableWarnings, UnitSeg, Figs, fig, isExact, short, takeoffLabel, takeoffNote, useSize, useStatuses} from './parts';
 
 export function FittingsPage() {
   const {size, pick} = useSize(), {path} = useRoute(), s = useSettings(), status = useStatuses(), fam = FAMILIES.find(f => f.id === path[1])?.id ?? 'threaded', data = SETS[fam];
@@ -34,9 +34,10 @@ export function FittingPage({entryId}: {entryId: string}) {
     <SizeBar size={size} pick={pick} />
     {!row ? <Empty>No figures are listed for {size}". Pick another size.</Empty> : <>
       {keys.length > 1 && <Chips label="Second size" value={key} options={keys.map(k => [k, k.replace('x', ' × ')])} onPick={setSub} />}
+      <TableWarnings tables={[t]} />
       <UnitSeg />
       <Svg svg={draw.drawFitting(t.drawing, t.dims.map(d => isExact(t.fam, d.key) ? {...d, unit: 'exact'} : d), row, (v, u) => u === 'exact' ? short(v, 'in', true) : short(v, u))} />
-      <Figures rows={[...takes.map(k => fig(takeoffLabel(k), k.take, 'in', {note: takeoffNote(k), key_: true})), ...t.dims.map(d => fig(<><b>{d.key}</b> {d.label}</>, row[d.key], d.unit, {exact: isExact(t.fam, d.key)}))]} />
+      <Figs rows={[...takes.map(k => fig(takeoffLabel(k), k.take, 'in', {note: takeoffNote(k), key_: true})), ...t.dims.map(d => fig(<><b>{d.key}</b> {d.label}</>, row[d.key], d.unit, {exact: isExact(t.fam, d.key)}))]} />
       {takes.some(k => k.from === 'thd') && <Callout kind="confirm" title="Threaded takeoff is not fixed"><p>{MAKEUP}</p></Callout>}
       {t.fam === 'socketweld' && data.gap && <Callout kind="confirm" title="Gap at the socket bottom"><p>{data.gap.text}</p></Callout>}</>}
     <SaveBar refId={ref} title={`${name}, ${size}"`} />

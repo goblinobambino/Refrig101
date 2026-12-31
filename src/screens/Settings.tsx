@@ -1,0 +1,57 @@
+import {useEffect, useRef, useState} from 'react';
+import {Btn, Callout, Figures, NumField, Page, Pair, Row, Section, Seg, useUi} from '../ui/kit';
+import {fileSize} from '../ui/format';
+import {loadSettings, set, useSettings} from '../ui/settings';
+import type {Counts, Opened} from '../db/backup';
+import {checkForUpdate, installUpdate, useOffline} from '../offline';
+import {Sure} from './Saved';
+import {niceDate, useBoot, useLive} from './shared';
+
+/** Only fetched when used: it brings the zip code with it. */
+const backupModule = () => import('../db/backup');
+const many = (n: number, one: string, more = one + 's') => `${n} ${n === 1 ? one : more}`;
+const say = (c: Counts) => [many(c.notes, 'note'), many(c.favourites, 'favourite'), many(c.checks, 'check'), many(c.makers, 'maker you added', 'makers you added'), many(c.models, 'model you added', 'models you added'), many(c.documents, 'document')].join(', ');
+
+export function OfflineCard() {
+  const o = useOffline(), ui = useUi(), [busy, setBusy] = useState(false);
+  const look = async () => { setBusy(true); try { const r = await checkForUpdate(); ui.toast(r === 'found' ? 'A new version is ready.' : r === 'latest' ? 'You have the latest version.' : 'Could not check. You may be offline.'); } finally { setBusy(false); } };
+  return <><div className={'callout ' + (o.state === 'failed' || o.state === 'none' ? 'warn' : 'info')} id="offline" data-state={o.state}><b>{{checking: 'Checking what is stored…', saving: 'Storing the app on this phone…', ready: 'Ready for airplane mode', failed: 'Not fully stored on this phone', none: 'Not stored for offline use'}[o.state]}</b>
+    {o.state === 'ready' ? <span>All {o.need} app files are on this phone. Version {o.version}.</span> : o.state === 'saving' ? <span>Stay online and keep this open.{o.need > 0 && ` ${o.have} of ${o.need} files.`}</span> : <span>{o.why || (o.need ? `${o.have} of ${o.need} files are stored. Stay online and check again.` : '')}</span>}</div>
+    {o.update ? <Btn main onClick={installUpdate}>Install the new version</Btn> : o.state !== 'checking' && <Btn disabled={busy} onClick={look}>{busy ? 'Checking…' : 'Check for a new version'}</Btn>}</>;
+}
+
+function Storage() {
+  const boot = useBoot(), [s, setS] = useState<{used?: number; room?: number; kept?: boolean}>({}), ui = useUi();
+  const read = async () => { try { const e = await navigator.storage?.estimate?.(), kept = await navigator.storage?.persisted?.(); setS({used: e?.usage, room: e?.quota != null && e.usage != null ? e.quota - e.usage : undefined, kept}); } catch { /* not every browser says */ } };
+  useEffect(() => { read(); }, []);
+  const protect = async () => { const ok = await navigator.storage?.persist?.().catch(() => false); await read(); ui.toast(ok ? 'The phone will keep this app’s data.' : 'The phone did not agree. Add the app to the Home Screen, then try again.'); };
+  return <Section title="Storage on this phone"><Figures rows={[{label: 'Database', text: !boot.db ? 'Not open' : boot.keeps ? 'Saving' : 'Not saving'}, ...(s.used != null ? [{label: 'Used by this app', text: fileSize(s.used)}] : []), ...(s.room != null ? [{label: 'Room left', text: fileSize(s.room), note: 'as the browser reports it'}] : []), ...(s.kept != null ? [{label: 'Protected from clean-up', text: s.kept ? 'Yes' : 'No'}] : [])]} />
+    {s.kept === false && <Btn onClick={protect}>Ask the phone to keep it</Btn>}</Section>;
+}
+
+function Backup() {
+  const ui = useUi(), {db} = useBoot(), mine = useLive(async () => db ? (await backupModule()).myCounts() : null, [db]).data, [step, setStep] = useState(''), [ready, setReady] = useState<{file: File; missing: string[]} | null>(null), pick = useRef<HTMLInputElement>(null), [note, setNote] = useState<{bad: boolean; text: string} | null>(null);
+  if (!db) return <Section title="Backup"><p>Backup is off because the app could not open its storage.</p></Section>;
+  const make = async (withFiles: boolean) => { setNote(null); setReady(null); setStep('Making the backup'); try { const r = await (await backupModule()).makeBackup(withFiles, setStep); setReady(r); } catch { setNote({bad: true, text: 'The backup could not be made. Free up some space on the phone and try again.'}); } finally { setStep(''); } };
+  const send = async () => { if (!ready) return; const r = await (await backupModule()).handOver(ready.file); if (r !== 'cancelled') { ui.toast(r === 'shared' ? 'Backup handed over.' : 'Backup downloaded.'); setReady(null); } };
+  const run = async (o: Opened) => { setStep('Restoring'); try { await o.apply(setStep); await loadSettings(); setNote({bad: false, text: `Restored the backup from ${niceDate(o.created)}.${o.missing ? ` ${many(o.missing, 'document file was', 'document files were')} not in it. Those titles are back, but the files need adding again.` : ''}`}); } catch (e) { setNote({bad: true, text: (e as Error).message}); } finally { setStep(''); } };
+  const read = async (f?: File) => { if (!f) return; setNote(null); setReady(null); setStep('Checking the backup'); try { const o = await (await backupModule()).openBackup(f); setStep('');
+      ui.open(<Sure title="Replace what is on this phone?" yes="Replace with the backup" run={() => { void run(o); }}><p><b>In the backup from {niceDate(o.created)}:</b> {say(o.counts)}.</p><p><b>On this phone now:</b> {mine ? say(mine) : ''}.</p>{o.missing > 0 && <p>{many(o.missing, 'document file is', 'document files are')} not in this backup and not on this phone.</p>}<p>What is on this phone now will be removed. Make a backup of it first if you want to keep it.</p></Sure>); }
+    catch (e) { setStep(''); setNote({bad: true, text: e instanceof Error && e.constructor.name !== 'TypeError' ? e.message : 'That file could not be read.'}); } };
+  return <Section title="Backup"><p className="small">Everything you save lives only on this phone. If the app is deleted, it goes too. Keep a backup somewhere else.</p>{mine && <p className="small muted">{say(mine)}{mine.bytes ? `, ${fileSize(mine.bytes)} of files` : ''}.</p>}
+    {step ? <Callout kind="info"><b>{step}…</b></Callout> : ready ? <Callout kind="info" title={`Backup ready, ${fileSize(ready.file.size)}`}>{ready.missing.length > 0 && <p>These files could not be read and are not in it: {ready.missing.join(', ')}.</p>}<Btn main onClick={send}>Save or share it</Btn></Callout>
+      : <>{mine?.files ? <Pair><Btn onClick={() => make(true)}>Back up everything</Btn><Btn onClick={() => make(false)}>Without the document files</Btn></Pair> : <Btn onClick={() => make(false)}>Make a backup</Btn>}<Btn onClick={() => pick.current?.click()}>Restore a backup</Btn></>}
+    <input ref={pick} type="file" accept=".zip,application/zip" hidden aria-label="Backup file" onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void read(f); }} />{note && <Callout kind={note.bad ? 'warn' : 'info'}>{note.text}</Callout>}</Section>;
+}
+
+export function SettingsPage() {
+  const s = useSettings(), ui = useUi();
+  return <Page title="Settings" up="#/">
+    <Section title="Units"><h3>Lengths</h3><Seg label="Lengths" value={s.units} options={[['frac', 'Fraction'], ['dec', 'Decimal'], ['mm', 'mm']]} onPick={units => set({units})} />
+      <h3>Pressure</h3><Seg label="Pressure" value={s.press} options={[['psig', 'psig'], ['kPa', 'kPa']]} onPick={press => set({press})} /><h3>Temperature</h3><Seg label="Temperature" value={s.temp} options={[['F', '°F'], ['C', '°C']]} onPick={temp => set({temp})} />
+      <NumField label="Site elevation" kind="num" value={s.elev == null ? '' : String(s.elev)} unit="ft" onChange={v => { if (v === '') return set({elev: null}); const n = +v; if (!(n >= -1000 && n <= 15000)) return ui.toast('Enter an elevation from -1000 to 15000 ft.'); set({elev: n}); }} /><p className="small muted">Feet above sea level. The ammonia tool needs it to turn gauge pressure into absolute pressure.</p></Section>
+    <Section title="Screen"><Seg label="Screen colours" value={s.theme} options={[['auto', 'Same as phone'], ['light', 'Light'], ['dark', 'Dark']]} onPick={theme => set({theme})} /></Section>
+    <Section title="Offline"><OfflineCard /></Section><Storage /><Backup />
+    <Section title="About"><Row to="#/sources" title="Sources and gaps" sub="Where the figures came from and what is missing" /><Row to="#/checks" title="Calculator checks" sub="Worked examples the sums are tested against" /></Section>
+  </Page>;
+}

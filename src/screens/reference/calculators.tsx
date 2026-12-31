@@ -1,12 +1,12 @@
 import {useEffect, useMemo, useRef} from 'react';
-import {Btn, Callout, Chips, Confirm, Empty, Figures, NumField, Page, Row, Section, Svg, useUi} from '../../ui/kit';
+import {Btn, Callout, Chips, Confirm, Empty, NumField, Page, Row, Section, Svg, useUi} from '../../ui/kit';
 import {dec, len, mm, fmt} from '../../ui/format';
 import {clearCalc, setCalc, useSettings} from '../../ui/settings';
 import {calc, draw, isRefusal} from '../../domain/engine';
-import {fittingTitle} from '../../data/tables';
-import {CALCS, calcById, packReading, readReading, readingIn, type Field, type Result, type SupportGroup, type Text} from '../../domain/calculators';
+import {SETS, fittingTitle} from '../../data/tables';
+import {CALCS, calcById, packReading, readReading, readingIn, type Field, type Result, type SupportGroup, type Supports as SupportResult, type Text} from '../../domain/calculators';
 import {SaveBar, TrackView, Verify} from '../shared';
-import {Checked, SizeBar, SourceWarning, UnitSeg, fig, setConfirms, typedLength, useSize, valueFig} from './parts';
+import {Checked, Figs, Gaps, SizeBar, SourceWarning, TableWarnings, UnitSeg, fig, setConfirms, typedLength, useSize, valueFig} from './parts';
 
 export const CalcListPage = () => <Page title="Calculators" up="#/">
   {CALCS.map(c => <Row key={c.id} to={`#/calc/${c.id}`} title={c.name} sub={c.hint} />)}
@@ -27,12 +27,12 @@ export function CalcPage({id}: {id: string}) {
     {c.sized && <SizeBar size={size} pick={pick} />}
     {c.drawing && c.sketch && <Svg svg={draw.drawFitting(c.drawing, c.sketch.map(k => ({key: k, label: k, unit: k === 'angle' || k === 'degrees' ? 'deg' : 'in'})), drawing ?? {}, (v, u) => u === 'in' ? len(v) : fmt(v, u))} />}
     {fields.map(f => <Input key={f.k} id={id} f={f} t={t} />)}
-    <div ref={box} aria-live="polite">{isRefusal(result) ? <Callout kind="warn"><p>{result.error}</p></Callout> : 'wait' in result ? <Empty>{result.wait}</Empty> : 'groups' in result ? <Supports groups={result.groups} tighter={result.tighter} /> :
-      <><Figures rows={[valueFig(result.main, true), ...result.rows.map(r => valueFig(r))]} />{result.note && <p className="small">{result.note}</p>}</>}</div>
+    <div ref={box} aria-live="polite">{isRefusal(result) ? <Callout kind="warn"><p>{result.error}</p></Callout> : 'wait' in result ? <Empty>{result.wait}</Empty> : 'groups' in result ? <Supports r={result} /> :
+      <><TableWarnings tables={uses.map(u => u.table)} named /><Figs rows={[valueFig(result.main, true), ...result.rows.map(r => valueFig(r))]} />{result.note && <p className="small">{result.note}</p>}</>}</div>
     <UnitSeg />{fields.length > 0 && <Btn onClick={() => clearCalc(id)}>Clear</Btn>}
     <SaveBar refId={ref} title={c.name + (c.sized ? `, ${size}"` : '')} />
     {'groups' in result ? null : uses.length ? <Checked uses={uses} title="Have the figures behind this been checked?" /> : 'main' in result && <p className="small muted">This answer comes only from what you typed. No table was used. The sum itself is tested under <a href="#/checks">Calculator checks</a>.</p>}
-    <Confirm items={[...(c.confirm ? [c.confirm] : []), ...setConfirms(uses)]} />
+    <Confirm items={[...(c.confirm ? [c.confirm] : []), ...setConfirms(uses)]} />{'groups' in result && <Gaps items={SETS.supports.gaps} />}
   </Page>;
 }
 
@@ -42,7 +42,7 @@ function Input({id, f, t}: {id: string; f: Field; t: Text}) {
     const v = t[f.k] ?? f.preset ?? null, name = f.options.find(o => o[0] === v)?.[1];
     if (f.options.length <= 6 && f.options.every(o => o[1].length < 17)) return <div className="field"><span>{f.label}</span><Chips label={f.label} value={v} options={f.options} onPick={save} />{hint}</div>;
     const open = () => ui.open(<><h2>{f.label}</h2>{f.options.map(([k, n]) => <Btn key={k} aria-pressed={k === v} onClick={() => { ui.close(); save(k); }}>{n}</Btn>)}<Btn onClick={ui.close}>Cancel</Btn></>);
-    return <div className="field"><span>{f.label}</span><button className={'inp' + (name ? '' : ' none')} data-field={f.label} style={name ? {fontSize: 18} : undefined} aria-label={`${f.label}: ${name ?? 'not picked'}. Change`} onClick={open}>{name ?? 'Tap to pick'}<i>Change</i></button>{hint}</div>;
+    return <div className="field"><span>{f.label}</span><button className={'inp' + (name ? '' : ' none')} data-field={f.label} style={name ? {fontSize: 18} : undefined} aria-label={`${f.label}: ${name ?? 'not picked'}. Change`} onClick={open}>{name ?? 'Tap to pick'}<i style={{whiteSpace: 'nowrap', marginLeft: 10}}>Change</i></button>{hint}</div>;
   }
   if (f.kind === 'temp') { const r = readReading(t[f.k], 'temp'); return <><NumField label={f.label} kind="num" value={r ? readingIn(r, temp) : ''} unit={`°${temp}`} placeholder={f.placeholder} onChange={v => save(packReading(v, temp))} />{hint}</>; }
   const value = t[f.k] ?? (f.kind === 'len' ? f.preset : '') ?? '';
@@ -51,8 +51,11 @@ function Input({id, f, t}: {id: string; f: Field; t: Text}) {
   return <><NumField label={f.label} kind="len" value={value} placeholder={f.placeholder} show={v == null ? value : typedLength(v)} side={v == null ? '' : units === 'mm' ? dec(v) : mm(v)} onChange={save} />{hint}</>;
 }
 
-/** Each document keeps its own number, note and checked mark together, so none can be read under another's name. */
-function Supports({groups, tighter}: {groups: SupportGroup[]; tighter: boolean}) {
-  return <>{tighter && <Callout kind="confirm" title="ASHRAE gives closer spacing for ammonia pipe"><p>The ASHRAE Refrigeration Handbook chapter on ammonia systems says hangers no more than 8 to 10 ft apart, depending on pipe size, and one within 2 ft of any change in direction. Some spans below are longer. Use the closer spacing unless the job spec says otherwise.</p></Callout>}
-    {groups.map(g => <Section key={g.block} title={g.table.std}><p className="sub">{fittingTitle(g.table)}</p><Figures rows={g.table.dims.map(d => fig(d.label, g.row[d.key], d.unit, {key_: d.key === 'S'}))} />{g.table.note && <p className="small">{g.table.note}</p>}<SourceWarning check={g.table.check} /><Verify blockId={g.block} /></Section>)}</>;
+/** Leads with the tightest span. Each document then keeps its own number, note and checked mark together, so none can be read under another's name. */
+function Supports({r: {groups, tightest, from, ashrae}}: {r: SupportResult}) {
+  return <><Figs rows={[fig('Tightest span listed', tightest, 'ft', {key_: true, note: `from ${from.map(documentName).join(', and ')}`})]} />
+    <p className="small">Start from this one. Longer spans below apply only to what their own document says, such as dry gas.</p>
+    {ashrae && <Callout kind="confirm" title={tightest > 8 ? 'ASHRAE may be tighter still for ammonia' : 'ASHRAE is tighter than some spans below'}><p>The ASHRAE Refrigeration Handbook chapter on ammonia says hangers no more than 8 to 10 ft apart, depending on pipe size, and one within 2 ft of any change in direction. Use the tighter figure.</p></Callout>}
+    {groups.map(g => <Section key={g.block} title={g.table.std}><p className="sub">{fittingTitle(g.table)}</p><Figs rows={g.table.dims.map(d => fig(d.label, g.row[d.key], d.unit))} />{g.table.note && <p className="small">{g.table.note}</p>}<SourceWarning check={g.table.check} /><Verify blockId={g.block} /></Section>)}</>;
 }
+const documentName = (g: SupportGroup) => `${g.table.std} (${g.table.name.toLowerCase().includes('gas') ? 'gas' : g.table.name.toLowerCase().includes('liquid') ? 'liquid' : 'ammonia pipe'})`;

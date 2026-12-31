@@ -29,7 +29,7 @@ export const SampleTag = () => <span className="tag-sample">Sample</span>;
 
 // ---- figures
 export type Fig = {label: ReactNode; note?: ReactNode; v?: number | null; unit?: string; exact?: boolean; text?: string; text2?: string; key_?: boolean};
-export const Figures = ({rows}: {rows: Fig[]}) => <table className="figs"><tbody>{rows.map((r, i) => { const a = r.text ?? fmt(r.v, r.unit, r.exact), b = r.text2 ?? (r.text == null ? second(r.v, r.unit, r.exact) : ''); return <tr key={i} className={r.key_ ? 'key' : ''}><th scope="row">{r.label}{r.note && <small>{r.note}</small>}</th><td>{a}{b && <small>{b}</small>}</td></tr>; })}</tbody></table>;
+export const Figures = ({rows}: {rows: Fig[]}) => <table className="figs"><tbody>{rows.map((r, i) => { const a = r.text ?? fmt(r.v, r.unit, r.exact), b = r.text2 ?? (r.text == null ? second(r.v, r.unit, r.exact) : ''); return <tr key={i} className={r.key_ ? 'key' : ''}><th scope="row">{r.label}{r.note && <small>{r.note}</small>}</th><td>{/* a length must never split across lines: 8- / 13/16 reads wrong */}{a.length <= 18 ? <span style={{whiteSpace: 'nowrap'}}>{a}</span> : a}{b && <small>{b}</small>}</td></tr>; })}</tbody></table>;
 
 // ---- sheet and toast
 type Ui = {open: (n: ReactNode) => void; close: () => void; toast: (m: string) => void};

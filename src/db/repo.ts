@@ -1,7 +1,7 @@
 /** Everything the screens read and write about saved items, notes, history and verification. */
 import {all, hash, now, one, run, today, tx, uid, type Stmt} from './client';
-import type {Claim, FieldId, SectionId, Status} from './types';
-import {SIZES} from '../data/tables';
+import {DOC_TYPES, type Claim, type DocType, type FieldId, type SectionId, type Status} from './types';
+import {SETS, SIZES} from '../data/tables';
 
 // ---- telling screens that something changed
 const subs = new Set<() => void>();
@@ -24,6 +24,7 @@ const SQL: Record<string, (n: string) => string> = {
   model: n => `SELECT x.id, x.model AS title, x.series, x.is_sample AS sample, m.name AS maker, t.name AS type FROM equipment_model x JOIN manufacturer m ON m.id=x.manufacturer_id JOIN equipment_type t ON t.id=x.equipment_type_id WHERE x.id IN (${n})`,
   maker: n => `SELECT id, name AS title, is_sample AS sample FROM manufacturer WHERE id IN (${n})`,
 };
+export const revName = (r: string) => !r ? 'No revision marked' : /^(rev|edition|issue|version)/i.test(r) ? r : 'Rev ' + r;
 const join = (...p: (string | null | undefined | false)[]) => p.filter(Boolean).join(' · ');
 /** Turns refs into what a list row needs, in the order given. */
 export async function resolve(refs: string[]): Promise<Item[]> {
@@ -33,7 +34,7 @@ export async function resolve(refs: string[]): Promise<Item[]> {
     const p = parsed[i], r = rows[p.kind]?.get(p.id); if (!r) return {ref, title: 'No longer in the app', sub: p.id, route: '#/saved', sample: false, missing: true};
     const base = {ref, sample: !!r.sample};
     if (p.kind === 'entry') return {...base, title: p.size ? `${p.size}" · ${r.title}` : r.title, sub: r.cat ?? SECTION_NAMES[r.section as SectionId] ?? '', route: withSize(r.route, p.size), status: r.status};
-    if (p.kind === 'doc') return {...base, title: r.title, sub: join(r.maker, r.revision && `Revision ${r.revision}`), route: `#/doc/${r.id}`};
+    if (p.kind === 'doc') return {...base, title: r.title, sub: join(DOC_TYPES[r.doc_type as DocType], r.maker, r.revision != null && revName(r.revision)), route: `#/doc/${r.id}`};
     if (p.kind === 'model') return {...base, title: join(r.maker, r.title), sub: join(r.type, r.series), route: `#/model/${r.id}`};
     return {...base, title: r.title, sub: 'Manufacturer', route: `#/maker/${r.id}`};
   });
@@ -104,8 +105,11 @@ export async function entry(id: string) {
 // ---- verification of one claim
 /** Id of a claim: `<entry id>.<field>`, then `.2`, `.3` when an entry says more than one thing under a field. Built-in tables: `<entry id>.values`. */
 export const blockId = (entryId: string, field: string = 'values', n = 1) => `${entryId}.${field}${n > 1 ? '.' + n : ''}`;
+/** The thread and support tables live inside the `threads` and `supports` entries. This finds their claim from `table-<set>-<table>.values`, so a check shows everywhere the table does. */
+export function claimId(id: string) { const m = /^table-(threads|supports)-(.+)\.values$/.exec(id), n = m ? SETS[m[1] as 'supports'].tables.findIndex(t => t.id === m[2]) : -1; return m && n >= 0 ? blockId(m[1], 'values', n + 1) : id; }
 /** Accepts a claim id, or an entry id when that entry has a single claim. */
-export async function block(id: string) {
+export async function block(any: string) {
+  const id = claimId(any);
   const b = await one<Block>('SELECT * FROM v_block WHERE id=?1 OR (entry_id=?1 AND (SELECT count(*) FROM entry_block WHERE entry_id=?1)=1)', [id]); if (!b) return null;
   return {b, sources: await all<BlockSource>(SRC + ' WHERE b.id=? ORDER BY bs.rowid', [b.id])};
 }

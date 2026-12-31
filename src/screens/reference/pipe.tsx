@@ -1,11 +1,11 @@
 import type {ReactNode} from 'react';
-import {Btn, Chips, Confirm, Figures, Page, Row, Section, Svg, useSizePicker} from '../../ui/kit';
+import {Btn, Chips, Confirm, Page, Row, Section, Svg, useSizePicker} from '../../ui/kit';
 import {fmt} from '../../ui/format';
 import {set, useSettings} from '../../ui/settings';
 import {calc, draw} from '../../domain/engine';
 import {FAMILIES, FITTINGS, PIPE, SETS, pipeOf, rowsFor, schName, wallOf, type PipeSize, type Wall} from '../../data/tables';
 import {SaveBar, TrackView, Verify} from '../shared';
-import {FittingRow, Gaps, SizeBar, UnitSeg, fig, short, useSize, useStatuses} from './parts';
+import {FittingRow, Gaps, SizeBar, UnitSeg, Figs, fig, short, useSize, useStatuses} from './parts';
 
 const KG_M = 1.488164; // 1 lb/ft in kg/m
 const exact = (v: number, u: string) => fmt(v, u, true);
@@ -28,13 +28,13 @@ export function PipePage() {
         <Chips label="Second pipe schedule" value={cw.sch[0]} options={scheduleChips(cp)} onPick={sch => set({cmp: {...s.cmp!, sch}})} /><Btn onClick={() => set({cmp: null})}>Stop comparing</Btn></Section>
     </Compare> : <>
       <Svg svg={draw.drawPipeSection({od: p.od, wall: w.t, label: name}, exact)} />
-      <Figures rows={[fig('Outside diameter', f.od, 'in', {exact: true}), fig('Wall', f.wall, 'in', {exact: true}), fig('Inside diameter', f.id, 'in', {exact: true}),
+      <Figs rows={[fig('Outside diameter', f.od, 'in', {exact: true}), fig('Wall', f.wall, 'in', {exact: true}), fig('Inside diameter', f.id, 'in', {exact: true}),
         {label: 'Weight, empty', text: order(weight(f.lb))[0], text2: order(weight(f.lb))[1]}, {label: 'Volume inside', text: order(volume(f.vol))[0], text2: `${order(volume(f.vol))[1]} · ${f.vol.ft3PerFt.toFixed(5)} ft³/ft`}]} />
       <Btn main onClick={startCompare}>Compare with another pipe</Btn></>}
     <SaveBar refId={ref} title={`${size}" pipe`} />
     <h2>Everything for {size}"</h2>
     {thread && <Row to="#/threads" title="NPT thread" sub={`${thread.TPI} threads per inch · normal make-up`} right={short(thread.EN)} />}
-    <Row to="#/calc/support" title="Support spacing" sub="Longest span and rod size" />
+    <Row to="#/calc/support" title="Support spacing" sub="Tightest listed span and rod size" />
     {FAMILIES.map(fam => { const list = FITTINGS.filter(t => t.fam === fam.id && rowsFor(t, size).length); return list.length ? <Section key={fam.id} title={fam.name}>{list.map(t => <FittingRow key={t.id} t={t} size={size} status={status(`table-${fam.id}-${t.id}`)} />)}</Section> : null; })}
     <Section title="Have the pipe sizes been checked?"><p className="small">Weight is 10.69 × (outside diameter − wall) × wall. Volume is worked out from the inside diameter. Both are bare steel pipe at nominal wall.</p><Verify blockId="pipe.values" /></Section>
     <Confirm items={PIPE.confirm} /><Gaps items={PIPE.gaps} />

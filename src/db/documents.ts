@@ -10,8 +10,8 @@
  */
 import {all, one, tx, files, now, uid, type Stmt} from './client';
 import {DOC_TYPES, type DocType} from './types';
-import {changed} from './repo';
-import {reindexDocument} from './search';
+import {changed, revName} from './repo';
+import {refreshIndex, reindexDocument} from './search';
 import {FileProblem, MAX_BYTES, MIMES, openDoc, plain, sniff, type OpenDoc} from '../domain/pdf';
 
 export type DocInput = {title: string; type: DocType; maker: string | null; equipmentType: string | null; models: string[]; docNumber: string};
@@ -23,12 +23,10 @@ export type RevRow = {id: string; document_id: string; revision: string; pub_dat
 export type MakerRow = {id: string; name: string; note: string; origin: 'pack' | 'user'; is_sample: number; models: number; documents: number};
 export type ModelRow = {id: string; manufacturer_id: string; maker: string; equipment_type_id: string; equipment_type: string; series: string; model: string; note: string; origin: 'pack' | 'user'; is_sample: number; documents: number};
 export type SpecRow = {id: string; name: string; value: string; unit: string; conditions: string; locator: string; status: string; check_lapsed: number; source: string; publisher: string; doc_number: string; source_revision: string; pub_date: string; document_id: string | null};
-/** One line for the search index. The first row describes the document; the rest are one per page of the current revision. */
-export type SearchRow = {ref: string; grp: 'document'; route: string; sub: string; title: string; keywords: string; body: string; page: number | null};
 
 const rule = (m: string) => new FileProblem('rule', m);
 const need = (v: string, m: string) => { const t = v.trim(); if (!t) throw rule(m); return t; };
-export const revName = (r: string) => !r ? 'No revision marked' : /^(rev|edition|issue|version)/i.test(r) ? r : 'Rev ' + r;
+export {revName};
 export const docRoute = (id: string, rev?: string, page?: number) => { const q = new URLSearchParams(); if (rev) q.set('rev', rev); if (page) q.set('page', String(page)); const s = q.toString(); return `#/doc/${encodeURIComponent(id)}${s ? '?' + s : ''}`; };
 
 /** One change at a time, so clearing up after one import can never remove the file another is saving. */
@@ -74,20 +72,10 @@ export const listSpecs = (model: string) => all<SpecRow>(`SELECT s.id, s.name, s
   FROM spec_value s JOIN source o ON o.id = s.source_id LEFT JOIN verification v ON v.id = (SELECT id FROM verification WHERE target = 'spec:' || s.id ORDER BY created_at DESC, rowid DESC LIMIT 1) WHERE s.model_id = ? ORDER BY s.name COLLATE NOCASE`, [model]);
 
 // ---- search
-export async function documentSearchRows(documentId: string): Promise<SearchRow[]> {
-  const d = await getDocument(documentId); if (!d) return [];
-  const models = await documentModels(documentId), r = await one<{id: string; revision: string}>(`SELECT id, revision FROM document_revision WHERE document_id = ? AND state = 'current'`, [documentId]);
-  const ref = 'doc:' + d.id, sub = [DOC_TYPES[d.doc_type], d.maker, r && r.revision ? revName(r.revision) : '', d.is_sample ? 'Sample' : ''].filter(Boolean).join(' · ');
-  const rows: SearchRow[] = [{ref, grp: 'document', route: docRoute(d.id), sub, title: d.title, keywords: [d.doc_number, d.maker, d.equipment_type, DOC_TYPES[d.doc_type], ...models.flatMap(m => [m.series, m.model])].filter(Boolean).join(' '), body: '', page: null}];
-  // Only the current revision's words are searchable, so a search never lands on out-of-date instructions.
-  if (r) for (const p of await all<{page: number; body: string}>('SELECT page, body FROM document_page WHERE revision_id = ? AND length(trim(body)) > 0 ORDER BY page', [r.id])) rows.push({ref, grp: 'document', route: docRoute(d.id, r.id, p.page), sub: `Page ${p.page} · ${sub}`, title: d.title, keywords: '', body: p.body, page: p.page});
-  return rows;
-}
-/** Called once a revision's text is saved. The document is already safe by then, so a search problem is not allowed to undo it. */
-export async function onDocumentIndexed(revisionId: string) {
-  const r = await one<{document_id: string}>('SELECT document_id FROM document_revision WHERE id = ?', [revisionId]); if (r) await refresh(r.document_id);
-}
-const refresh = async (documentId: string) => { try { await reindexDocument(documentId); } catch (e) { console.error('Search index not updated', e); } changed(); };
+/** Called once a revision and its words are saved. */
+export async function onDocumentIndexed(revisionId: string) { const r = await one<{document_id: string}>('SELECT document_id FROM document_revision WHERE id = ?', [revisionId]); if (r) await refresh(r.document_id); }
+/** Brings search up to date and tells open screens. The change is already safe by then, so a search problem is not allowed to undo it: the next search tries again. */
+const refresh = async (documentId?: string) => { try { await (documentId ? reindexDocument(documentId) : refreshIndex()); } catch (e) { console.error('Search index not updated', e); } changed(); };
 
 // ---- adding
 const hex = async (b: ArrayBuffer) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -179,22 +167,21 @@ export const deleteDocument = (id: string) => lock(async () => {
 // ---- makers and models
 export async function addMaker(name: string, note = '') {
   const n = need(name, 'Enter the maker’s name.'), id = uid(); if (await one('SELECT 1 FROM manufacturer WHERE name = ?', [n])) throw rule(`${n} is already in the list.`);
-  await tx([['INSERT INTO manufacturer(id,name,note,origin,updated_at) VALUES(?,?,?,?,?)', [id, n, note.trim(), 'user', now()]]]); changed(); return id;
+  await tx([['INSERT INTO manufacturer(id,name,note,origin,updated_at) VALUES(?,?,?,?,?)', [id, n, note.trim(), 'user', now()]]]); await refresh(); return id;
 }
 export type ModelInput = {maker: string; equipmentType: string; series: string; model: string; note: string};
 export async function addModel(m: ModelInput) {
   const model = need(m.model, 'Enter the model exactly as it is on the nameplate.'), id = uid(); if (!m.equipmentType) throw rule('Choose what type of equipment it is.');
   if (await one('SELECT 1 FROM equipment_model WHERE manufacturer_id = ? AND lower(model) = lower(?)', [m.maker, model])) throw rule(`${model} is already in the list for this maker.`);
-  await tx([['INSERT INTO equipment_model(id,manufacturer_id,equipment_type_id,series,model,note,origin,updated_at) VALUES(?,?,?,?,?,?,?,?)', [id, m.maker, m.equipmentType, m.series.trim(), model, m.note.trim(), 'user', now()]]]); changed(); return id;
+  await tx([['INSERT INTO equipment_model(id,manufacturer_id,equipment_type_id,series,model,note,origin,updated_at) VALUES(?,?,?,?,?,?,?,?)', [id, m.maker, m.equipmentType, m.series.trim(), model, m.note.trim(), 'user', now()]]]); await refresh(); return id;
 }
 const forget = (ref: string): Stmt[] => [['DELETE FROM favourite WHERE ref = ?', [ref]], ['DELETE FROM recent WHERE ref = ?', [ref]], ['UPDATE note SET ref = ? WHERE ref = ?', ['', ref]]];
 /** For a maker added by mistake. Refused while anything is filed under it. */
 export async function deleteMaker(id: string) {
   const m = await getMaker(id); if (!m || m.origin !== 'user') throw rule('Only makers you added can be removed.'); if (m.models || m.documents) throw rule('Remove or move this maker’s models and documents first.');
-  await tx([...forget('maker:' + id), ['DELETE FROM manufacturer WHERE id = ?', [id]]]); changed();
+  await tx([...forget('maker:' + id), ['DELETE FROM manufacturer WHERE id = ?', [id]]]); await refresh();
 }
 export async function deleteModel(id: string) {
   const m = await getModel(id); if (!m || m.origin !== 'user') throw rule('Only models you added can be removed.');
-  const docs = await all<{document_id: string}>('SELECT document_id FROM document_model WHERE model_id = ?', [id]);
-  await tx([...forget('model:' + id), ['DELETE FROM equipment_model WHERE id = ?', [id]]]); for (const d of docs) await refresh(d.document_id); changed();
+  await tx([...forget('model:' + id), ['DELETE FROM equipment_model WHERE id = ?', [id]]]); await refresh();
 }

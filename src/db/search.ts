@@ -1,11 +1,11 @@
 /** Offline full-text search over everything in the app, and the upkeep of its index. */
 import {all, one, tx, type Stmt} from './client';
-import {resolve, stateStmt, getState, withSize} from './repo';
+import {resolve, revName, stateStmt, getState, withSize} from './repo';
 import {DOC_TYPES, type Status} from './types';
 import {DN, SETS, SIZES, tableEntryId} from '../data/tables';
 
 // ---- the index -------------------------------------------------------------
-// One row per entry, maker, model, document, note and document page. Page and note rows are found by their body; `sub` holds what they belong to.
+// One row per entry, maker, model, document, note and page of each CURRENT revision, so a search never lands on out-of-date instructions. Page and note rows are found by their body; `sub` holds what they belong to.
 const COLS = 'INSERT INTO search_index(ref,grp,route,sub,title,keywords,body) ';
 const list = (sql: string) => `coalesce((SELECT group_concat(${sql}),'')`;
 const TYPE = `CASE d.doc_type ${Object.entries(DOC_TYPES).map(([k, v]) => `WHEN '${k}' THEN '${v}'`).join(' ')} END`;
@@ -16,13 +16,17 @@ const ROWS = {
   maker: `${COLS} SELECT 'maker:'||m.id,'maker','','',m.name,'manufacturer maker',m.note FROM manufacturer m WHERE 1`,
   model: `${COLS} SELECT 'model:'||q.id,'model','','',q.model,m.name||' '||q.series||' '||t.name,q.note FROM equipment_model q JOIN manufacturer m ON m.id=q.manufacturer_id JOIN equipment_type t ON t.id=q.equipment_type_id WHERE 1`,
   doc: `${COLS} SELECT 'doc:'||d.id,'doc','','',d.title,d.doc_number||' '||${TYPE}||' '||coalesce(m.name,'')||' '||coalesce(t.name,'')||' '||${list("q.model||' '||q.series,' ') FROM document_model x JOIN equipment_model q ON q.id=x.model_id WHERE x.document_id=d.id")},'' FROM document d LEFT JOIN manufacturer m ON m.id=d.manufacturer_id LEFT JOIN equipment_type t ON t.id=d.equipment_type_id WHERE 1`,
-  page: `${COLS} SELECT 'doc:'||r.document_id,'page','#/doc/'||r.document_id||'?rev='||r.id||'&page='||p.page, p.page||'|'||r.state||'|'||r.revision,'','',p.body FROM document_page p JOIN document_revision r ON r.id=p.revision_id WHERE 1`,
+  page: `${COLS} SELECT 'doc:'||r.document_id,'page','#/doc/'||r.document_id||'?rev='||r.id||'&page='||p.page, p.page||'|'||r.revision,'','',p.body FROM document_page p JOIN document_revision r ON r.id=p.revision_id WHERE r.state='current' AND length(trim(p.body))>0`,
   note: `${COLS} SELECT 'note:'||n.id,'note','',n.ref,'','',n.body FROM note n WHERE 1`,
 };
 const WATCHED = "('manufacturer','equipment_model','document','document_revision','note')";
 const caughtUp = `INSERT INTO app_state(key,value) SELECT 'index_seq', coalesce((SELECT max(seq) FROM change_log),0) WHERE 1 ON CONFLICT(key) DO UPDATE SET value=excluded.value`;
 export const rebuildIndex = (): Stmt[] => [['DELETE FROM search_index'], ...Object.values(ROWS).map((r): Stmt => [r]), [caughtUp]];
 
+/** For code that changed something the change log does not see, such as which models a document is linked to. */
+export async function reindexDocument(id: string) {
+  await refreshIndex(); await tx([["DELETE FROM search_index WHERE grp IN ('doc','page') AND ref=?", ['doc:' + id]], [`${ROWS.doc} AND d.id=?`, [id]], [`${ROWS.page} AND r.document_id=?`, [id]]]);
+}
 /** Brings the index up to date with what the person added or changed. Costs one small query when nothing did. */
 export async function refreshIndex() {
   const from = Number(await getState('index_seq') ?? 0), log = await all<{tbl: string; row_id: string; seq: number}>(`SELECT tbl,row_id,max(seq) AS seq FROM change_log WHERE seq>? AND tbl IN ${WATCHED} GROUP BY tbl,row_id`, [from]); if (!log.length) return;
@@ -77,7 +81,7 @@ export function readQuery(input: string): Query {
 }
 
 // ---- searching ---------------------------------------------------------------
-export type Hit = {ref: string; title: string; sub: string; route: string; status?: Status; sample: boolean; /** text around the match, with \u0001 and \u0002 around the matched words */ snippet?: string; superseded?: boolean};
+export type Hit = {ref: string; title: string; sub: string; route: string; status?: Status; sample: boolean; /** text around the match, with \u0001 and \u0002 around the matched words */ snippet?: string};
 export type GroupId = 'tool' | 'entry' | 'maker' | 'doc' | 'page' | 'note';
 export type Results = {groups: {id: GroupId; name: string; hits: Hit[]}[]; count: number; size?: string; /** nothing matched every word, so these match some of them */ loose: boolean; empty: boolean};
 const GROUPS: Record<GroupId, string> = {tool: 'Tools and tables', entry: 'Reference', maker: 'Makers and models', doc: 'Documents', page: 'Inside documents', note: 'Your notes'};
@@ -115,7 +119,7 @@ export async function search(input: string): Promise<Results> {
   rows.forEach((r, i) => {
     const it = items[i], id = (r.grp === 'model' ? 'maker' : r.grp) as GroupId; if (it.missing && r.grp !== 'note') return;
     const hit: Hit = {ref: r.ref, title: it.title, sub: it.sub, route: it.route, status: it.status, sample: it.sample}; let rank = r.rank;
-    if (r.grp === 'page') { const [page, state, ...rev] = r.sub.split('|'); Object.assign(hit, {route: r.route, superseded: state === 'superseded', sub: `Page ${page} · Revision ${rev.join('|')}${state === 'superseded' ? ' (superseded)' : ''}`, snippet: snips.get(r.rowid)}); if (hit.superseded) rank *= .5; }
+    if (r.grp === 'page') { const [page, ...rev] = r.sub.split('|'); Object.assign(hit, {route: r.route, sub: `Page ${page} · ${revName(rev.join('|'))}`, snippet: snips.get(r.rowid)}); }
     else if (r.grp === 'note') Object.assign(hit, {title: r.sub && !it.missing ? it.title : 'Note', sub: 'Your note', route: r.sub && !it.missing ? it.route : '#/saved?tab=notes', status: undefined, snippet: snips.get(r.rowid)});
     else { const t = it.title.toLowerCase(); if (t === typed) rank *= 4; else if (t.startsWith(typed)) rank *= 1.6; if (size && COVERS[r.ref.slice(6)]?.has(size)) { hit.route = withSize(it.route, size); hit.ref = `${r.ref}@${size}`; hit.sub = `At ${size}" · ${it.sub}`; } }
     (out.get(id) ?? out.set(id, []).get(id)!).push({hit, rank});

@@ -68,14 +68,15 @@ export function Viewer({id, load, mime, name, page, onPage, old}: {
   useEffect(() => { if (!full) return; const was = document.body.style.overflow; document.body.style.overflow = 'hidden'; const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('.veil')) setFull(false); }; addEventListener('keydown', k); return () => { document.body.style.overflow = was; removeEventListener('keydown', k); }; }, [full]);
 
   const goTo = () => ui.open(<GoTo pages={pages} page={n} done={v => { ui.close(); onPage(v); }} />);
-  return <div className={'viewer' + (full ? ' full' : '')} role="group" aria-label={name}>
+  return <div className={'viewer' + (full ? ' full' : '') + (old ? ' stale' : '')} role="group" aria-label={name}>
     {old && <div className="oldrev" role="alert"><b>⚠ OLD REVISION. DO NOT WORK FROM THIS.</b>{old.text}<a href={old.to}>{old.label}</a></div>}
     {err ? <><Callout kind="warn" title={d ? `Page ${n} could not be shown` : 'This document did not open'}>{err}</Callout><Btn onClick={() => { setErr(''); setRetry(r => r + 1); }}>Try again</Btn></>
       : <div className="pdf" ref={box} tabIndex={0} aria-label={`Page ${n}`} aria-busy={busy}>
         <div className="leaf" ref={leaf} style={{width: w || '100%', height: h || 320}} />
         {busy && <div className="wait" role="status">{d ? `Loading page ${n}` : 'Opening the document'}{slow && <span>This is taking longer than usual. Large manuals can take a while.</span>}</div>}
       </div>}
-    {pages > 1 && <div className="bar"><button disabled={n <= 1} onClick={() => onPage(n - 1)} aria-label="Previous page">‹ Back</button><button className="page" onClick={goTo} aria-label={`Page ${n} of ${pages}. Go to a page`}>Page {n} of {pages}</button><button disabled={n >= pages} onClick={() => onPage(n + 1)} aria-label="Next page">Next ›</button></div>}
+    {old && !err && <p className="oldstrip">Old revision. Do not work from this.</p>}
+    {pages > 1 && <div className="bar"><button disabled={n <= 1} onClick={() => onPage(n - 1)} aria-label="Previous page">‹ Prev</button><button className="page" onClick={goTo} aria-label={`Page ${n} of ${pages}. Go to a page`}>Page {n} of {pages}</button><button disabled={n >= pages} onClick={() => onPage(n + 1)} aria-label="Next page">Next ›</button></div>}
     {(!err || full) && <div className="bar zoom"><button disabled={zoom <= 1} aria-label="Zoom out" onClick={() => zoomTo([...STEPS].reverse().find(s => s < zoom - .01) ?? 1)}>−</button><button className="page" onClick={() => zoomTo(1)} aria-label={`Zoom ${Math.round(zoom * 100)} percent. Fit to width`}>{Math.round(zoom * 100)}%</button><button disabled={zoom >= MAX_ZOOM} aria-label="Zoom in" onClick={() => zoomTo(STEPS.find(s => s > zoom + .01) ?? MAX_ZOOM)}>+</button><button onClick={() => setFull(f => !f)} aria-pressed={full}>{full ? 'Close' : 'Full screen'}</button></div>}
   </div>;
 }

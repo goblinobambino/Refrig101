@@ -6,8 +6,11 @@ import {FITTINGS, SETS, SIZES} from '../src/data/tables';
 const run = (id: string, t: Text, size = '2'): Result => calcById(id)!.run(t, size);
 const done = (id: string, t: Text, size = '2'): Done => { const r = run(id, t, size); if (!('main' in r)) throw new Error(`${id} ${size}: ${JSON.stringify(r)}`); return r; };
 const row = (d: Done, label: string) => d.rows.find(r => r.label === label)!.v;
-const refused = (r: Result) => 'error' in r ? r.error : `NOT REFUSED: ${JSON.stringify(r)}`;
-const waits = (r: Result) => 'wait' in r ? r.wait : `NOT WAITING: ${JSON.stringify(r)}`;
+// These throw, so a result that merely mentions the right words cannot pass for a refusal.
+const refused = (r: Result) => { if ('error' in r) return r.error; throw new Error(`not refused: ${JSON.stringify(r).slice(0, 200)}`); };
+const waits = (r: Result) => { if ('wait' in r) return r.wait; throw new Error(`not waiting: ${JSON.stringify(r).slice(0, 200)}`); };
+/** A refusal test means something only if the table really has nothing there. */
+const blank = (table: string, size: string, key: string) => expect(FITTINGS.find(f => f.id === table)!.rows[size]?.[key] ?? null, `${table} ${size} ${key} should be blank`).toBeNull();
 
 describe('cut length, threaded: centre to centre less (centre to end − make-up) at each end', () => {
   const cases: [string, Text, number, string][] = [
@@ -61,17 +64,18 @@ test('every fitting offered, every size: the table figure is taken off once, wit
 describe('missing or stale information is refused, never guessed', () => {
   test('nothing picked at an end is asked for', () => { expect(waits(run('cut-thd', {}))).toMatch(/centre to centre/); expect(waits(run('cut-thd', {cc: '20'}))).toMatch(/end A/); expect(waits(run('cut-thd', {cc: '20', a: 'plain'}))).toMatch(/end B/); });
   // Class 300 malleable 90 has a figure at 2 in but is blank at 4 in: version 1 quietly changed this to a plain end.
-  test('a threaded fitting picked at 2" is refused at 4" where the table is blank', () => { const t = {cc: '40', a: 'thd-90-m300.A', b: 'plain'}; expect('main' in run('cut-thd', t, '2')).toBe(true); expect(refused(run('cut-thd', t, '4'))).toMatch(/90° elbow, malleable, Class 300.*4"/); });
-  test('Class 6000 socket weld stops at 2"', () => expect(refused(run('cut-sw', {cc: '40', a: 'plain', b: 'sw-90-6000.A'}, '3'))).toMatch(/end B.*3"/));
-  test('butt weld 45 at 14" is blank because sources disagree', () => expect(refused(run('cut-bw', {cc: '90', a: 'bw-45.B', b: 'plain', gap: '1/8'}, '14'))).toMatch(/14"/));
-  test('short radius 90 does not exist at 3/4"', () => expect(refused(run('cut-bw', {cc: '90', a: 'bw-90sr.A', b: 'plain', gap: '1/8'}, '3/4'))).toMatch(/3\/4"/));
+  test('a threaded fitting picked at 2" is refused at 4" where the table is blank', () => { const t = {cc: '40', a: 'thd-90-m300.A', b: 'plain'}; blank('thd-90-m300', '4', 'A'); expect('main' in run('cut-thd', t, '2')).toBe(true); expect(refused(run('cut-thd', t, '4'))).toMatch(/90° elbow, malleable, Class 300.*4"/); });
+  test('Class 6000 socket weld stops at 2"', () => { blank('sw-90-6000', '3', 'A'); expect(refused(run('cut-sw', {cc: '40', a: 'plain', b: 'sw-90-6000.A'}, '3'))).toMatch(/end B.*3"/); });
+test('malleable Class 300 tee is blank at 3/4" because the makers disagree', () => { blank('thd-tee-m300', '3/4', 'A'); expect(refused(run('cut-thd', {cc: '40', a: 'plain', b: 'thd-tee-m300.A'}, '3/4'))).toMatch(/end B.*3\/4"/); });
+  test('butt weld 45 at 14", 8.75 to the weld face: 90 − 8-3/4 − 1/8', () => expect(done('cut-bw', {cc: '90', a: 'bw-45.B', b: 'plain', gap: '1/8'}, '14').main.v).toBeCloseTo(81.125, 9));
+  test('short radius 90 does not exist at 3/4"', () => { blank('bw-90sr', '3/4', 'A'); expect(refused(run('cut-bw', {cc: '90', a: 'bw-90sr.A', b: 'plain', gap: '1/8'}, '3/4'))).toMatch(/3\/4"/); });
   test('no threaded or socket fittings at 24": only plain or typed ends are offered', () => { for (const j of ['thd', 'sw'] as const) expect(endChoices(j, '24')).toEqual([]); });
   test('a fitting from another joint type is refused', () => expect(refused(run('cut-thd', {cc: '40', a: 'bw-90lr.A', b: 'plain'}))).toMatch(/Pick/));
   test('a takeoff typed at one size is not used at another', () => { const t = {cc: '40', a: 'own', 'ta@2': '3', b: 'plain'}; expect(done('cut-thd', t, '2').main.v).toBe(37); expect(waits(run('cut-thd', t, '3'))).toMatch(/3" pipe/); });
   test('the screen is told when a stored choice is not available', () => { const f = calcById('cut-thd')!.fields({a: 'thd-90-m300.A'}, '4').find(x => x.k === 'a')!; expect(f.hint).toMatch(/Not available at 4"/); expect(f.kind === 'opt' && f.options.some(o => o[0] === 'thd-90-m300.A')).toBe(false); });
   test('text that cannot be read is refused', () => { expect(refused(run('cut-thd', {cc: '3 4', a: 'plain', b: 'plain'}))).toMatch(/Could not read/); expect(refused(run('odd', {ang: '4..5'}))).toMatch(/Could not read/); });
   test('fittings longer than the space', () => expect(refused(run('cut-bw', {cc: '5', a: 'bw-90lr.A', b: 'bw-90lr.A', gap: '0'}))).toMatch(/will not fit/));
-  test('a blank dimension gives no takeoff', () => { const t = FITTINGS.find(f => f.id === 'bw-45')!; expect(takeoffs(t, '14')).toEqual([]); expect(takeoffs(t, '99')).toEqual([]); });
+  test('a blank dimension gives no takeoff, whether the cell is null or the row is missing', () => { const t = FITTINGS.find(f => f.id === 'bw-45')!; expect(takeoffs(t, '2')).toHaveLength(1); expect(takeoffs({...t, rows: {'2': {B: null}}}, '2')).toEqual([]); expect(takeoffs({...t, rows: {}}, '2')).toEqual([]); });
   test('every calculator with nothing typed gives no number', () => { for (const c of CALCS.filter(c => c.id !== 'support')) for (const s of ['1/8', '2', '24']) expect(Object.keys(c.run({}, s)), c.id).toEqual(['wait']); });
 });
 
@@ -84,7 +88,7 @@ describe('offsets, elbow, slope', () => {
   test('rolling at 60: rise 3, roll 4: 5 ÷ 0.866025', () => expect(done('rolling', {rise: '3', roll: '4', ang: 'other', oa: '60'}).main.v).toBeCloseTo(5.7735, 4));
   test('45° from a 2" long radius: 3 × tan 22.5°; heel (3 + 1.1875) × 0.785398', () => { const d = done('odd', {ang: '45'}); expect(d.main.v).toBeCloseTo(1.24264, 5); expect(row(d, 'Mark on the outside (heel)')).toBeCloseTo(3.28885, 5); expect(row(d, 'Mark on the inside (throat)')).toBeCloseTo(1.42353, 4); });
   test('45° from a 6" short radius: 6 × 0.4142136', () => expect(done('odd', {ang: '45', rad: 'sr'}, '6').main.v).toBeCloseTo(2.48528, 5));
-  test('no elbow listed at 1/4", or short radius at 1/2"', () => { expect(refused(run('odd', {ang: '45'}, '1/4'))).toMatch(/1\/4"/); expect(refused(run('odd', {ang: '45', rad: 'sr'}, '1/2'))).toMatch(/1\/2"/); });
+  test('no elbow listed at 1/4", or short radius at 1/2"', () => { blank('bw-90lr', '1/4', 'A'); blank('bw-90sr', '1/2', 'A'); expect(refused(run('odd', {ang: '45'}, '1/4'))).toMatch(/1\/4"/); expect(refused(run('odd', {ang: '45', rad: 'sr'}, '1/2'))).toMatch(/1\/2"/); });
   test('a typed radius belongs to one size', () => { const t = {ang: '90', rad: 'own', 'own@2': '3'}; expect(done('odd', t).main.v).toBe(3); expect(waits(run('odd', t, '3'))).toMatch(/3"/); });
   test('slope: 1/8 per ft over 40 ft = 5 in; 2 % of 50 ft = 12 in; 10 in over 40 ft = 1/4 per ft', () => { expect(done('slope', {run: "40'", ipf: '1/8'}).main.v).toBe(5); expect(done('slope', {run: "50'", by: 'pct', pct: '2'}).main.v).toBeCloseTo(12, 9); expect(row(done('slope', {run: "40'", by: 'tot', tot: '10'}), 'Drop per foot')).toBeCloseTo(.25, 9); });
   test('slope value typed another way is not reused', () => expect(waits(run('slope', {run: "40'", by: 'deg', ipf: '1/8'}))).toMatch(/degrees/));
@@ -99,11 +103,17 @@ describe('expansion', () => {
 
 describe('support spacing', () => {
   const groups = (size: string) => { const r = run('support', {}, size); if (!('groups' in r)) throw new Error(JSON.stringify(r)); return r; };
-  test('6": each document has its own number and its own note', () => { const g = groups('6').groups; expect(g.map(x => [x.table.id, x.row.S])).toEqual([['iiar2-2014', 17], ['b311-water', 17], ['b311-gas', 21]]);
+  const list = (size: string) => groups(size).groups.map(x => [x.table.id, x.row.S]), from = (size: string) => { const r = groups(size); return [r.tightest, r.from.map(x => x.table.id)]; };
+  test('6": each document has its own number and its own note', () => { const g = groups('6').groups; expect(list('6')).toEqual([['iiar2-2014', 17], ['b311-water', 17], ['b311-gas', 21]]);
     expect(g[0].table.note).toMatch(/2014 edition/); expect(g[1].table.note).toMatch(/Pipe full of water/); expect(g[2].table.note).toMatch(/Dry gas only/); expect(g.map(x => x.block)).toEqual(['table-supports-iiar2-2014.values', 'table-supports-b311-water.values', 'table-supports-b311-gas.values']); });
-  test('2-1/2" comes from the draft and the trade table, not B31.1', () => expect(groups('2-1/2').groups.map(x => [x.table.id, x.row.S])).toEqual([['iiar2', 11], ['trade-water', 11], ['trade-gas', 14]]));
-  test('the ASHRAE warning appears once a span is over 8 ft', () => { expect(groups('1/2').tighter).toBe(false); expect(groups('1').tighter).toBe(true); });
-  test('18" has no rod size, and 3-1/2" has nothing', () => { expect(groups('18').groups[0].row.ROD).toBeNull(); expect(refused(run('support', {}, '3-1/2'))).toMatch(/3-1\/2"/); });
+  test('10": Anvil 19 ft liquid is tightest, not the 22, 24 or 26 ft', () => { expect(list('10')).toEqual([['anvil-b311-water', 19], ['trade-water', 22], ['anvil-b311-gas', 24], ['trade-gas', 26]]); expect(from('10')).toEqual([19, ['anvil-b311-water']]); });
+  test('1-1/2": Anvil 7 ft liquid beats IIAR 9 ft', () => expect(from('1-1/2')).toEqual([7, ['anvil-b311-water']]));
+  test('2-1/2": three documents share the tightest span and all are named', () => expect(from('2-1/2')).toEqual([11, ['iiar2', 'trade-water', 'anvil-b311-water']]));
+  test('3-1/2" now has 13 ft liquid and 15 ft gas', () => { expect(list('3-1/2')).toEqual([['anvil-b311-water', 13], ['anvil-b311-gas', 15]]); expect(from('3-1/2')).toEqual([13, ['anvil-b311-water']]); });
+  test('a blank span is left out: 5" gas', () => { expect(SETS.supports.tables.find(t => t.id === 'anvil-b311-gas')!.rows['5'].S).toBeNull(); expect(list('5')).toEqual([['iiar2-2014', 16], ['anvil-b311-water', 16]]); });
+  test('never the longest, at any size', () => { for (const s of SIZES) { const r = groups(s); for (const g of r.groups) expect(r.tightest).toBeLessThanOrEqual(g.row.S!); } });
+  test('the ASHRAE warning appears once a span is over 8 ft', () => { expect(groups('1/2').ashrae).toBe(false); expect(groups('1').ashrae).toBe(true); });
+  test('18" rod size is blank in the 2014 copy', () => expect(groups('18').groups.find(g => g.table.id === 'iiar2-2014')!.row.ROD).toBeNull());
 });
 
 describe('a reading keeps the unit it was typed in', () => {

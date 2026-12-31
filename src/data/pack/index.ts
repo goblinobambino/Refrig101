@@ -67,10 +67,11 @@ export const pack: BuiltPack = {version: hash(FORMAT + JSON.stringify(body)), ..
 
 // ---- for the screens
 export type Notes = {id: string; name: string; gaps: string[]; confirm: string[]; sources: Record<string, TableSource>; route: string};
+const notes = (id: string, name: string, s: Pick<Notes, 'gaps' | 'confirm' | 'sources'>, route: string): Notes => ({id, name, gaps: s.gaps, confirm: s.confirm, sources: s.sources, route});
 /** Known gaps, and what to confirm before relying on each set of tables. */
 export const NOTES: Notes[] = [
-  {id: 'pipe', name: 'Pipe sizes', ...PIPE, route: '#/pipe'}, {id: 'threads', name: 'Pipe threads', ...SETS.threads, route: '#/threads'}, ...FAMILIES.map(f => ({name: `${f.name === 'Flanges' ? 'Flanges' : f.name + ' fittings'}`, ...SETS[f.id], route: `#/fittings/${f.id}`, id: f.id})),
-  {name: 'Supports', ...SETS.supports, route: '#/calc/support', id: 'supports'}, {name: 'Thermal expansion', ...SETS.expansion, route: '#/calc/expansion', id: 'expansion'}, {id: 'r717', name: 'R-717 (ammonia)', ...R717, route: '#/r717'},
-].map(({id, name, gaps, confirm, sources, route}) => ({id, name, gaps, confirm, sources, route}));
+  notes('pipe', 'Pipe sizes', PIPE, '#/pipe'), notes('threads', 'Pipe threads', SETS.threads, '#/threads'), ...FAMILIES.map(f => notes(f.id, f.id === 'flanges' ? f.name : `${f.name} fittings`, SETS[f.id], `#/fittings/${f.id}`)),
+  notes('supports', 'Supports', SETS.supports, '#/calc/support'), notes('expansion', 'Thermal expansion', SETS.expansion, '#/calc/expansion'), notes('r717', 'R-717 (ammonia)', R717, '#/r717'),
+];
 /** Gaps and confirm notes behind an entry. Written entries have none. */
 export const notesFor = (entryId: string) => { const m = /^table-([a-z]+)-/.exec(entryId); return NOTES.find(n => n.id === (m?.[1] ?? entryId)); };
