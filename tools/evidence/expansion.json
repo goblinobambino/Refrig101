@@ -1,0 +1,802 @@
+[
+ {
+  "table": "cs",
+  "row": "-60",
+  "key": "E",
+  "value": -0.942,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "-0.428",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at -60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at -60 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "-40",
+  "key": "E",
+  "value": -0.802,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "-0.288",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at -40 °F"
+   },
+   {
+    "src": "vic",
+    "url": "https://assets.victaulic.com/assets/uploads/literature/26.02.pdf",
+    "printed": "-0.288",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at -40 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at -40 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)",
+  "crossCheck": [
+   {
+    "src": "grin",
+    "url": "https://www.grinnell.com/e-catalog/IH-1000-M-Mechanical-Installation-Handbook/files/basic-html/page401.html",
+    "printed": "-0.30",
+    "from70": "-0.83"
+   }
+  ]
+ },
+ {
+  "table": "cs",
+  "row": "-20",
+  "key": "E",
+  "value": -0.659,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "-0.145",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at -20 °F"
+   },
+   {
+    "src": "vic",
+    "url": "https://assets.victaulic.com/assets/uploads/literature/26.02.pdf",
+    "printed": "-0.145",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at -20 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at -20 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)",
+  "crossCheck": [
+   {
+    "src": "grin",
+    "url": "https://www.grinnell.com/e-catalog/IH-1000-M-Mechanical-Installation-Handbook/files/basic-html/page401.html",
+    "printed": "-0.15",
+    "from70": "-0.68"
+   },
+   {
+    "src": "ee",
+    "url": "https://www.engineersedge.com/heat_transfer/thermal_expansion_of_metal_pipe_15701.htm",
+    "printed": "-0.12",
+    "from70": "-0.65"
+   }
+  ]
+ },
+ {
+  "table": "cs",
+  "row": "0",
+  "key": "E",
+  "value": -0.514,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 0 °F"
+   },
+   {
+    "src": "vic",
+    "url": "https://assets.victaulic.com/assets/uploads/literature/26.02.pdf",
+    "printed": "0",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 0 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 0 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)",
+  "crossCheck": [
+   {
+    "src": "grin",
+    "url": "https://www.grinnell.com/e-catalog/IH-1000-M-Mechanical-Installation-Handbook/files/basic-html/page401.html",
+    "printed": "0.00",
+    "from70": "-0.53"
+   }
+  ]
+ },
+ {
+  "table": "cs",
+  "row": "20",
+  "key": "E",
+  "value": -0.366,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.148",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 20 °F"
+   },
+   {
+    "src": "vic",
+    "url": "https://assets.victaulic.com/assets/uploads/literature/26.02.pdf",
+    "printed": "0.148",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 20 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 20 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)",
+  "crossCheck": [
+   {
+    "src": "grin",
+    "url": "https://www.grinnell.com/e-catalog/IH-1000-M-Mechanical-Installation-Handbook/files/basic-html/page401.html",
+    "printed": "0.15",
+    "from70": "-0.38"
+   }
+  ]
+ },
+ {
+  "table": "cs",
+  "row": "32",
+  "key": "E",
+  "value": -0.284,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.230",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 32 °F"
+   },
+   {
+    "src": "vic",
+    "url": "https://assets.victaulic.com/assets/uploads/literature/26.02.pdf",
+    "printed": "0.230",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 32 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 32 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "40",
+  "key": "E",
+  "value": -0.214,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.300",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 40 °F"
+   },
+   {
+    "src": "vic",
+    "url": "https://assets.victaulic.com/assets/uploads/literature/26.02.pdf",
+    "printed": "0.300",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 40 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 40 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)",
+  "crossCheck": [
+   {
+    "src": "grin",
+    "url": "https://www.grinnell.com/e-catalog/IH-1000-M-Mechanical-Installation-Handbook/files/basic-html/page401.html",
+    "printed": "0.30",
+    "from70": "-0.23"
+   }
+  ]
+ },
+ {
+  "table": "cs",
+  "row": "60",
+  "key": "E",
+  "value": -0.066,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "vic",
+    "url": "https://assets.victaulic.com/assets/uploads/literature/26.02.pdf",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 60 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)",
+  "crossCheck": [
+   {
+    "src": "grin",
+    "url": "https://www.grinnell.com/e-catalog/IH-1000-M-Mechanical-Installation-Handbook/files/basic-html/page401.html",
+    "printed": "0.46",
+    "from70": "-0.07"
+   }
+  ]
+ },
+ {
+  "table": "cs",
+  "row": "70",
+  "key": "E",
+  "value": 0,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 70 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "80",
+  "key": "E",
+  "value": 0.066,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   },
+   {
+    "src": "vic",
+    "url": "https://assets.victaulic.com/assets/uploads/literature/26.02.pdf",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 80 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "100",
+  "key": "E",
+  "value": 0.239,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.753",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 100 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 100 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)",
+  "crossCheck": [
+   {
+    "src": "ee",
+    "url": "https://www.engineersedge.com/heat_transfer/thermal_expansion_of_metal_pipe_15701.htm",
+    "printed": "0.76",
+    "from70": "0.23"
+   },
+   {
+    "src": "b313",
+    "url": "https://epcland.com/pipe-expansion-loops/",
+    "printed": "0.23",
+    "from70": "0.23"
+   }
+  ]
+ },
+ {
+  "table": "cs",
+  "row": "120",
+  "key": "E",
+  "value": 0.396,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.910",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 120 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 120 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "140",
+  "key": "E",
+  "value": 0.55,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "1.064",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 140 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 140 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "160",
+  "key": "E",
+  "value": 0.686,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "1.200",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 160 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 160 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "180",
+  "key": "E",
+  "value": 0.846,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "1.360",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 180 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 180 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "200",
+  "key": "E",
+  "value": 1.006,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "1.520",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 200 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 200 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)",
+  "crossCheck": [
+   {
+    "src": "b313",
+    "url": "https://epcland.com/pipe-expansion-loops/",
+    "printed": "0.99",
+    "from70": "0.99"
+   }
+  ]
+ },
+ {
+  "table": "cs",
+  "row": "212",
+  "key": "E",
+  "value": 1.096,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "1.610",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 212 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 212 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "220",
+  "key": "E",
+  "value": 1.166,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "1.680",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 220 °F"
+   },
+   {
+    "src": "vic",
+    "url": "https://assets.victaulic.com/assets/uploads/literature/26.02.pdf",
+    "printed": "1.680",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 220 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 220 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "240",
+  "key": "E",
+  "value": 1.326,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "1.840",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 240 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 240 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "260",
+  "key": "E",
+  "value": 1.506,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "2.020",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 260 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 260 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "280",
+  "key": "E",
+  "value": 1.666,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "2.180",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 280 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 280 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)"
+ },
+ {
+  "table": "cs",
+  "row": "300",
+  "key": "E",
+  "value": 1.836,
+  "seen": [
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "2.350",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 300 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.448",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 60 °F"
+   },
+   {
+    "src": "etb",
+    "url": "https://www.engineeringtoolbox.com/thermal-expansion-steam-pipes-d_358.html",
+    "printed": "0.580",
+    "unit": "in",
+    "asPrinted": "in/100 ft from 0 °F, at 80 °F"
+   }
+  ],
+  "how": "printed value at 300 °F minus 0.514 (midway between the printed 60 °F and 80 °F values)",
+  "crossCheck": [
+   {
+    "src": "b313",
+    "url": "https://epcland.com/pipe-expansion-loops/",
+    "printed": "1.82",
+    "from70": "1.82"
+   }
+  ]
+ }
+]
