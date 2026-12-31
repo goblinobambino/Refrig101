@@ -19,7 +19,7 @@ export function parseRef(ref: string): Ref {
 export const withSize = (route: string, size?: string) => size ? `${route}${route.includes('?') ? '&' : '?'}size=${size}` : route;
 const marks = (n: number) => Array(n).fill('?').join(',');
 const SQL: Record<string, (n: string) => string> = {
-  entry: n => `SELECT e.id, e.title, e.route, e.is_sample AS sample, e.section, c.title AS cat, s.status FROM entry e LEFT JOIN category c ON c.id=e.category_id JOIN v_entry_status s ON s.entry_id=e.id WHERE e.id IN (${n})`,
+  entry: n => `SELECT e.id, e.title, e.route, e.is_sample AS sample, e.section, e.kind, e.summary, c.title AS cat, s.status FROM entry e LEFT JOIN category c ON c.id=e.category_id JOIN v_entry_status s ON s.entry_id=e.id WHERE e.id IN (${n})`,
   doc: n => `SELECT d.id, d.title, d.is_sample AS sample, d.doc_type, m.name AS maker, r.revision FROM document d LEFT JOIN manufacturer m ON m.id=d.manufacturer_id LEFT JOIN document_revision r ON r.document_id=d.id AND r.state='current' WHERE d.id IN (${n})`,
   model: n => `SELECT x.id, x.model AS title, x.series, x.is_sample AS sample, m.name AS maker, t.name AS type FROM equipment_model x JOIN manufacturer m ON m.id=x.manufacturer_id JOIN equipment_type t ON t.id=x.equipment_type_id WHERE x.id IN (${n})`,
   maker: n => `SELECT id, name AS title, is_sample AS sample FROM manufacturer WHERE id IN (${n})`,
@@ -33,7 +33,7 @@ export async function resolve(refs: string[]): Promise<Item[]> {
   return refs.map((ref, i) => {
     const p = parsed[i], r = rows[p.kind]?.get(p.id); if (!r) return {ref, title: 'No longer in the app', sub: p.id, route: '#/saved', sample: false, missing: true};
     const base = {ref, sample: !!r.sample};
-    if (p.kind === 'entry') return {...base, title: p.size ? `${p.size}" · ${r.title}` : r.title, sub: r.cat ?? SECTION_NAMES[r.section as SectionId] ?? '', route: withSize(r.route, p.size), status: r.status};
+    if (p.kind === 'entry') return {...base, title: p.size ? `${p.size}" · ${r.title}` : r.title, sub: (r.kind === 'table' || r.kind === 'tool') && r.summary || (r.cat ?? SECTION_NAMES[r.section as SectionId] ?? ''), route: withSize(r.route, p.size), status: r.status};
     if (p.kind === 'doc') return {...base, title: r.title, sub: join(DOC_TYPES[r.doc_type as DocType], r.maker, r.revision != null && revName(r.revision)), route: `#/doc/${r.id}`};
     if (p.kind === 'model') return {...base, title: join(r.maker, r.title), sub: join(r.type, r.series), route: `#/model/${r.id}`};
     return {...base, title: r.title, sub: 'Manufacturer', route: `#/maker/${r.id}`};

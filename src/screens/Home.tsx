@@ -27,7 +27,7 @@ export function HomePage() {
     <nav className="quick" aria-label="Quick tools"><a href="#/pipe"><Icon n="pipe" />Pipe size</a><a href="#/r717"><Icon n="gauge" />R-717 P/T</a><a href="#/calc/cut-thd"><Icon n="cut" />Cut length</a><a href="#/calc/offset"><Icon n="offset" />Offset</a></nav>
     {!!data?.recent.length && <Section title="Recently viewed">{data.recent.map(i => <ItemRow key={i.ref} i={i} />)}</Section>}
     <Section title="Toolbox"><nav className="toolbox" aria-label="Toolbox">{TOOLBOX.map(([t, icon, to, c]) => <a key={to} href={to}><Icon n={icon} /><span>{t}<small>{data?.c ? c(data.c) : db ? '\u00a0' : ''}</small></span></a>)}</nav></Section>
-    {data && <Section title="Favourites">{data.fav.length ? <>{data.fav.slice(0, 6).map(i => <ItemRow key={i.ref} i={i} />)}{data.fav.length > 6 && <Row to="#/saved" title={`All ${data.fav.length} favourites`} />}</> : <Empty>Nothing here yet. Open any page and tap Add favourite.</Empty>}</Section>}
+    {data && <Section title="Favourites">{data.fav.length ? <>{data.fav.slice(0, 6).map(i => <ItemRow key={i.ref} i={i} />)}{data.fav.length > 6 && <Row to="#/saved" title={`All ${data.fav.length} favourites`} />}</> : <Empty>Nothing here yet. Open any page and tap Favourite.</Empty>}</Section>}
     <p className="small muted">A field reference only. The governing code, the job specification and the manufacturer’s documents come first. <a href="#/sources">Sources and gaps</a></p>
   </Page>;
 }

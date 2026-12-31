@@ -20,6 +20,10 @@ test('a fitting at a pipe size opens at that size', async () => {
   const none = hits(await search('24" socket weld elbow'), 'tool').map(h => h.ref); expect(none.filter(r => r.includes('socketweld'))).toEqual([]);
   expect((await search('2x1 reducer')).size).toBe('2'); expect((await search('2" x 1-1/2" reducing tee')).size).toBe('2');
 });
+test('the common elbows come first: long radius, then the other 90s, then 45s, with short radius and street last', async () => {
+  for (const q of ['2" elbow', '2 inch elbow', '2 ell', '2 elbow', 'elbow', 'ell']) { const h = hits(await search(q), 'tool').map(x => x.ref.replace(/^entry:table-|@.*/g, '')), kind = (r: string) => r === 'buttweld-bw-90lr' ? 0 : /street|90sr/.test(r) ? 3 : /-45/.test(r) ? 2 : /-90/.test(r) ? 1 : -1, all = h.filter(r => /^(buttweld|socketweld|threaded)-/.test(r)).map(kind), k = all.filter(x => x >= 0);
+    expect(h[0], q).toBe('buttweld-bw-90lr'); expect(all.indexOf(-1) === -1 || all.indexOf(-1) >= k.length, q).toBe(true); expect(k, q).toEqual([...k].sort()); expect(new Set(k), q).toEqual(new Set([0, 1, 2, 3])); expect(h.findIndex(r => r === 'threaded-thd-90-f3000'), q).toBeLessThan(h.findIndex(r => r === 'threaded-thd-90-m150')); }
+});
 test('a size on its own finds everything that lists it', async () => { const r = await search('1-1/2"'); expect(hits(r)[0].route).toBe('#/pipe?size=1-1/2'); expect(hits(r).length).toBeGreaterThan(20); });
 test('a bare number that is not a pipe size stays a word', async () => { expect(readQuery('3 way valve').size).toBeUndefined(); expect((await search('two stage')).groups.length).toBeGreaterThan(0); expect((await search('2 stage')).size).toBeUndefined(); expect(readQuery('R-22 leak')).toMatchObject({size: undefined}); });
 test('trade words find each other', async () => {

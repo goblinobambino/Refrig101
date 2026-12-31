@@ -1,9 +1,9 @@
 /** Pieces every screen uses that need the database: saving, notes, history, and the check on a single claim. */
 import {createContext, useCallback, useContext, useEffect, useState, type ReactNode} from 'react';
-import {Btn, Callout, Pair, Pick, StatusBadge, Text, useUi} from '../ui/kit';
+import {Btn, Callout, Pair, Pick, SampleTag, StatusBadge, Text, useUi} from '../ui/kit';
 import {all, today, type OpenState} from '../db/client';
 import {block, checkProblem, isFavourite, noteFor, onChange, revName, saveCheck, saveNote, toggleFavourite, trackView, undoCheck, type Block, type BlockSource, type Check, type Note} from '../db/repo';
-import type {Claim} from '../db/types';
+import type {Claim, Status} from '../db/types';
 
 // ---- is the database there?
 export type Boot = {/** the database is open */ db: boolean; /** and it keeps what is saved */ keeps: boolean; why: string; open?: OpenState; /** the content could not be installed */ content: string};
@@ -28,21 +28,28 @@ export function SaveBar({refId, title}: {refId: string; title: string}) {
   const ui = useUi(), boot = useBoot(), {data} = useLive(async () => boot.db ? {fav: await isFavourite(refId), note: await noteFor(refId)} : null, [refId, boot.db]);
   if (!boot.db) return <p className="small muted">Favourites and notes are off because the app could not open its storage.</p>;
   const fav = !!data?.fav, note = data?.note;
-  return <div className="savebar"><Pair><Btn aria-pressed={fav} onClick={() => { toggleFavourite(refId).then(on => ui.toast(on ? 'Added to favourites.' : 'Removed from favourites.'), () => ui.toast('That could not be saved.')); }}><Star on={fav} />{fav ? 'Favourite' : 'Add favourite'}</Btn><Btn onClick={() => ui.open(<NoteSheet refId={refId} title={title} note={note} />)}>{note ? 'Edit note' : 'Add note'}</Btn></Pair>
+  return <div className="savebar"><Pair><Btn aria-pressed={fav} onClick={() => { toggleFavourite(refId).then(on => ui.toast(on ? 'Added to favourites.' : 'Removed from favourites.'), () => ui.toast('That could not be saved.')); }}><Star on={fav} />{fav ? 'Saved' : 'Favourite'}</Btn><Btn onClick={() => ui.open(<NoteSheet refId={refId} title={title} note={note} />)}>{note ? 'Edit note' : 'Add note'}</Btn></Pair>
     {note && <div className="note"><b>Your note</b><p>{note.body}</p></div>}</div>;
 }
 const Star = ({on}: {on: boolean}) => <svg className="ico" viewBox="0 0 24 24" aria-hidden="true" style={{width: 22, height: 22, fill: on ? 'currentColor' : 'none'}}><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9L3.5 9.7l5.9-.8z" /></svg>;
 /** Records that a page was looked at. Draws nothing. */
 export function TrackView({refId}: {refId: string}) { const {db} = useBoot(); useEffect(() => { if (!db) return; const t = setTimeout(() => { trackView(refId).catch(() => {}); }, 400); return () => clearTimeout(t); }, [refId, db]); return null; }
 
+const MEANS: [Status, string][] = [['verified', 'You checked it against a source and recorded the page and the date.'], ['unverified', 'It has not been checked by a person. Confirm it before relying on it.'], ['insufficient', 'There is no source, or not enough to go on.'], ['outdated', 'It has been replaced or is known to be out of date.']];
+/** What the marks beside a title mean. */
+export const MarkList = () => <>{MEANS.map(([s, m]) => <p key={s} className="small"><StatusBadge s={s} /> {m}</p>)}<p className="small"><SampleTag /> Placeholder text that shows how a page works. Do not work from it.</p></>;
+export const Marks = () => <details><summary>What the marks mean</summary><MarkList /></details>;
+
 // ---- the check on one claim
-export const SourceLine = ({s}: {s: Pick<BlockSource, 'title' | 'publisher' | 'doc_number' | 'revision' | 'pub_date' | 'how_read' | 'url' | 'locator'>}) => <div className="src"><p><b>{s.title}</b></p><p>{[s.publisher, s.doc_number, s.revision, s.pub_date].filter(Boolean).join(' · ')}</p><p>{s.locator ? `Page or section: ${s.locator}` : 'No page or section recorded'}</p>{s.how_read && <p>{s.how_read}</p>}{/^https?:/.test(s.url) && <p><a href={s.url} target="_blank" rel="noreferrer">Open the source (needs internet)</a></p>}</div>;
+export const SourceLine = ({s}: {s: Pick<BlockSource, 'title' | 'publisher' | 'doc_number' | 'revision' | 'pub_date' | 'how_read' | 'url' | 'locator'>}) => <div className="src"><p><b>{s.title}</b></p><p>{[s.publisher, s.doc_number, s.revision, s.pub_date].filter(Boolean).join(' · ')}</p><p>{s.locator ? `Page or section: ${s.locator}` : 'No page or section recorded'}</p>{s.how_read && <p>{cap(s.how_read)}</p>}{/^https?:/.test(s.url) && <p><a href={s.url} target="_blank" rel="noreferrer">Open the source (needs internet)</a></p>}</div>;
 const CheckedBy = ({b}: {b: Block}) => b.verified_on && !b.check_lapsed ? <p className="small">{b.status === 'verified' ? <>You checked this on {niceDate(b.verified_on)} against <b>{b.v_title}</b>{[b.v_doc, b.v_rev && revName(b.v_rev)].filter(Boolean).map(x => ', ' + x)}, {b.v_locator}.{b.v_applies && ` Applies to: ${b.v_applies}.`}</> : <>You marked this on {niceDate(b.verified_on)}.</>}{b.v_note && ` ${b.v_note}`}</p> : null;
-export function Verify({blockId}: {blockId: string}) {
+const bare = (note: string) => note.replace(/\s*Not yet checked by a person\.?/, ''), cap = (s: string) => s && s[0].toUpperCase() + s.slice(1);
+/** `quiet` leaves out the note on how it was gathered, for pages that already say it at the top. */
+export function Verify({blockId, quiet}: {blockId: string; quiet?: boolean}) {
   const ui = useUi(), boot = useBoot(), {data, error} = useLive(() => boot.db ? block(blockId) : Promise.resolve(null), [blockId, boot.db]);
   if (!boot.db || error || data === null) return <div className="check"><StatusBadge s="unverified" /><p className="small muted">Its record could not be opened, so treat it as not checked.</p></div>; if (!data) return null; const {b, sources} = data;
-  return <div className="check"><div className="check-top"><StatusBadge s={b.status} /><button className="linkbtn" onClick={() => ui.open(<CheckSheet b={b} sources={sources} />)}>{sources.length ? `Sources (${sources.length}) and checking` : 'Checking'}</button></div>
-    {b.check_lapsed ? <p className="small"><b>This changed after you checked it, so your check no longer counts.</b> Check it again.</p> : <CheckedBy b={b} />}{!b.verified_on || b.check_lapsed ? b.status_note && <p className="small muted">{b.status_note}</p> : null}</div>;
+  return <div className="check"><div className="check-top"><StatusBadge s={b.status} /><button className="linkbtn" onClick={() => ui.open(<CheckSheet b={b} sources={sources} />)}>{sources.length ? `Sources (${sources.length}) and checking` : 'Check this'}</button></div>
+    {b.check_lapsed ? <p className="small"><b>This changed after you checked it, so your check no longer counts.</b> Check it again.</p> : <CheckedBy b={b} />}{!b.verified_on || b.check_lapsed ? !quiet && b.status_note && <p className="small muted">{b.status_note}</p> : null}</div>;
 }
 type Doc = {id: string; title: string; doc_number: string; revision: string | null; pub_date: string | null; maker: string | null};
 function CheckSheet({b, sources}: {b: Block; sources: BlockSource[]}) {
@@ -58,7 +65,7 @@ function CheckSheet({b, sources}: {b: Block; sources: BlockSource[]}) {
     {(sources.length > 0 || docs.length > 0) && <Pick label="Fill in from" value={from} none="Type it myself" options={[...sources.map((s): [string, string] => ['s:' + s.id, s.title]), ...docs.map((d): [string, string] => ['d:' + d.id, `My library: ${d.title}`])]} onChange={pick} />}
     {f('title', 'Source title', {required: true})}{f('locator', 'Page or section', {required: true, hint: 'Where someone else would find it'})}{f('docNumber', 'Document number')}{f('publisher', 'Publisher or maker')}{f('revision', 'Revision or edition')}{f('pubDate', 'Publication date')}{f('appliesTo', 'Applies to', {hint: 'Equipment, model or service it was checked for'})}{f('date', 'Date checked', {required: true, type: 'date'})}{f('note', 'Note')}
     {err && <Callout kind="warn">{err}</Callout>}<Pair><Btn onClick={() => setForm(false)}>Back</Btn><Btn main onClick={() => save(c, 'Marked verified.')}>Save as verified</Btn></Pair></>;
-  return <><h2>Sources and checking</h2><StatusBadge s={b.status} />{claim}{b.status_note && <p className="small">{b.status_note}</p>}<CheckedBy b={b} />{!!b.check_lapsed && <p className="small"><b>This changed after you checked it, so your check no longer counts.</b></p>}
+  return <><h2>Sources and checking</h2><StatusBadge s={b.status} />{claim}{b.status_note && <p className="small">{b.status === 'verified' ? bare(b.status_note) : b.status_note}</p>}<CheckedBy b={b} />{!!b.check_lapsed && <p className="small"><b>This changed after you checked it, so your check no longer counts.</b></p>}
     {sources.length ? <><h3>Sources</h3>{sources.map(s => <SourceLine key={s.id} s={s} />)}</> : <p className="small">No source is attached to this.</p>}
     <h3>Your check</h3><p className="small">Only you can mark something verified. You need the source title, the page or section, and the date.</p>
     <Btn main onClick={() => setForm(true)}>I checked this against a source</Btn><Pair><Btn onClick={() => save({...c, status: 'insufficient'}, 'Marked as insufficient information.')}>Not enough information</Btn><Btn onClick={() => save({...c, status: 'outdated'}, 'Marked outdated.')}>Out of date</Btn></Pair>

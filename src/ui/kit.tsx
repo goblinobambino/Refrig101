@@ -9,7 +9,7 @@ export function Page({title, sub, up, children}: {title: string; sub?: ReactNode
 }
 export const Section = ({title, children}: {title: string; children: ReactNode}) => <section><h2>{title}</h2>{children}</section>;
 export const Row = ({to, onClick, title, sub, right, badge}: {to?: string; onClick?: () => void; title: ReactNode; sub?: ReactNode; right?: ReactNode; badge?: ReactNode}) => {
-  const in_ = <><span className="row-t">{title}{badge}{sub && <small>{sub}</small>}</span>{right != null && <b>{right}</b>}<i aria-hidden="true">›</i></>;
+  const in_ = <><span className="row-t">{title}{badge && ' '}{badge}{sub && <small>{sub}</small>}</span>{right != null && <b>{right}</b>}<i aria-hidden="true">›</i></>;
   return to ? <a className="row" href={to}>{in_}</a> : <button className="row" onClick={onClick}>{in_}</button>;
 };
 export const Btn = ({main, danger, children, ...p}: {main?: boolean; danger?: boolean; children: ReactNode; onClick?: () => void; disabled?: boolean; type?: 'button' | 'submit'; 'aria-pressed'?: boolean}) => <button type="button" {...p} className={'btn' + (main ? ' main' : '') + (danger ? ' danger' : '')}>{children}</button>;

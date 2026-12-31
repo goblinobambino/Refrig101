@@ -12,8 +12,8 @@ beforeEach(async () => { d = await freshDb(); await installPack(pack); });
 const good = {status: 'verified' as const, title: 'ASME B36.10M', locator: 'Table 1'};
 
 test('every built-in tool and table is an entry with one claim per table, a source and an honest status', async () => {
-  const ids = ['pipe', 'threads', 'r717', 'supports', ...CALCS.map(c => 'calc-' + c.id), ...FITTINGS.map(t => tableEntryId(t.fam, t.id))];
-  for (const id of ids) { const e = await entry(id); expect(e, id).toBeTruthy(); expect(e!.e.status, id).not.toBe('verified'); expect(e!.e.route, id).not.toMatch(/^#\/e\//); expect(e!.blocks.every(b => /not yet checked by a person/i.test(b.status_note)), id).toBe(true); if (!id.startsWith('calc-')) expect(e!.sources.length, id).toBeGreaterThan(0); }
+  const ids = ['pipe', 'threads', 'r717', 'supports', 'checks', ...CALCS.map(c => 'calc-' + c.id), ...FITTINGS.map(t => tableEntryId(t.fam, t.id))];
+  for (const id of ids) { const e = await entry(id); expect(e, id).toBeTruthy(); expect(e!.e.status, id).not.toBe('verified'); expect(e!.e.route, id).not.toMatch(/^#\/e\//); expect(e!.blocks.every(b => /not yet checked by a person/i.test(b.status_note)), id).toBe(true); if (!id.startsWith('calc-')) if (id !== 'checks') expect(e!.sources.length, id).toBeGreaterThan(0); }
   expect((await entry('pipe'))!.blocks.map(b => [b.id, b.claim, b.field])).toEqual([['pipe.values', 'fact', 'values']]);
   const s = (await entry('supports'))!; expect(s.e.route).toBe('#/calc/support'); expect(s.blocks.map(b => b.id)).toEqual(SETS.supports.tables.map((_, i) => 'supports.values' + (i ? '.' + (i + 1) : '')));
   expect(claimId('table-supports-iiar2-2014.values')).toBe('supports.values.2'); expect((await block('table-threads-npt.values'))!.b.id).toBe('threads.values'); expect(notesFor(ids.at(-1)!)!.confirm.length).toBeGreaterThan(0);
@@ -65,6 +65,6 @@ test('favourites, recents and notes', async () => {
   await trackView('entry:pipe@2'); await trackView('entry:r717'); await trackView('entry:pipe@4'); expect((await recents()).map(r => r.ref)).toEqual(['entry:pipe@4', 'entry:r717']);
   for (let i = 0; i < 70; i++) await trackView('entry:x' + i); expect(d.rows('SELECT count(*) AS n FROM recent')[0].n).toBe(RECENT_CAP);
   const id = await saveNote({ref: 'entry:pipe', body: ' hello '}); await saveNote({id, ref: 'entry:pipe', body: 'changed'}); expect((await notes()).map(n => [n.body, n.on!.title])).toEqual([['changed', 'Pipe size']]); expect(await saveNote({id, body: ''})).toBe(''); expect(await notes()).toEqual([]);
-  expect(await resolve(['entry:gone', 'nonsense', 'maker:frick', 'model:sample-model-1', 'doc:sample-service-manual'])).toMatchObject([{missing: true}, {missing: true}, {title: 'Frick', route: '#/maker/frick'}, {route: '#/model/sample-model-1', sample: true}, {route: '#/doc/sample-service-manual', sample: true}]);
+  expect(await resolve(['entry:checks', 'entry:gone', 'nonsense', 'maker:frick', 'model:sample-model-1', 'doc:sample-service-manual'])).toMatchObject([{title: 'Calculator checks', route: '#/checks'}, {missing: true}, {missing: true}, {title: 'Frick', route: '#/maker/frick'}, {route: '#/model/sample-model-1', sample: true}, {route: '#/doc/sample-service-manual', sample: true}]);
 });
 test('the installed pack is searchable', async () => { expect((await search('pipe')).groups[0].hits[0].route).toBe('#/pipe'); });

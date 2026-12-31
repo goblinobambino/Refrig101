@@ -59,7 +59,10 @@ const calcs: BuiltPack['entries'] = CALCS.map(c => ({id: `calc-${c.id}`, kind: '
   blocks: [c.id === 'support' ? {field: 'description', claim: 'explanation', status: 'unverified', statusNote: 'Not yet checked by a person.', body: `${c.hint}. Looks the size up in the supports table and shows each document's figure apart. It does not calculate a span.`}
     : {field: 'description', claim: 'explanation', status: 'unverified', statusNote: 'The sums were tested by software against worked examples. Not yet checked by a person.', body: `${c.hint}. The worked examples are listed under Calculator checks. Any table figure it uses carries its own status.`}]}));
 
-const builtIn = [pipe, threads, ...fittings, supports, ...expansion, r717, ...calcs];
+const checks: BuiltPack['entries'][number] = {id: 'checks', kind: 'tool', title: 'Calculator checks', summary: 'Worked examples the sums are tested against', section: 'calculators', route: '#/checks', keywords: 'worked examples test proof accuracy check math',
+  blocks: [{field: 'description', claim: 'explanation', status: 'unverified', statusNote: 'Run by software on this phone. Not yet checked by a person.', body: 'Runs every calculator on worked examples and shows the expected answer beside the one the app gives.'}]};
+
+const builtIn = [pipe, threads, ...fittings, supports, ...expansion, r717, ...calcs, checks];
 const body = {categories, refrigerants, equipmentTypes, manufacturers, models, documents, entries: [...builtIn, ...written] as BuiltPack['entries'],
   sources: [...toSources('pipe', PIPE.sources), ...toSources('r717', R717.sources), ...Object.entries(SETS).flatMap(([id, s]) => toSources(id, s.sources)), ...writtenSources]};
 /** The version is a fingerprint of the content itself, so any change to it is installed the next time the app opens. */

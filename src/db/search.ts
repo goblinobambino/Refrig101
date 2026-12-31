@@ -91,6 +91,12 @@ const RANK = 'bm25(search_index,0,0,0,0,10,5,1)';
 const COVERS: Record<string, Set<string>> = {pipe: new Set(SIZES), 'calc-support': new Set(), supports: new Set(), threads: new Set()};
 for (const [set, x] of Object.entries(SETS)) for (const t of set === 'expansion' ? [] : x.tables) { const c = new Set(Object.keys(t.rows).map(k => k.split('x')[0])); COVERS[tableEntryId(set, t.id)] = c;
   if (set === 'threads') c.forEach(z => COVERS.threads.add(z)); if (set === 'supports') c.forEach(z => { COVERS.supports.add(z); COVERS['calc-support'].add(z); }); }
+/**
+ * The order fittings are listed in when they match a search equally well: the common ones first.
+ * Long radius 90 butt weld, then the other 90s, tees and so on, then 45s, then short radius and street elbows. Within each: butt weld, socket weld, threaded, and malleable iron after forged steel.
+ */
+const ORDER = new Map((['buttweld', 'socketweld', 'threaded', 'flanges'] as const).flatMap((f, i) => SETS[f].tables.map((t, k): [string, number] => {
+  const shape = t.drawing === 'bw-90lr' ? 0 : /street|90sr/.test(t.drawing) ? 3 : /-45$/.test(t.drawing) ? 2 : 1; return ['entry:' + tableEntryId(f, t.id), shape * 1000 + i * 200 + (/malleable/.test(t.std) ? 100 : 0) + k]; })));
 type Row = {rowid: number; ref: string; grp: string; route: string; sub: string; rank: number};
 
 const match = async (expr: string): Promise<Row[]> => (await Promise.all(([["grp IN ('tool','entry')", 200], ["grp IN ('maker','model')", 60], ["grp='doc'", 60], ["grp='page'", 60], ["grp='note'", 40]] as [string, number][]).map(([w, n]) => all<Row>(`SELECT rowid,ref,grp,route,sub,${RANK} AS rank FROM search_index WHERE search_index MATCH ? AND ${w} ORDER BY rank LIMIT ${n}`, [expr])))).flat();
@@ -114,13 +120,15 @@ export async function search(input: string): Promise<Results> {
   const typed = q.words.join(' '), snips = new Map<number, string>(), need = rows.filter(r => r.grp === 'page' || r.grp === 'note').map(r => r.rowid);
   if (need.length && expr) for (const r of await all<{rowid: number; s: string}>(`SELECT rowid, snippet(search_index,6,char(1),char(2),'…',14) AS s FROM search_index WHERE search_index MATCH ? AND rowid IN (${need.map(() => '?')})`, [loose ? q.terms.join(' OR ') : expr, ...need])) snips.set(r.rowid, r.s);
   const items = await resolve(rows.map(r => r.grp === 'note' ? r.sub || 'none:' : r.ref));
+  const named = new Set(expr && rows.some(r => ORDER.has(r.ref)) ? (await all<{ref: string}>("SELECT ref FROM search_index WHERE search_index MATCH ? AND grp='tool'", [`{title keywords} : (${loose ? q.terms.join(' OR ') : expr})`])).map(r => r.ref) : []); // the rest only mention the word in a note
+  const fits = loose ? 0 : Math.min(...rows.filter(r => ORDER.has(r.ref)).map(r => r.rank));
   const out = new Map<GroupId, {hit: Hit; rank: number}[]>();
   rows.forEach((r, i) => {
     const it = items[i], id = (r.grp === 'model' ? 'maker' : r.grp) as GroupId; if (it.missing && r.grp !== 'note') return;
-    const hit: Hit = {ref: r.ref, title: it.title, sub: it.sub, route: it.route, status: it.status, sample: it.sample}; let rank = r.rank;
+    const hit: Hit = {ref: r.ref, title: it.title, sub: it.sub, route: it.route, status: it.status, sample: it.sample}; let rank = !loose && ORDER.has(r.ref) ? fits + (ORDER.get(r.ref)! + (named.has(r.ref) || !expr ? 0 : 5000)) * 1e-7 : r.rank;
     if (r.grp === 'page') { const [page, ...rev] = r.sub.split('|'); Object.assign(hit, {route: r.route, sub: `Page ${page} · ${revName(rev.join('|'))}`, snippet: snips.get(r.rowid)}); }
     else if (r.grp === 'note') Object.assign(hit, {title: r.sub && !it.missing ? it.title : 'Note', sub: 'Your note', route: r.sub && !it.missing ? it.route : '#/saved?tab=notes', status: undefined, snippet: snips.get(r.rowid)});
-    else { const t = it.title.toLowerCase(); if (t === typed) rank *= 4; else if (t.startsWith(typed)) rank *= 1.6; else if (` ${t} `.includes(` ${typed} `)) rank *= 1.3; if (size && COVERS[r.ref.slice(6)]?.has(size)) { hit.route = withSize(it.route, size); hit.ref = `${r.ref}@${size}`; hit.sub = `At ${size}" · ${it.sub}`; } }
+    else { const t = it.title.toLowerCase(); if (ORDER.has(r.ref)) { /* already in order */ } else if (t === typed) rank *= 4; else if (t.startsWith(typed)) rank *= 1.6; else if (` ${t} `.includes(` ${typed} `)) rank *= 1.3; if (size && COVERS[r.ref.slice(6)]?.has(size)) { hit.route = withSize(it.route, size); hit.ref = `${r.ref}@${size}`; hit.sub = `At ${size}" · ${it.sub}`; } }
     (out.get(id) ?? out.set(id, []).get(id)!).push({hit, rank});
   });
   const groups = [...out].map(([id, h]) => ({id, best: Math.min(...h.map(x => x.rank)), h: h.sort((a, b) => a.rank - b.rank)})).sort((a, b) => a.best - b.best).map(({id, h}) => ({id, name: GROUPS[id], hits: h.slice(0, LIMIT[id]).map(x => x.hit)}));
