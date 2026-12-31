@@ -1,0 +1,426 @@
+{
+ "checked": {
+  "sizes": 23,
+  "walls": 229,
+  "comparisons": 711,
+  "wallsConfirmedByBothPublishers": 214,
+  "weights": 177
+ },
+ "mismatches": [],
+ "missing": [
+  {
+   "nps": "1/8",
+   "sch": "30",
+   "printed": {
+    "wikipedia": 0.057
+   },
+   "stainlessOnly": false,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "1/4",
+   "sch": "30",
+   "printed": {
+    "wikipedia": 0.073
+   },
+   "stainlessOnly": false,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "2-1/2",
+   "sch": "120",
+   "printed": {
+    "wikipedia": 0.3
+   },
+   "stainlessOnly": false,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "3",
+   "sch": "120",
+   "printed": {
+    "wikipedia": 0.35
+   },
+   "stainlessOnly": false,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "3-1/2",
+   "sch": "XXS",
+   "printed": {
+    "wikipedia": 0.636
+   },
+   "stainlessOnly": false,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "24",
+   "sch": "140",
+   "printed": {
+    "d_1337": 2.062,
+    "wikipedia": 2.062
+   },
+   "stainlessOnly": false,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "1/8",
+   "sch": "5S",
+   "printed": {
+    "wikipedia": 0.035
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "1/4",
+   "sch": "5S",
+   "printed": {
+    "wikipedia": 0.049
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "3/8",
+   "sch": "5S",
+   "printed": {
+    "wikipedia": 0.049
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "10",
+   "sch": "80S",
+   "printed": {
+    "d_43": 0.5,
+    "wikipedia": 0.5
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "12",
+   "sch": "40S",
+   "printed": {
+    "d_43": 0.375,
+    "wikipedia": 0.375
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "12",
+   "sch": "80S",
+   "printed": {
+    "d_43": 0.5,
+    "wikipedia": 0.5
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "14",
+   "sch": "10S",
+   "printed": {
+    "d_43": 0.188,
+    "wikipedia": 0.188
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "14",
+   "sch": "40S",
+   "printed": {
+    "wikipedia": 0.375
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "14",
+   "sch": "80S",
+   "printed": {
+    "wikipedia": 0.5
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "16",
+   "sch": "10S",
+   "printed": {
+    "d_43": 0.188,
+    "wikipedia": 0.188
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "16",
+   "sch": "40S",
+   "printed": {
+    "wikipedia": 0.375
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "16",
+   "sch": "80S",
+   "printed": {
+    "wikipedia": 0.5
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "18",
+   "sch": "10S",
+   "printed": {
+    "d_43": 0.188,
+    "wikipedia": 0.188
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "18",
+   "sch": "40S",
+   "printed": {
+    "wikipedia": 0.375
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "18",
+   "sch": "80S",
+   "printed": {
+    "wikipedia": 0.5
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "20",
+   "sch": "10S",
+   "printed": {
+    "wikipedia": 0.218
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": false
+  },
+  {
+   "nps": "20",
+   "sch": "40S",
+   "printed": {
+    "wikipedia": 0.375
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "20",
+   "sch": "80S",
+   "printed": {
+    "wikipedia": 0.5
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "24",
+   "sch": "40S",
+   "printed": {
+    "wikipedia": 0.375
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  },
+  {
+   "nps": "24",
+   "sch": "80S",
+   "printed": {
+    "wikipedia": 0.5
+   },
+   "stainlessOnly": true,
+   "wallInFileUnderOtherSchedule": true
+  }
+ ],
+ "weightWorstPct": 6.21,
+ "weightWorstPctBySource": {
+  "d_43": 2.07,
+  "d_305": 6.21
+ },
+ "weightOver1Pct": [
+  {
+   "nps": "16",
+   "sch": [
+    "40",
+    "XS"
+   ],
+   "source": "d_305",
+   "printed": 78.0,
+   "formula": 82.847,
+   "pct": 6.21
+  },
+  {
+   "nps": "1/8",
+   "sch": [
+    "40",
+    "STD"
+   ],
+   "source": "d_43",
+   "printed": 0.24,
+   "formula": 0.245,
+   "pct": 2.07
+  },
+  {
+   "nps": "1/8",
+   "sch": [
+    "40",
+    "STD"
+   ],
+   "source": "d_305",
+   "printed": 0.24,
+   "formula": 0.245,
+   "pct": 2.07
+  },
+  {
+   "nps": "1/8",
+   "sch": [
+    "10"
+   ],
+   "source": "d_43",
+   "printed": 0.19,
+   "formula": 0.186,
+   "pct": -1.85
+  },
+  {
+   "nps": "1/8",
+   "sch": [
+    "80",
+    "XS"
+   ],
+   "source": "d_43",
+   "printed": 0.31,
+   "formula": 0.315,
+   "pct": 1.56
+  },
+  {
+   "nps": "1/4",
+   "sch": [
+    "40",
+    "STD"
+   ],
+   "source": "d_43",
+   "printed": 0.42,
+   "formula": 0.425,
+   "pct": 1.24
+  },
+  {
+   "nps": "1/4",
+   "sch": [
+    "40",
+    "STD"
+   ],
+   "source": "d_305",
+   "printed": 0.42,
+   "formula": 0.425,
+   "pct": 1.24
+  }
+ ],
+ "weightNote": "The 6.21% is a misprint on the source page, not in pipe.js: d_305 prints 78.00 lb/ft for NPS 16 Sch 40, while the same publisher prints 82.77 on d_43 (formula 82.85).",
+ "gapEvidence": [
+  {
+   "nps": "24",
+   "sch": "140",
+   "value": 2.062,
+   "why": "Engineering ToolBox d_1337 and Wikipedia both print 2.062; the fluids table gives 2.0618. Only quetzal (2.62) differs. Two publishers agree: can be filled."
+  },
+  {
+   "nps": "3-1/2",
+   "sch": "XXS",
+   "value": 0.636,
+   "why": "Wikipedia prints 0.636 and quetzal gives 0.636. Engineering ToolBox d_1337 leaves the cell empty."
+  },
+  {
+   "nps": "1/8",
+   "sch": "30",
+   "value": 0.057,
+   "why": "Wikipedia prints 0.057 and fluids gives 0.057. Engineering ToolBox does not list it."
+  },
+  {
+   "nps": "1/4",
+   "sch": "30",
+   "value": 0.073,
+   "why": "Wikipedia prints 0.073 and fluids gives 0.073. Engineering ToolBox does not list it."
+  }
+ ],
+ "unconfirmedByTheseSources": [],
+ "sourcePrintsOnlyStainlessSchedule": [
+  "NPS 1/2 Sch 5",
+  "NPS 3/4 Sch 5",
+  "NPS 1 Sch 5",
+  "NPS 1-1/4 Sch 5",
+  "NPS 1-1/2 Sch 5",
+  "NPS 2 Sch 5",
+  "NPS 2-1/2 Sch 5",
+  "NPS 3 Sch 5",
+  "NPS 3-1/2 Sch 5",
+  "NPS 4 Sch 5",
+  "NPS 5 Sch 5",
+  "NPS 6 Sch 5",
+  "NPS 8 Sch 5",
+  "NPS 10 Sch 5",
+  "NPS 12 Sch 5",
+  "NPS 14 Sch 5",
+  "NPS 16 Sch 5",
+  "NPS 18 Sch 5",
+  "NPS 20 Sch 5",
+  "NPS 24 Sch 5"
+ ],
+ "roundingOnly": [
+  "NPS 1/2 Sch 160: pipe.js 0.188, d_43 0.187",
+  "NPS 1/2 Sch 160: pipe.js 0.188, d_1337 0.187",
+  "NPS 4 Sch 120: pipe.js 0.438, wikipedia 0.437",
+  "NPS 6 Sch 160: pipe.js 0.719, d_43 0.718",
+  "NPS 8 Sch 100: pipe.js 0.594, wikipedia 0.593",
+  "NPS 10 Sch 100: pipe.js 0.719, wikipedia 0.718",
+  "NPS 10 Sch 120: pipe.js 0.844, wikipedia 0.843",
+  "NPS 12 Sch 80: pipe.js 0.688, wikipedia 0.687",
+  "NPS 12 Sch 100: pipe.js 0.844, wikipedia 0.843",
+  "NPS 14 Sch 40: pipe.js 0.438, wikipedia 0.437",
+  "NPS 14 Sch 60: pipe.js 0.594, wikipedia 0.593",
+  "NPS 14 Sch 100: pipe.js 0.938, wikipedia 0.937",
+  "NPS 14 Sch 120: pipe.js 1.094, wikipedia 1.093",
+  "NPS 16 Sch 80: pipe.js 0.844, wikipedia 0.843",
+  "NPS 16 Sch 120: pipe.js 1.219, wikipedia 1.218",
+  "NPS 16 Sch 140: pipe.js 1.438, wikipedia 1.437",
+  "NPS 18 Sch 30: pipe.js 0.438, wikipedia 0.437",
+  "NPS 18 Sch 80: pipe.js 0.938, wikipedia 0.937",
+  "NPS 20 Sch 40: pipe.js 0.594, wikipedia 0.593",
+  "NPS 20 Sch 100: pipe.js 1.281, wikipedia 1.28",
+  "NPS 20 Sch 160: pipe.js 1.969, wikipedia 1.968",
+  "NPS 24 Sch 40: pipe.js 0.688, wikipedia 0.687",
+  "NPS 24 Sch 60: pipe.js 0.969, wikipedia 0.968",
+  "NPS 24 Sch 80: pipe.js 1.219, wikipedia 1.218",
+  "NPS 24 Sch 160: pipe.js 2.344, wikipedia 2.343"
+ ],
+ "notes": [
+  "Weight formula 10.69*(od-wall)*wall, pipe.js od and wall. pct = (formula - printed)/printed.",
+  "Walls within 0.0011 in count as agreeing (Wikipedia truncates sixteenths, e.g. 0.593 for 0.594). d_305 prints walls to 2 decimals, so it is a coarse check only.",
+  "d_1336 was opened but only covers 26-60 in welded pipe and its weights are in a picture, so it checks nothing here.",
+  "d_43 covers NPS 1/8 to 18; NPS 20 and 24 rest on d_1337, d_305 and Wikipedia.",
+  "d_43, d_1337 and d_305 are one publisher (Engineering ToolBox)."
+ ],
+ "sources": {
+  "d_43": "https://www.engineeringtoolbox.com/steel-pipes-dimensions-d_43.html",
+  "d_1337": "https://www.engineeringtoolbox.com/nominal-wall-thickness-pipe-d_1337.html",
+  "d_305": "https://www.engineeringtoolbox.com/ansi-steel-pipes-d_305.html",
+  "wikipedia": "https://en.wikipedia.org/wiki/Nominal_Pipe_Size"
+ }
+}
