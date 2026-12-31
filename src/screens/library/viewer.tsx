@@ -40,7 +40,7 @@ export function Viewer({id, load, mime, name, page, onPage, old}: {
     if (!shown || !fit || shown.doc !== d) return; let job: Drawing | null = null, off = false; const c = document.createElement('canvas'), first = base.current?.dataset.page !== String(shown.page);
     c.dataset.page = String(shown.page); if (first) setBusy(true);
     const t = setTimeout(() => { job = shown.doc.draw(shown.page, c, Math.min(want, cap));
-      job.done.then(() => { if (off) return drop(c); drop(sharp.current); sharp.current = null; drop(base.current); base.current = c; leaf.current?.prepend(c); setBusy(false); }, e => { drop(c); if (!off) { setBusy(false); setErr(plain(e).message); } });
+      job.done.then(() => { if (off) return drop(c); drop(base.current); base.current = c; leaf.current?.prepend(c); setBusy(false); }, e => { drop(c); if (!off) { setBusy(false); setErr(plain(e).message); } });
     }, first ? 0 : 180);
     return () => { off = true; clearTimeout(t); job?.cancel(); };
   }, [shown, d, Math.round(Math.min(want, cap) * 1000), !fit]);
@@ -70,7 +70,7 @@ export function Viewer({id, load, mime, name, page, onPage, old}: {
   const goTo = () => ui.open(<GoTo pages={pages} page={n} done={v => { ui.close(); onPage(v); }} />);
   return <div className={'viewer' + (full ? ' full' : '')} role="group" aria-label={name}>
     {old && <div className="oldrev" role="alert"><b>⚠ OLD REVISION. DO NOT WORK FROM THIS.</b>{old.text}<a href={old.to}>{old.label}</a></div>}
-    {err ? <><Callout kind="warn" title="This document did not open">{err}</Callout><Btn onClick={() => { setErr(''); setRetry(r => r + 1); }}>Try again</Btn></>
+    {err ? <><Callout kind="warn" title={d ? `Page ${n} could not be shown` : 'This document did not open'}>{err}</Callout><Btn onClick={() => { setErr(''); setRetry(r => r + 1); }}>Try again</Btn></>
       : <div className="pdf" ref={box} tabIndex={0} aria-label={`Page ${n}`} aria-busy={busy}>
         <div className="leaf" ref={leaf} style={{width: w || '100%', height: h || 320}} />
         {busy && <div className="wait" role="status">{d ? `Loading page ${n}` : 'Opening the document'}{slow && <span>This is taking longer than usual. Large manuals can take a while.</span>}</div>}

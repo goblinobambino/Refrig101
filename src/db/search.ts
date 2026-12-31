@@ -1,0 +1,127 @@
+/** Offline full-text search over everything in the app, and the upkeep of its index. */
+import {all, one, tx, type Stmt} from './client';
+import {resolve, stateStmt, getState, withSize} from './repo';
+import {DOC_TYPES, type Status} from './types';
+import {DN, SETS, SIZES, tableEntryId} from '../data/tables';
+
+// ---- the index -------------------------------------------------------------
+// One row per entry, maker, model, document, note and document page. Page and note rows are found by their body; `sub` holds what they belong to.
+const COLS = 'INSERT INTO search_index(ref,grp,route,sub,title,keywords,body) ';
+const list = (sql: string) => `coalesce((SELECT group_concat(${sql}),'')`;
+const TYPE = `CASE d.doc_type ${Object.entries(DOC_TYPES).map(([k, v]) => `WHEN '${k}' THEN '${v}'`).join(' ')} END`;
+const ROWS = {
+  entry: `${COLS} SELECT 'entry:'||e.id, CASE WHEN e.kind IN ('tool','table') THEN 'tool' ELSE 'entry' END, e.route, '', e.title,
+    e.keywords||' '||${list("r.name,' ') FROM entry_refrigerant x JOIN refrigerant r ON r.id=x.refrigerant_id WHERE x.entry_id=e.id")}||' '||${list("coalesce(t.name,'')||' '||coalesce(m.name,'')||' '||coalesce(q.model,''),' ') FROM entry_applies a LEFT JOIN equipment_type t ON t.id=a.equipment_type_id LEFT JOIN manufacturer m ON m.id=a.manufacturer_id LEFT JOIN equipment_model q ON q.id=a.model_id WHERE a.entry_id=e.id")},
+    e.summary||' '||${list("b.body,' ') FROM entry_block b WHERE b.entry_id=e.id")} FROM entry e WHERE 1`,
+  maker: `${COLS} SELECT 'maker:'||m.id,'maker','','',m.name,'manufacturer maker',m.note FROM manufacturer m WHERE 1`,
+  model: `${COLS} SELECT 'model:'||q.id,'model','','',q.model,m.name||' '||q.series||' '||t.name,q.note FROM equipment_model q JOIN manufacturer m ON m.id=q.manufacturer_id JOIN equipment_type t ON t.id=q.equipment_type_id WHERE 1`,
+  doc: `${COLS} SELECT 'doc:'||d.id,'doc','','',d.title,d.doc_number||' '||${TYPE}||' '||coalesce(m.name,'')||' '||coalesce(t.name,'')||' '||${list("q.model||' '||q.series,' ') FROM document_model x JOIN equipment_model q ON q.id=x.model_id WHERE x.document_id=d.id")},'' FROM document d LEFT JOIN manufacturer m ON m.id=d.manufacturer_id LEFT JOIN equipment_type t ON t.id=d.equipment_type_id WHERE 1`,
+  page: `${COLS} SELECT 'doc:'||r.document_id,'page','#/doc/'||r.document_id||'?rev='||r.id||'&page='||p.page, p.page||'|'||r.state||'|'||r.revision,'','',p.body FROM document_page p JOIN document_revision r ON r.id=p.revision_id WHERE 1`,
+  note: `${COLS} SELECT 'note:'||n.id,'note','',n.ref,'','',n.body FROM note n WHERE 1`,
+};
+const WATCHED = "('manufacturer','equipment_model','document','document_revision','note')";
+const caughtUp = `INSERT INTO app_state(key,value) SELECT 'index_seq', coalesce((SELECT max(seq) FROM change_log),0) WHERE 1 ON CONFLICT(key) DO UPDATE SET value=excluded.value`;
+export const rebuildIndex = (): Stmt[] => [['DELETE FROM search_index'], ...Object.values(ROWS).map((r): Stmt => [r]), [caughtUp]];
+
+/** Brings the index up to date with what the person added or changed. Costs one small query when nothing did. */
+export async function refreshIndex() {
+  const from = Number(await getState('index_seq') ?? 0), log = await all<{tbl: string; row_id: string; seq: number}>(`SELECT tbl,row_id,max(seq) AS seq FROM change_log WHERE seq>? AND tbl IN ${WATCHED} GROUP BY tbl,row_id`, [from]); if (!log.length) return;
+  const of = (t: string) => JSON.stringify(log.filter(l => l.tbl === t).map(l => l.row_id)), has = (t: string) => log.some(l => l.tbl === t), IN = 'IN (SELECT value FROM json_each(?))', s: Stmt[] = [];
+  if (log.length > 400) { await tx(rebuildIndex()); return; }
+  if (has('manufacturer') || has('equipment_model') || has('document')) { // names of makers and models appear in several rows, and there are few of these
+    s.push(["DELETE FROM search_index WHERE grp IN ('maker','model','doc','entry','tool')"], [ROWS.maker], [ROWS.model], [ROWS.doc], [ROWS.entry]); }
+  if (has('document')) s.push([`DELETE FROM search_index WHERE grp='page' AND substr(ref,5) ${IN}`, [of('document')]], [`${ROWS.page} AND r.document_id ${IN}`, [of('document')]]);
+  if (has('document_revision')) { const ids = of('document_revision');
+    s.push([`DELETE FROM search_index WHERE grp='page' AND substr(route, instr(route,'?rev=')+5, instr(route,'&page=')-instr(route,'?rev=')-5) ${IN}`, [ids]], [`${ROWS.page} AND r.id ${IN}${has('document') ? ` AND r.document_id NOT ${IN}` : ''}`, has('document') ? [ids, of('document')] : [ids]]); }
+  if (has('note')) s.push([`DELETE FROM search_index WHERE grp='note' AND substr(ref,6) ${IN}`, [of('note')]], [`${ROWS.note} AND n.id ${IN}`, [of('note')]]);
+  await tx([...s, stateStmt('index_seq', String(Math.max(...log.map(l => l.seq))))]);
+}
+
+// ---- reading what was typed --------------------------------------------------
+/** Each line is one meaning. Any word on it finds all the others. */
+const SAME: string[][] = [
+  ['ell', 'ells', 'elbow', 'elbows'], ['90', '90s', 'ninety', '90deg'], ['45', '45s', '45deg'], ['tee', 'tees'], ['coupling', 'cplg', 'coupler'], ['reducer', 'reducing', 'swage'], ['flange', 'flg', 'flanges'],
+  ['weldneck', 'weld neck', 'wn'], ['slipon', 'slip on', 'sorf'], ['buttweld', 'butt weld', 'bw'], ['socketweld', 'socket weld', 'sw', 'sockolet'], ['threaded', 'thd', 'thrd', 'screwed', 'npt'], ['lr', 'long radius'], ['sr', 'short radius'], ['sch', 'schedule'], ['takeoff', 'take off'],
+  ['nh3', 'ammonia', 'r717', 'r 717', '717'], ['co2', 'carbon dioxide', 'r744', 'r 744', '744'], ['pt', 'p t', 'pressure temperature', 'saturation'],
+  ['evap', 'evaporator', 'evaporators', 'evaporative'], ['cond', 'condenser', 'condensers', 'condensing'], ['comp', 'compressor', 'compressors'], ['recip', 'reciprocating'], ['recirc', 'recirculator', 'recirculation', 'recirculated'], ['lpr', 'low pressure receiver', 'recirculator'], ['hpr', 'high pressure receiver'],
+  ['vfd', 'vsd', 'variable speed drive', 'variable frequency drive', 'adjustable speed drive'], ['txv', 'tev', 'tx', 'thermostatic expansion valve', 'thermal expansion valve'], ['eev', 'exv', 'electronic expansion valve'], ['prv', 'psv', 'srv', 'relief valve', 'safety valve', 'pressure relief'],
+  ['hx', 'phe', 'heat exchanger'], ['hgd', 'hot gas defrost'], ['sh', 'superheat'], ['subcooling', 'subcool'], ['temp', 'temperature'], ['press', 'pressure'], ['vessel', 'drum'], ['makeup', 'make up'], ['hanger', 'hangers', 'support', 'supports'], ['manual', 'manuals'], ['centre', 'center'], ['gasket', 'gaskets'],
+];
+const LOOKUP = new Map<string, Set<string>>(); for (const g of SAME) for (const w of g) { const s = LOOKUP.get(w) ?? new Set<string>(); g.forEach(x => s.add(x)); LOOKUP.set(w, s); }
+/** Phrases that mean one thing, so their words are not hunted for separately. */
+const PHRASES: [RegExp, string][] = [[/\bcarbon dioxide\b/g, ' co2 '], [/\b(?:variable|adjustable)[ -](?:frequency|speed)[ -]drives?\b/g, ' vfd '], [/\bthermo?(?:static|al)[ -]expansion[ -]valves?\b/g, ' txv '], [/\belectronic[ -]expansion[ -]valves?\b/g, ' eev '], [/\bp\s*[/-]\s*t\b/g, ' pt '], [/\bweld[ -]necks?\b/g, ' weldneck '], [/\bslip[ -]ons?\b/g, ' slipon '], [/\bbutt[ -]welds?\b/g, ' buttweld '], [/\bsocket[ -]welds?\b/g, ' socketweld '], [/\btake[ -]offs?\b/g, ' takeoff '], [/\bmake[ -]up\b/g, ' makeup ']];
+const SMALL = new Set(['the', 'a', 'an', 'of', 'for', 'to', 'and', 'is', 'in', 'how', 'what', 'my', 'with', 'or', 'inch', 'inches']);
+const DECIMAL = new Map(SIZES.map(s => [s.split('-').reduce((n, p) => { const [a, b] = p.split('/'); return n + (b ? +a / +b : +a); }, 0), s]));
+const toSize = (t: string): string | undefined => { const s = t.trim().replace(/[\s-]+/g, '-'); return SIZES.includes(s) ? s : /^\d*\.?\d+$/.test(s) ? DECIMAL.get(+s) : undefined; };
+const NUM = String.raw`(?:\d+[\s-]+)?\d+\/\d+|\d*\.\d+|\d+`;
+
+export type Query = {/** one FTS expression per word; every one must match */ terms: string[]; words: string[]; size?: string; /** a bare number that may be a pipe size, as in "2 elbow" */ maybe?: string};
+export function readQuery(input: string): Query {
+  let s = input.slice(0, 200).toLowerCase().replace(/(\d)?\s?([¼½¾⅛⅜⅝⅞])/g, (_, d, f) => (d ? d + '-' : ' ') + f.normalize('NFKC').replace('\u2044', '/')).replace(/[\u201c\u201d\u2033]/g, '"').replace(/[\u2018\u2019\u2032]/g, "'").replace(/[\u2010-\u2015\u2212]/g, '-').replace(/\u00d7/g, 'x').normalize('NFKD').replace(/\p{M}/gu, '');
+  const terms: string[] = [], words: string[] = []; let size: string | undefined, maybe: string | undefined;
+  const add = (w: string, alts: Iterable<string>, prefix = true) => { words.push(w); terms.push('(' + [...new Set(alts)].map(a => `"${a}"${prefix && a === w && /[a-z]$/.test(a) && a.length > 1 ? '*' : ''}`).join(' OR ') + ')'); };
+  s = s.replace(/\br\s?-?\s?(\d{2,4})\s?(yf|ze|[a-f])?(?:\s?\(e\))?(?![\w/])/g, (_, n, x = '') => { const a = `r${n}${x}`, b = `r ${n}${x}`; add(a, [a, b, ...LOOKUP.get(a) ?? []]); return ' '; });
+  for (const [re, to] of PHRASES) s = s.replace(re, to);
+  // a size with its unit: 2", 1-1/2 inch, 1.5 in, NPS 2, DN 50. A reducer (2 x 1) goes by its large end.
+  const take = (re: RegExp, f: (n: string) => string | undefined) => { if (!size) s = s.replace(re, (whole, pre, n) => { const z = size ? undefined : f(n); if (!z) return whole; size = z; return pre + ' '; }); };
+  take(new RegExp(String.raw`(^|[^\w./-])(${NUM})\s*(?:"|in\b\.?|inch\b)?\s*x\s*(?:${NUM})\s*(?:"|''|in\b\.?|inch\b)?`, 'g'), toSize);
+  take(new RegExp(String.raw`(^|[^\w./-])(${NUM})\s*-?\s*(?:"|''|inch(?:es)?\b|in\b\.?|nps\b)`, 'g'), toSize); take(new RegExp(String.raw`(\bnps\s*)(${NUM})`, 'g'), toSize); s = size ? s.replace(/\bnps\b/, ' ') : s;
+  take(/(^|\W)dn\s?(\d+)\b/g, n => SIZES.find(z => DN[z] === +n)); take(/(^|[^\w./-])((?:\d+[\s-]+)?\d+\/\d+|\d*\.\d+)(?![\w/])/g, toSize);
+  s = s.replace(/(\d)\s?(?:#|lbs?\b)/g, '$1 ').replace(/\b(sch|class|cl)(\d+)/g, '$1 $2');
+  const tokens = (s.match(/[\p{L}\p{N}]+/gu) ?? []).slice(0, 12), real = tokens.filter(t => !SMALL.has(t));
+  for (const t of real.length ? real : size || terms.length ? [] : tokens) {
+    if (!size && !maybe && /^\d{1,2}$/.test(t) && t !== '90' && t !== '45' && SIZES.includes(t) && real.length > 1) maybe = t;
+    add(t, [t, ...LOOKUP.get(t) ?? []]);
+  }
+  return {terms, words, size, maybe};
+}
+
+// ---- searching ---------------------------------------------------------------
+export type Hit = {ref: string; title: string; sub: string; route: string; status?: Status; sample: boolean; /** text around the match, with \u0001 and \u0002 around the matched words */ snippet?: string; superseded?: boolean};
+export type GroupId = 'tool' | 'entry' | 'maker' | 'doc' | 'page' | 'note';
+export type Results = {groups: {id: GroupId; name: string; hits: Hit[]}[]; count: number; size?: string; /** nothing matched every word, so these match some of them */ loose: boolean; empty: boolean};
+const GROUPS: Record<GroupId, string> = {tool: 'Tools and tables', entry: 'Reference', maker: 'Makers and models', doc: 'Documents', page: 'Inside documents', note: 'Your notes'};
+const LIMIT: Record<GroupId, number> = {tool: 40, entry: 40, maker: 30, doc: 30, page: 30, note: 20};
+const RANK = 'bm25(search_index,0,0,0,0,10,5,1)';
+
+/** Pipe sizes each table or tool covers, by entry id. */
+const COVERS: Record<string, Set<string>> = {pipe: new Set(SIZES), 'calc-support': new Set(), supports: new Set(), threads: new Set()};
+for (const [set, x] of Object.entries(SETS)) for (const t of set === 'expansion' ? [] : x.tables) { const c = new Set(Object.keys(t.rows).map(k => k.split('x')[0])); COVERS[tableEntryId(set, t.id)] = c;
+  if (set === 'threads') c.forEach(z => COVERS.threads.add(z)); if (set === 'supports') c.forEach(z => { COVERS.supports.add(z); COVERS['calc-support'].add(z); }); }
+type Row = {rowid: number; ref: string; grp: string; route: string; sub: string; rank: number};
+
+const match = async (expr: string): Promise<Row[]> => (await Promise.all(([["grp IN ('tool','entry')", 200], ["grp IN ('maker','model')", 60], ["grp='doc'", 60], ["grp='page'", 60], ["grp='note'", 40]] as [string, number][]).map(([w, n]) => all<Row>(`SELECT rowid,ref,grp,route,sub,${RANK} AS rank FROM search_index WHERE search_index MATCH ? AND ${w} ORDER BY rank LIMIT ${n}`, [expr])))).flat();
+const sized = (rows: Row[], size: string) => rows.filter(r => COVERS[r.ref.slice(6)]?.has(size));
+
+export async function search(input: string): Promise<Results> {
+  const none: Results = {groups: [], count: 0, loose: false, empty: true}, q = readQuery(input); if (!q.terms.length && !q.size) return none;
+  await refreshIndex();
+  let {size} = q, expr = q.terms.join(' AND '), rows: Row[] = [], loose = false;
+  if (!q.terms.length) { // only a size was typed: everything that has a line for it
+    rows = sized(await all<Row>("SELECT rowid,ref,grp,route,sub,rowid AS rank FROM search_index WHERE grp='tool' ORDER BY rowid"), size!);
+  } else {
+    if (q.maybe && !size) { const rest = q.terms.filter((_, i) => q.words[i] !== q.maybe).join(' AND '), r = rest ? await match(rest) : []; if (sized(r, q.maybe).length) { size = q.maybe; expr = rest; rows = r; } }
+    if (!rows.length) rows = await match(expr);
+    if (!rows.length) { // words are stored by their root, so a half-typed "evaporato" needs its shorter forms
+      const w = q.words.at(-1)!, cut = [1, 2, 3, 4, 5].map(n => w.slice(0, -n)).filter(x => x.length >= 4); if (cut.length && /^[a-z]+$/.test(w)) rows = await match([...q.terms.slice(0, -1), '(' + cut.map(c => `"${c}"`).join(' OR ') + ')'].join(' AND ')); }
+    if (!rows.length && q.terms.length > 1) { rows = await match(q.terms.join(' OR ')); loose = rows.length > 0; }
+    if (size) rows = rows.filter(r => { const c = COVERS[r.ref.slice(6)]; return r.grp !== 'tool' || !c || c.has(size!); });
+  }
+  // an exact name first: someone typing "pipe" wants the pipe table
+  const typed = q.words.join(' '), snips = new Map<number, string>(), need = rows.filter(r => r.grp === 'page' || r.grp === 'note').map(r => r.rowid);
+  if (need.length && expr) for (const r of await all<{rowid: number; s: string}>(`SELECT rowid, snippet(search_index,6,char(1),char(2),'…',14) AS s FROM search_index WHERE search_index MATCH ? AND rowid IN (${need.map(() => '?')})`, [loose ? q.terms.join(' OR ') : expr, ...need])) snips.set(r.rowid, r.s);
+  const items = await resolve(rows.map(r => r.grp === 'note' ? r.sub || 'none:' : r.ref));
+  const out = new Map<GroupId, {hit: Hit; rank: number}[]>();
+  rows.forEach((r, i) => {
+    const it = items[i], id = (r.grp === 'model' ? 'maker' : r.grp) as GroupId; if (it.missing && r.grp !== 'note') return;
+    const hit: Hit = {ref: r.ref, title: it.title, sub: it.sub, route: it.route, status: it.status, sample: it.sample}; let rank = r.rank;
+    if (r.grp === 'page') { const [page, state, ...rev] = r.sub.split('|'); Object.assign(hit, {route: r.route, superseded: state === 'superseded', sub: `Page ${page} · Revision ${rev.join('|')}${state === 'superseded' ? ' (superseded)' : ''}`, snippet: snips.get(r.rowid)}); if (hit.superseded) rank *= .5; }
+    else if (r.grp === 'note') Object.assign(hit, {title: r.sub && !it.missing ? it.title : 'Note', sub: 'Your note', route: r.sub && !it.missing ? it.route : '#/saved?tab=notes', status: undefined, snippet: snips.get(r.rowid)});
+    else { const t = it.title.toLowerCase(); if (t === typed) rank *= 4; else if (t.startsWith(typed)) rank *= 1.6; if (size && COVERS[r.ref.slice(6)]?.has(size)) { hit.route = withSize(it.route, size); hit.ref = `${r.ref}@${size}`; hit.sub = `At ${size}" · ${it.sub}`; } }
+    (out.get(id) ?? out.set(id, []).get(id)!).push({hit, rank});
+  });
+  const groups = [...out].map(([id, h]) => ({id, best: Math.min(...h.map(x => x.rank)), h: h.sort((a, b) => a.rank - b.rank)})).sort((a, b) => a.best - b.best).map(({id, h}) => ({id, name: GROUPS[id], hits: h.slice(0, LIMIT[id]).map(x => x.hit)}));
+  return {groups, count: groups.reduce((n, g) => n + g.hits.length, 0), size, loose, empty: false};
+}
+/** How many rows the index holds, for the readout in Settings. */
+export const indexSize = async () => (await one<{n: number}>('SELECT count(*) AS n FROM search_index'))?.n ?? 0;

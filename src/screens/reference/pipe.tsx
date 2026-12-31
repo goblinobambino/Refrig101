@@ -1,3 +1,4 @@
+import type {ReactNode} from 'react';
 import {Btn, Chips, Confirm, Figures, Page, Row, Section, Svg, useSizePicker} from '../../ui/kit';
 import {fmt} from '../../ui/format';
 import {set, useSettings} from '../../ui/settings';
@@ -41,9 +42,9 @@ export function PipePage() {
 }
 
 type Side = {name: string; p: PipeSize; w: Wall};
-function Compare({a, b, order, weight, volume, children}: {a: Side; b: Side; order: (x: string[]) => string[]; weight: (n: number) => string[]; volume: (v: ReturnType<typeof facts>['vol']) => string[]; children: React.ReactNode}) {
+function Compare({a, b, order, weight, volume, children}: {a: Side; b: Side; order: (x: string[]) => string[]; weight: (n: number) => string[]; volume: (v: ReturnType<typeof facts>['vol']) => string[]; children: ReactNode}) {
   const A = facts(a.p, a.w), B = facts(b.p, b.w), split = (t: string) => { const [n, u] = [t.split(' ')[0], t.split(' ').slice(1).join(' ')]; return <>{n}<br /><span className="small muted">{u}</span></>; };
-  const rows: [string, React.ReactNode, React.ReactNode][] = [['OD', exact(A.od, 'in'), exact(B.od, 'in')], ['Wall', exact(A.wall, 'in'), exact(B.wall, 'in')], ['ID', exact(A.id, 'in'), exact(B.id, 'in')], ['Weight', split(order(weight(A.lb))[0]), split(order(weight(B.lb))[0])], ['Volume', split(order(volume(A.vol))[0]), split(order(volume(B.vol))[0])]];
+  const rows: [string, ReactNode, ReactNode][] = [['OD', exact(A.od, 'in'), exact(B.od, 'in')], ['Wall', exact(A.wall, 'in'), exact(B.wall, 'in')], ['ID', exact(A.id, 'in'), exact(B.id, 'in')], ['Weight', split(order(weight(A.lb))[0]), split(order(weight(B.lb))[0])], ['Volume', split(order(volume(A.vol))[0]), split(order(volume(B.vol))[0])]];
   return <><Svg svg={draw.drawCompare({od: a.p.od, wall: a.w.t, label: a.name}, {od: b.p.od, wall: b.w.t, label: b.name}, exact)} />
     <table className="grid"><thead><tr><th scope="col"><span className="vh">Figure</span></th>{[a, b].map((x, i) => <th key={i} scope="col" style={{whiteSpace: 'normal'}}>{x.name}</th>)}</tr></thead><tbody>{rows.map(([l, x, y]) => <tr key={l}><td>{l}</td><td><b>{x}</b></td><td><b>{y}</b></td></tr>)}</tbody></table>{children}</>;
 }

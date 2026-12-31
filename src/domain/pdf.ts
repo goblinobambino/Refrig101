@@ -59,14 +59,14 @@ async function openPdf(file: Blob): Promise<OpenDoc> {
   const close = () => { void task.destroy().catch(() => {}); };
   try {
     const pdf = await Promise.race([task.promise, broken]), page = (n: number) => Promise.race([pdf.getPage(n), broken]);
-    await page(1); // a broken file often opens but has no readable page
+    let held = await page(1); // a broken file often opens but has no readable page
     return {
       pages: pdf.numPages, close,
       size: async n => { const v = (await page(n)).getViewport({scale: 1}); return {w: v.width, h: v.height}; },
       draw: (n, canvas, scale, clip) => {
         let stop = false, job: {cancel: () => void} | null = null;
         const done = (async () => {
-          const p = await page(n); if (stop) return; const viewport = p.getViewport({scale});
+          const p = await page(n); if (stop) return; if (held !== p) { held.cleanup(); held = p; } const viewport = p.getViewport({scale});
           canvas.width = Math.round(clip?.w ?? viewport.width); canvas.height = Math.round(clip?.h ?? viewport.height);
           const r = p.render({canvas, viewport, transform: clip ? [1, 0, 0, 1, -clip.x, -clip.y] : undefined, background: '#fff'}); job = r;
           try { await Promise.race([r.promise, broken]); } catch (e) { if ((e as Error)?.name !== 'RenderingCancelledException') throw e; }

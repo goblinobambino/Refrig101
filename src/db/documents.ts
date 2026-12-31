@@ -10,6 +10,7 @@
  */
 import {all, one, tx, files, now, uid, type Stmt} from './client';
 import {DOC_TYPES, type DocType} from './types';
+import {changed} from './repo';
 import {reindexDocument} from './search';
 import {FileProblem, MAX_BYTES, MIMES, openDoc, plain, sniff, type OpenDoc} from '../domain/pdf';
 
@@ -86,7 +87,7 @@ export async function documentSearchRows(documentId: string): Promise<SearchRow[
 export async function onDocumentIndexed(revisionId: string) {
   const r = await one<{document_id: string}>('SELECT document_id FROM document_revision WHERE id = ?', [revisionId]); if (r) await refresh(r.document_id);
 }
-const refresh = async (documentId: string) => { try { await reindexDocument(documentId); } catch (e) { console.error('Search index not updated', e); } };
+const refresh = async (documentId: string) => { try { await reindexDocument(documentId); } catch (e) { console.error('Search index not updated', e); } changed(); };
 
 // ---- adding
 const hex = async (b: ArrayBuffer) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -178,22 +179,22 @@ export const deleteDocument = (id: string) => lock(async () => {
 // ---- makers and models
 export async function addMaker(name: string, note = '') {
   const n = need(name, 'Enter the maker’s name.'), id = uid(); if (await one('SELECT 1 FROM manufacturer WHERE name = ?', [n])) throw rule(`${n} is already in the list.`);
-  await tx([['INSERT INTO manufacturer(id,name,note,origin,updated_at) VALUES(?,?,?,?,?)', [id, n, note.trim(), 'user', now()]]]); return id;
+  await tx([['INSERT INTO manufacturer(id,name,note,origin,updated_at) VALUES(?,?,?,?,?)', [id, n, note.trim(), 'user', now()]]]); changed(); return id;
 }
 export type ModelInput = {maker: string; equipmentType: string; series: string; model: string; note: string};
 export async function addModel(m: ModelInput) {
   const model = need(m.model, 'Enter the model exactly as it is on the nameplate.'), id = uid(); if (!m.equipmentType) throw rule('Choose what type of equipment it is.');
   if (await one('SELECT 1 FROM equipment_model WHERE manufacturer_id = ? AND lower(model) = lower(?)', [m.maker, model])) throw rule(`${model} is already in the list for this maker.`);
-  await tx([['INSERT INTO equipment_model(id,manufacturer_id,equipment_type_id,series,model,note,origin,updated_at) VALUES(?,?,?,?,?,?,?,?)', [id, m.maker, m.equipmentType, m.series.trim(), model, m.note.trim(), 'user', now()]]]); return id;
+  await tx([['INSERT INTO equipment_model(id,manufacturer_id,equipment_type_id,series,model,note,origin,updated_at) VALUES(?,?,?,?,?,?,?,?)', [id, m.maker, m.equipmentType, m.series.trim(), model, m.note.trim(), 'user', now()]]]); changed(); return id;
 }
 const forget = (ref: string): Stmt[] => [['DELETE FROM favourite WHERE ref = ?', [ref]], ['DELETE FROM recent WHERE ref = ?', [ref]], ['UPDATE note SET ref = ? WHERE ref = ?', ['', ref]]];
 /** For a maker added by mistake. Refused while anything is filed under it. */
 export async function deleteMaker(id: string) {
   const m = await getMaker(id); if (!m || m.origin !== 'user') throw rule('Only makers you added can be removed.'); if (m.models || m.documents) throw rule('Remove or move this maker’s models and documents first.');
-  await tx([...forget('maker:' + id), ['DELETE FROM manufacturer WHERE id = ?', [id]]]);
+  await tx([...forget('maker:' + id), ['DELETE FROM manufacturer WHERE id = ?', [id]]]); changed();
 }
 export async function deleteModel(id: string) {
   const m = await getModel(id); if (!m || m.origin !== 'user') throw rule('Only models you added can be removed.');
   const docs = await all<{document_id: string}>('SELECT document_id FROM document_model WHERE model_id = ?', [id]);
-  await tx([...forget('model:' + id), ['DELETE FROM equipment_model WHERE id = ?', [id]]]); for (const d of docs) await refresh(d.document_id);
+  await tx([...forget('model:' + id), ['DELETE FROM equipment_model WHERE id = ?', [id]]]); for (const d of docs) await refresh(d.document_id); changed();
 }

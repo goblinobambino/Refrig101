@@ -17,9 +17,9 @@ export const CalcListPage = () => <Page title="Calculators" up="#/">
 export function CalcPage({id}: {id: string}) {
   const c = calcById(id), {size, pick} = useSize(), s = useSettings(), t: Text = s.calc[id] ?? {}, box = useRef<HTMLDivElement>(null), last = useRef('');
   const result: Result | null = useMemo(() => { if (!c) return null; try { return c.run(t, size); } catch (e) { console.error(e); return {error: 'This could not be worked out with those numbers.'}; } }, [c, t, size]);
-  const typed = JSON.stringify(t), done = !!result && 'main' in result;
+  const typed = id + JSON.stringify(t), done = !!result && 'main' in result;
   // Bring a new answer into view, but never move the page just because it opened.
-  useEffect(() => { if (last.current && last.current !== typed && done) box.current?.scrollIntoView({block: 'nearest'}); last.current = typed; }, [typed, done]);
+  useEffect(() => { if (last.current.startsWith(id + '{') && last.current !== typed && done) box.current?.scrollIntoView({block: 'nearest'}); last.current = typed; }, [typed, done]);
   if (!c || !result) return <Page title="Calculator not found" up="#/calc"><Empty>There is no calculator by that name.</Empty></Page>;
   const ref = `entry:calc-${id}${c.sized ? `@${size}` : ''}`, uses = 'uses' in result ? result.uses : [], fields = c.fields(t, size), drawing = 'main' in result ? result.drawing : undefined;
   return <Page title={c.name + (c.sized ? `, ${size}"` : '')} up="#/calc">
