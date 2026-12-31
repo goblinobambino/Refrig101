@@ -98,6 +98,10 @@ CREATE VIEW v_entry_status AS SELECT e.id AS entry_id, CASE
 
 CREATE VIRTUAL TABLE search_index USING fts5(ref UNINDEXED, grp UNINDEXED, route UNINDEXED, sub UNINDEXED, title, keywords, body, tokenize = 'porter unicode61 remove_diacritics 2', prefix = '2 3');
 `,
+/* 2 */ `
+-- Which content pack is installed and how far the search index has caught up. Not the person's data, never backed up.
+CREATE TABLE app_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+`,
 ];
 
 /** Tables that sync or back up. Triggers log every change so a future cloud sync knows what to send. */

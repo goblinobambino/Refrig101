@@ -1,0 +1,158 @@
+/** Lists the content is filed under. Industrial refrigeration only: no supermarket or light commercial categories. */
+import type {Pack, PackCategory, SectionId} from '../../db/types';
+
+const inSection = (section: SectionId, rows: [id: string, title: string, parent?: string][]): PackCategory[] =>
+  rows.map(([id, title, parent]) => ({id, section, title, ...(parent ? {parent} : {})}));
+
+// A parent is always listed before its children.
+export const categories: PackCategory[] = [
+  ...inSection('systems', [
+    ['sys-ammonia', 'Ammonia (R-717) systems'],
+    ['sys-co2', 'CO2 (R-744) systems'],
+    ['sys-hfc-hfo', 'HFC and HFO systems'],
+    ['sys-secondary', 'Glycol and secondary coolants'],
+    ['sys-heat-pumps', 'Industrial heat pumps'],
+    ['sys-chilling', 'Water chilling'],
+    ['sys-cold-storage', 'Freezing and cold storage'],
+    ['sys-food', 'Food and beverage processing'],
+    ['sys-feed', 'Liquid feed methods'],
+    ['sys-staging', 'Compression and staging'],
+    ['sys-defrost', 'Defrost'],
+  ]),
+  ...inSection('mechanical', [
+    ['mech-piping', 'Refrigeration piping'],
+    ['mech-fittings', 'Fittings, flanges and joints', 'mech-piping'],
+    ['mech-insulation', 'Insulation and vapour barrier', 'mech-piping'],
+    ['mech-welding', 'Welding and fabrication'],
+    ['mech-supports', 'Supports and structural hangers'],
+    ['mech-hydronics', 'Hydronics and glycol piping'],
+    ['mech-pumps', 'Pump installation'],
+    ['mech-installation', 'Equipment setting and alignment'],
+    ['mech-testing', 'Testing, evacuation and commissioning'],
+  ]),
+  ...inSection('equipment', [
+    ['eq-compressors', 'Compressors'],
+    ['eq-condensers', 'Condensers'],
+    ['eq-evaporators', 'Evaporators and air units'],
+    ['eq-vessels', 'Vessels'],
+    ['eq-heat-exchangers', 'Heat exchangers and chillers'],
+    ['eq-pumps', 'Pumps'],
+    ['eq-valves', 'Valves and strainers'],
+    ['eq-oil', 'Oil systems'],
+    ['eq-purgers', 'Purgers'],
+    ['eq-heat-pumps', 'Heat pump packages'],
+    ['eq-relief', 'Pressure relief and gas detection'],
+  ]),
+  ...inSection('troubleshooting', [
+    ['ts-pressures', 'System pressures and temperatures'],
+    ['ts-compressors', 'Compressors and oil'],
+    ['ts-pumps', 'Pumps and liquid feed'],
+    ['ts-evaporators', 'Evaporators and defrost'],
+    ['ts-condensers', 'Condensers and water side'],
+    ['ts-secondary', 'Glycol, water and secondary loops'],
+    ['ts-electrical', 'Motors and controls'],
+  ]),
+  ...inSection('calculators', [
+    ['calc-fabrication', 'Pipe fabrication'],
+    ['calc-refrigerant', 'Refrigerant pressure and temperature'],
+    ['calc-piping', 'Pipe weight, volume and expansion'],
+  ]),
+  ...inSection('electrical', [
+    ['el-motors', 'Motors'],
+    ['el-starters', 'Starters and drives'],
+    ['el-protection', 'Motor and circuit protection'],
+    ['el-control-circuits', 'Control circuits'],
+    ['el-instruments', 'Instruments and sensors'],
+    ['el-control-loops', 'Control loops and PLCs'],
+    ['el-safeties', 'Safeties and interlocks'],
+  ]),
+  ...inSection('drawings', [
+    ['dr-fittings', 'Fittings and flanges'],
+    ['dr-piping', 'Piping details'],
+    ['dr-fabrication', 'Offsets and fabrication layout'],
+    ['dr-systems', 'System and flow diagrams'],
+    ['dr-electrical', 'Wiring and control diagrams'],
+    ['dr-supports', 'Supports and structural details'],
+  ]),
+  ...inSection('knowledge', [
+    ['kn-refrigeration', 'Refrigeration theory'],
+    ['kn-heat-transfer', 'Heat transfer'],
+    ['kn-fluid-flow', 'Fluid flow and pumping'],
+    ['kn-refrigerants', 'Refrigerants and secondary coolants'],
+    ['kn-materials', 'Materials and metallurgy'],
+    ['kn-electrical', 'Electrical theory'],
+    ['kn-controls', 'Control theory'],
+  ]),
+];
+
+export const refrigerants: Pack['refrigerants'] = [
+  {id: 'r-717', name: 'R-717 (ammonia)', family: 'Ammonia'},
+  {id: 'r-744', name: 'R-744 (CO2)', family: 'CO2'},
+  {id: 'r-134a', name: 'R-134a', family: 'HFC'},
+  {id: 'r-404a', name: 'R-404A', family: 'HFC'},
+  {id: 'r-407c', name: 'R-407C', family: 'HFC'},
+  {id: 'r-410a', name: 'R-410A', family: 'HFC'},
+  {id: 'r-507a', name: 'R-507A', family: 'HFC'},
+  {id: 'r-1234yf', name: 'R-1234yf', family: 'HFO'},
+  {id: 'r-1234ze-e', name: 'R-1234ze(E)', family: 'HFO'},
+  {id: 'r-448a', name: 'R-448A', family: 'HFC/HFO blend'},
+  {id: 'r-449a', name: 'R-449A', family: 'HFC/HFO blend'},
+  {id: 'r-513a', name: 'R-513A', family: 'HFC/HFO blend'},
+  {id: 'r-22', name: 'R-22', family: 'HCFC (older plants)'},
+  {id: 'propylene-glycol', name: 'Propylene glycol and water', family: 'Secondary coolant'},
+  {id: 'ethylene-glycol', name: 'Ethylene glycol and water', family: 'Secondary coolant'},
+  {id: 'calcium-chloride', name: 'Calcium chloride brine', family: 'Secondary coolant'},
+  {id: 'water', name: 'Water', family: 'Secondary coolant'},
+];
+
+export const equipmentTypes: Pack['equipmentTypes'] = [
+  {id: 'screw-compressor', name: 'Screw compressor'},
+  {id: 'reciprocating-compressor', name: 'Reciprocating compressor'},
+  {id: 'evaporative-condenser', name: 'Evaporative condenser'},
+  {id: 'air-cooled-condenser', name: 'Air-cooled condenser or gas cooler'},
+  {id: 'cooling-tower', name: 'Cooling tower or fluid cooler'},
+  {id: 'evaporator', name: 'Evaporator or air unit'},
+  {id: 'freezer', name: 'Industrial freezer (spiral, plate or tunnel)'},
+  {id: 'recirculator', name: 'Low-pressure receiver or recirculator'},
+  {id: 'intercooler', name: 'Intercooler'},
+  {id: 'receiver', name: 'High-pressure receiver'},
+  {id: 'accumulator', name: 'Suction accumulator or surge drum'},
+  {id: 'refrigerant-pump', name: 'Refrigerant pump'},
+  {id: 'secondary-pump', name: 'Glycol or water pump'},
+  {id: 'control-valve', name: 'Control valve or solenoid valve'},
+  {id: 'pressure-regulator', name: 'Pressure regulator'},
+  {id: 'shut-off-valve', name: 'Shut-off or check valve'},
+  {id: 'relief-valve', name: 'Pressure relief valve'},
+  {id: 'strainer', name: 'Strainer or filter'},
+  {id: 'plate-heat-exchanger', name: 'Plate heat exchanger'},
+  {id: 'shell-and-tube-heat-exchanger', name: 'Shell-and-tube heat exchanger'},
+  {id: 'chiller', name: 'Packaged chiller'},
+  {id: 'heat-pump', name: 'Industrial heat pump'},
+  {id: 'purger', name: 'Purger'},
+  {id: 'oil-separator', name: 'Oil separator'},
+  {id: 'oil-cooler', name: 'Oil cooler'},
+  {id: 'oil-pot', name: 'Oil pot or oil recovery system'},
+  {id: 'motor', name: 'Electric motor'},
+  {id: 'motor-starter', name: 'Motor starter'},
+  {id: 'variable-speed-drive', name: 'Variable speed drive'},
+  {id: 'control-panel', name: 'Control panel or PLC'},
+  {id: 'level-control', name: 'Level control'},
+  {id: 'transmitter', name: 'Pressure or temperature transmitter'},
+  {id: 'gas-detector', name: 'Refrigerant gas detector'},
+];
+
+// Real makers are listed by name only. The app says nothing about their equipment without a document behind it.
+export const manufacturers: Pack['manufacturers'] = [
+  {id: 'mycom', name: 'MYCOM'},
+  {id: 'frick', name: 'Frick'},
+  {id: 'vilter', name: 'Vilter'},
+  {id: 'danfoss', name: 'Danfoss'},
+  {id: 'gea', name: 'GEA'},
+  {id: 'evapco', name: 'EVAPCO'},
+  {id: 'sample-maker', name: 'Example Compressor Co. (sample)', note: 'Not a real company. It shows how a maker, its models and its documents are filed.', sample: true},
+];
+
+export const models: Pack['models'] = [
+  {id: 'sample-model-1', manufacturer: 'sample-maker', equipmentType: 'screw-compressor', series: 'Sample series', model: 'Sample screw compressor', note: 'Not a real model. It shows how a model page works.', sample: true},
+  {id: 'sample-model-2', manufacturer: 'sample-maker', equipmentType: 'reciprocating-compressor', series: 'Sample series', model: 'Sample reciprocating compressor', note: 'Not a real model. It shows how a model page works.', sample: true},
+];

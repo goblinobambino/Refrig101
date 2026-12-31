@@ -10,19 +10,20 @@ export const setDriver = (d: Driver) => { driver = d; };
 const d = () => { if (!driver) throw new Error('Database is not open'); return driver; };
 
 export async function openWorkerDb(): Promise<OpenState> {
-  const w = new Worker(new URL('./worker.ts', import.meta.url), {type: 'module'}); let n = 0; const wait = new Map<number, [(v: any) => void, (e: Error) => void]>();
+  const w = new Worker(new URL('./worker.ts', import.meta.url), {type: 'module'}); let n = 0, dead = ''; const wait = new Map<number, [(v: any) => void, (e: Error) => void]>();
   w.onmessage = e => { const p = wait.get(e.data.id); wait.delete(e.data.id); if (!p) return; 'err' in e.data ? p[1](new Error(e.data.err)) : p[0](e.data.ok); };
-  w.onerror = e => { for (const [, no] of wait.values()) no(new Error(e.message || 'The database could not start.')); wait.clear(); };
-  const call = (m: object, t: Transferable[] = []) => new Promise<any>((yes, no) => { const id = ++n; wait.set(id, [yes, no]); w.postMessage({id, ...m}, t); });
+  w.onerror = e => { dead = e.message || 'The database could not start.'; for (const [, no] of wait.values()) no(new Error(dead)); wait.clear(); };
+  const call = (m: object, t: Transferable[] = []) => new Promise<any>((yes, no) => { if (dead) return no(new Error(dead)); const id = ++n; wait.set(id, [yes, no]); w.postMessage({id, ...m}, t); });
   const state = await call({op: 'open'});
   setDriver({all: (sql, p) => call({op: 'all', stmt: [sql, p]}), tx: stmts => call({op: 'tx', stmts}), putFile: (name, data) => call({op: 'putFile', name, data}, [data]), getFile: name => call({op: 'getFile', name}), dropFiles: keep => call({op: 'dropFiles', keep})});
   return state;
 }
-export const all = <T = any>(sql: string, p: P[] = []): Promise<T[]> => d().all(sql, p);
+// async on purpose: with no database these reject (and get caught) instead of throwing in the middle of a tap
+export const all = async <T = any>(sql: string, p: P[] = []): Promise<T[]> => d().all(sql, p);
 export const one = async <T = any>(sql: string, p: P[] = []): Promise<T | undefined> => (await d().all(sql, p))[0];
-export const tx = (s: Stmt[]) => d().tx(s);
-export const run = (sql: string, p: P[] = []) => d().tx([[sql, p]]);
-export const files = {put: (n: string, b: ArrayBuffer) => d().putFile(n, b), get: (n: string) => d().getFile(n), dropAllExcept: (k: string[]) => d().dropFiles(k)};
+export const tx = async (s: Stmt[]) => d().tx(s);
+export const run = async (sql: string, p: P[] = []) => d().tx([[sql, p]]);
+export const files = {put: async (n: string, b: ArrayBuffer) => d().putFile(n, b), get: async (n: string) => d().getFile(n), dropAllExcept: async (k: string[]) => d().dropFiles(k)};
 export const now = () => new Date().toISOString();
 export const uid = () => crypto.randomUUID();
 /** Local calendar date, YYYY-MM-DD. */
