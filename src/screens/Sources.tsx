@@ -5,7 +5,7 @@ import {useBoot, useLive} from './shared';
 import type {Status} from '../db/types';
 
 export function SourcesPage() {
-  const {db} = useBoot(), {data} = useLive(async () => db ? Object.fromEntries((await all<{status: Status; n: number}>('SELECT status,count(*) AS n FROM v_block GROUP BY status')).map(r => [r.status, r.n])) as Record<Status, number> : null, [db]);
+  const {db, content} = useBoot(), {data} = useLive(async () => db && !content ? Object.fromEntries((await all<{status: Status; n: number}>('SELECT status,count(*) AS n FROM v_block GROUP BY status')).map(r => [r.status, r.n])) as Record<Status, number> : null, [db, content]);
   return <Page title="Sources and gaps" up="#/settings">
     <Callout kind="confirm" title="Nothing here is verified until you verify it"><p>The tables were gathered from public documents and compared by software. No person had checked them against the printed standards when this app was made. Confirm a figure before you cut, order or pressurize.</p></Callout>
     {data && <Section title="Where it stands"><p>{(['verified', 'unverified', 'insufficient', 'outdated'] as Status[]).map(s => <span key={s} style={{display: 'block', margin: '8px 0'}}><StatusBadge s={s} /> {data[s] ?? 0} {data[s] === 1 ? 'statement' : 'statements'}</span>)}</p></Section>}

@@ -10,12 +10,12 @@ export function Page({title, sub, up, children}: {title: string; sub?: ReactNode
 export const Section = ({title, children}: {title: string; children: ReactNode}) => <section><h2>{title}</h2>{children}</section>;
 export const Row = ({to, onClick, title, sub, right, badge}: {to?: string; onClick?: () => void; title: ReactNode; sub?: ReactNode; right?: ReactNode; badge?: ReactNode}) => {
   const in_ = <><span className="row-t">{title}{badge && ' '}{badge}{sub && <small>{sub}</small>}</span>{right != null && <b>{right}</b>}<i aria-hidden="true">›</i></>;
-  return to ? <a className="row" href={to}>{in_}</a> : <button className="row" onClick={onClick}>{in_}</button>;
+  return to ? <a className="row" href={to}>{in_}</a> : <button type="button" className="row" onClick={onClick}>{in_}</button>;
 };
 export const Btn = ({main, danger, children, ...p}: {main?: boolean; danger?: boolean; children: ReactNode; onClick?: () => void; disabled?: boolean; type?: 'button' | 'submit'; 'aria-pressed'?: boolean}) => <button type="button" {...p} className={'btn' + (main ? ' main' : '') + (danger ? ' danger' : '')}>{children}</button>;
 export const Pair = ({children}: {children: ReactNode}) => <div className="pair">{children}</div>;
-export const Chips = <T extends string>({label, value, options, onPick}: {label: string; value: T | null; options: [T, string][]; onPick: (v: T) => void}) => <div className="chips" role="group" aria-label={label}>{options.map(([v, n]) => <button key={v} className="chip" aria-pressed={v === value} onClick={() => onPick(v)}>{n}</button>)}</div>;
-export const Seg = <T extends string>({label, value, options, onPick}: {label: string; value: T; options: [T, string][]; onPick: (v: T) => void}) => <div className="seg" role="group" aria-label={label}>{options.map(([v, n]) => <button key={v} aria-pressed={v === value} onClick={() => onPick(v)}>{n}</button>)}</div>;
+export const Chips = <T extends string>({label, value, options, onPick}: {label: string; value: T | null; options: [T, string][]; onPick: (v: T) => void}) => <div className="chips" role="group" aria-label={label}>{options.map(([v, n]) => <button type="button" key={v} className="chip" aria-pressed={v === value} onClick={() => onPick(v)}>{n}</button>)}</div>;
+export const Seg = <T extends string>({label, value, options, onPick}: {label: string; value: T; options: [T, string][]; onPick: (v: T) => void}) => <div className="seg" role="group" aria-label={label}>{options.map(([v, n]) => <button type="button" key={v} aria-pressed={v === value} onClick={() => onPick(v)}>{n}</button>)}</div>;
 export const Empty = ({children}: {children: ReactNode}) => <div className="empty">{children}</div>;
 /** kind: confirm = check before relying on it; warn = something is wrong or unsafe; sample = placeholder content; info = plain note */
 export const Callout = ({kind, title, children}: {kind: 'confirm' | 'warn' | 'sample' | 'info'; title?: string; children: ReactNode}) => <div className={'callout ' + kind} role={kind === 'warn' ? 'alert' : undefined}>{title && <b>{title}</b>}{children}</div>;
@@ -24,7 +24,10 @@ export const Svg = ({svg}: {svg: string}) => <div className="draw" dangerouslySe
 const LABEL: Record<Status, string> = {verified: 'Verified', unverified: 'Unverified', insufficient: 'Insufficient information', outdated: 'Outdated'};
 const MARK: Record<Status, string> = {verified: '✓', unverified: '?', insufficient: '–', outdated: '!'};
 /** Shape and word as well as colour, so it reads in sun glare and for colour-blind users. */
-export const StatusBadge = ({s, short}: {s: Status; short?: boolean}) => <span className={'status ' + s} title={LABEL[s]}><i aria-hidden="true">{MARK[s]}</i>{short ? <span className="vh">{LABEL[s]}</span> : LABEL[s]}</span>;
+/** False when the content in the database may not match the figures on screen. A check cannot be relied on then, so nothing shows as anything but unverified. */
+export const TrustCtx = createContext(true);
+/** `legend` is for explaining the marks, where nothing is being claimed. */
+export function StatusBadge({s: real, short, legend}: {s: Status; short?: boolean; legend?: boolean}) { const trust = useContext(TrustCtx), s = trust || legend ? real : 'unverified'; return <span className={'status ' + s} title={LABEL[s]}><i aria-hidden="true">{MARK[s]}</i>{short ? <span className="vh">{LABEL[s]}</span> : LABEL[s]}</span>; }
 export const SampleTag = () => <span className="tag-sample">Sample</span>;
 
 // ---- figures
@@ -34,11 +37,22 @@ export const Figures = ({rows}: {rows: Fig[]}) => <table className="figs"><tbody
 // ---- sheet and toast
 type Ui = {open: (n: ReactNode) => void; close: () => void; toast: (m: string) => void};
 const Ctx = createContext<Ui>(null!); export const useUi = () => useContext(Ctx);
+/** What has been typed into the open sheet: each box, as it was first and as it is now. */
+const typed = new Map<EventTarget, [first: string, now: string]>();
+/** Is something typed into a sheet that closing it would lose? */
+export const hasTyping = () => [...typed.values()].some(([a, b]) => a !== b);
+type Box = HTMLInputElement; const isBox = (e: EventTarget): e is Box => e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement || e instanceof HTMLSelectElement;
 export function UiProvider({children}: {children: ReactNode}) {
-  const [node, setNode] = useState<ReactNode>(null), [msg, setMsg] = useState(''), t = useRef(0), from = useRef<HTMLElement | null>(null), box = useRef<HTMLDivElement>(null), was = useRef(false);
-  const ui = useRef<Ui>({open: n => { if (!was.current) from.current = document.activeElement as HTMLElement; was.current = true; setNode(n); }, close: () => { was.current = false; setNode(null); setTimeout(() => from.current?.focus?.({preventScroll: true})); }, toast: m => { setMsg(m); clearTimeout(t.current); t.current = window.setTimeout(() => setMsg(''), 3500); }}).current;
-  useEffect(() => { if (!node) return; document.body.style.overflow = 'hidden'; if (!box.current?.contains(document.activeElement)) box.current?.focus({preventScroll: true}); const k = (e: KeyboardEvent) => e.key === 'Escape' && ui.close(), h = () => ui.close(); addEventListener('keydown', k); addEventListener('hashchange', h); return () => { document.body.style.overflow = ''; removeEventListener('keydown', k); removeEventListener('hashchange', h); }; }, [node]);
-  return <Ctx.Provider value={ui}>{children}{node && <div className="veil" onClick={e => e.target === e.currentTarget && ui.close()}><div className="sheet" role="dialog" aria-modal="true" tabIndex={-1} ref={box}>{node}</div></div>}<div className={'toast' + (msg ? ' on' : '')} role="status" aria-live="polite">{msg}</div></Ctx.Provider>;
+  const [node, setNode] = useState<ReactNode>(null), [asking, setAsking] = useState(false), [msg, setMsg] = useState(''), t = useRef(0), from = useRef<HTMLElement | null>(null), box = useRef<HTMLDivElement>(null), keep = useRef<HTMLDivElement>(null), was = useRef(false);
+  const ui = useRef<Ui>({open: n => { if (!was.current) from.current = document.activeElement as HTMLElement; was.current = true; typed.clear(); setAsking(false); setNode(n); }, close: () => { was.current = false; typed.clear(); setAsking(false); setNode(null); setTimeout(() => from.current?.focus?.({preventScroll: true})); }, toast: m => { setMsg(m); clearTimeout(t.current); t.current = window.setTimeout(() => setMsg(''), 3500); }}).current;
+  /** Any way out other than the sheet's own buttons: a tap outside, Escape, or moving to another page. */
+  const leave = useRef(() => { if (hasTyping()) { (document.activeElement as HTMLElement | null)?.blur?.(); setAsking(true); } else ui.close(); }).current;
+  useEffect(() => { if (!node) return; document.body.style.overflow = 'hidden'; if (!box.current?.contains(document.activeElement)) box.current?.focus({preventScroll: true}); const k = (e: KeyboardEvent) => e.key === 'Escape' && leave(), un = (e: BeforeUnloadEvent) => { if (hasTyping()) e.preventDefault(); }; addEventListener('keydown', k); addEventListener('hashchange', leave); addEventListener('beforeunload', un); return () => { document.body.style.overflow = ''; removeEventListener('keydown', k); removeEventListener('hashchange', leave); removeEventListener('beforeunload', un); }; }, [node]);
+  useEffect(() => { if (asking) keep.current?.focus(); }, [asking]);
+  const first = (e: {target: EventTarget}) => { if (isBox(e.target) && !typed.has(e.target)) typed.set(e.target, [e.target.value, e.target.value]); }, now = (e: {target: EventTarget}) => { if (isBox(e.target)) typed.set(e.target, [typed.get(e.target)?.[0] ?? '', e.target.value]); };
+  return <Ctx.Provider value={ui}>{children}{node && <div className="veil" onClick={e => e.target === e.currentTarget && leave()}><div className="sheet" role="dialog" aria-modal="true" tabIndex={-1} ref={box} inert={asking} onFocusCapture={first} onInputCapture={now}>{node}</div></div>}
+    {asking && <div className="veil ask"><div className="sheet" role="alertdialog" aria-modal="true" aria-label="Discard what you typed?" tabIndex={-1} ref={keep}><h2>Discard what you typed?</h2><p>It has not been saved.</p><Pair><Btn danger onClick={ui.close}>Discard</Btn><Btn main onClick={() => setAsking(false)}>Keep editing</Btn></Pair></div></div>}
+    <div className={'toast' + (msg ? ' on' : '')} role="status" aria-live="polite">{msg}</div></Ctx.Provider>;
 }
 
 // ---- inputs
@@ -68,6 +82,6 @@ function Keypad({label, kind, value, unit, metric, done}: {label: string; kind: 
 /** A big button showing a value; tapping opens the keypad. `value` is the text as typed; `show` is how to display it. */
 export function NumField({label, kind, value, unit = '', placeholder = 'Tap to enter', show, side, inches, onChange}: {label: string; /** a bare number is inches here even in mm mode */ inches?: boolean; kind: 'len' | 'num'; value: string; unit?: string; placeholder?: string; show?: string; side?: string; onChange: (v: string) => void}) {
   const ui = useUi(), metric = kind === 'len' && !inches && getSettings().units === 'mm';
-  return <div className="field"><span>{label}</span><button className={'inp' + (value === '' ? ' none' : '')} data-field={label} aria-label={`${label}: ${value === '' ? 'not entered' : show ?? value} ${unit}`} onClick={() => ui.open(<Keypad label={label} kind={kind} metric={metric} value={metric && BARE.test(value) ? value + '"' : value} unit={unit} done={onChange} />)}>{value === '' ? placeholder : show ?? value}<i>{side ?? unit}</i></button></div>;
+  return <div className="field"><span>{label}</span><button type="button" className={'inp' + (value === '' ? ' none' : '')} data-field={label} aria-label={`${label}: ${value === '' ? 'not entered' : show ?? value} ${unit}`} onClick={() => ui.open(<Keypad label={label} kind={kind} metric={metric} value={metric && BARE.test(value) ? value + '"' : value} unit={unit} done={onChange} />)}>{value === '' ? placeholder : show ?? value}<i>{side ?? unit}</i></button></div>;
 }
 export function useSizePicker() { const ui = useUi(); return (current: string, done: (s: string) => void, title = 'Pipe size') => ui.open(<><h2>{title}</h2><div className="sizes">{SIZES.map(s => <button key={s} aria-pressed={s === current} onClick={() => { ui.close(); done(s); }}>{s}"<small>DN {DN[s]}</small></button>)}</div><Btn onClick={ui.close}>Close</Btn></>); }

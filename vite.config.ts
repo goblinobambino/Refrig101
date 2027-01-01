@@ -8,9 +8,9 @@ import {defineConfig, type Plugin} from 'vite';
 function offline(): Plugin {
   let out = '';
   return {name: 'offline', apply: 'build', configResolved(c) { out = resolve(c.root, c.build.outDir); }, closeBundle: {order: 'post', sequential: true, handler() {
-    const walk = (d: string): string[] => readdirSync(d, {withFileTypes: true}).flatMap(f => f.isDirectory() ? walk(join(d, f.name)) : [join(d, f.name)]), print = (b: Buffer | string) => createHash('sha256').update(b).digest('hex').slice(0, 10);
+    const walk = (d: string): string[] => readdirSync(d, {withFileTypes: true}).flatMap(f => f.isDirectory() ? walk(join(d, f.name)) : [join(d, f.name)]), print = (b: Buffer | string) => createHash('sha256').update(b).digest('hex');
     const files = walk(out).map(f => relative(out, f).split(sep).join('/')).filter(f => f !== 'sw.js' && !f.endsWith('.map') && !f.split('/').some(p => p.startsWith('.'))).sort().map(f => [f === 'index.html' ? './' : f.split('/').map(encodeURIComponent).join('/'), print(readFileSync(join(out, f)))]);
-    const src = readFileSync(resolve(import.meta.dirname, 'src/sw.template.js'), 'utf8'), version = print(JSON.stringify(files) + src);
+    const src = readFileSync(resolve(import.meta.dirname, 'src/sw.template.js'), 'utf8'), version = print(JSON.stringify(files) + src).slice(0, 10);
     writeFileSync(join(out, 'sw.js'), src.replace('__VERSION__', version).replace('/*FILES*/[]', JSON.stringify(files)));
     console.log(`offline: ${files.length} files, version ${version}`);
   }}};

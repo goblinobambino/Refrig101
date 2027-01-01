@@ -17,6 +17,8 @@ export function useLive<T>(read: () => Promise<T>, deps: unknown[]): {data?: T; 
   return r;
 }
 export const niceDate = (iso: string) => { const d = new Date(/^\d{4}-\d\d-\d\d$/.test(iso) ? iso + 'T12:00' : iso); return Number.isNaN(+d) ? iso : d.toLocaleDateString('en-CA', {year: 'numeric', month: 'short', day: 'numeric'}); };
+/** What kind of statement it is. Text with no source behind it is never called a fact outright. */
+export const claimName = (c: Claim, backed: boolean) => c === 'fact' && !backed ? 'Meant as a fact, not backed by a source' : CLAIMS[c][0];
 export const CLAIMS: Record<Claim, [name: string, meaning: string]> = {fact: ['Stated as fact', 'States how something is. It needs a source behind it.'], explanation: ['Engineering explanation', 'Reasoning about why it works that way. Not a specification.'], hypothesis: ['Possible cause', 'Something to test on the equipment, not a finding.']};
 
 // ---- favourite and note
@@ -37,7 +39,7 @@ export function TrackView({refId}: {refId: string}) { const {db} = useBoot(); us
 
 const MEANS: [Status, string][] = [['verified', 'You checked it against a source and recorded the page and the date.'], ['unverified', 'It has not been checked by a person. Confirm it before relying on it.'], ['insufficient', 'There is no source, or not enough to go on.'], ['outdated', 'It has been replaced or is known to be out of date.']];
 /** What the marks beside a title mean. */
-export const MarkList = () => <>{MEANS.map(([s, m]) => <p key={s} className="small"><StatusBadge s={s} /> {m}</p>)}<p className="small"><SampleTag /> Placeholder text that shows how a page works. Do not work from it.</p></>;
+export const MarkList = () => <>{MEANS.map(([s, m]) => <p key={s} className="small"><StatusBadge s={s} legend /> {m}</p>)}<p className="small"><SampleTag /> Placeholder text that shows how a page works. Do not work from it.</p></>;
 export const Marks = () => <details><summary>What the marks mean</summary><MarkList /></details>;
 
 // ---- the check on one claim
@@ -47,6 +49,7 @@ const bare = (note: string) => note.replace(/\s*Not yet checked by a person\.?/,
 /** `quiet` leaves out the note on how it was gathered, for pages that already say it at the top. */
 export function Verify({blockId, quiet}: {blockId: string; quiet?: boolean}) {
   const ui = useUi(), boot = useBoot(), {data, error} = useLive(() => boot.db ? block(blockId) : Promise.resolve(null), [blockId, boot.db]);
+  if (boot.content) return <div className="check"><StatusBadge s="unverified" /><p className="small muted">The app’s content did not update, so checks cannot be shown or made until it does.</p></div>;
   if (!boot.db || error || data === null) return <div className="check"><StatusBadge s="unverified" /><p className="small muted">Its record could not be opened, so treat it as not checked.</p></div>; if (!data) return null; const {b, sources} = data;
   return <div className="check"><div className="check-top"><StatusBadge s={b.status} /><button className="linkbtn" onClick={() => ui.open(<CheckSheet b={b} sources={sources} />)}>{sources.length ? `Sources (${sources.length}) and checking` : 'Check this'}</button></div>
     {b.check_lapsed ? <p className="small"><b>This changed after you checked it, so your check no longer counts.</b> Check it again.</p> : <CheckedBy b={b} />}{!b.verified_on || b.check_lapsed ? !quiet && b.status_note && <p className="small muted">{b.status_note}</p> : null}</div>;
@@ -56,11 +59,12 @@ function CheckSheet({b, sources}: {b: Block; sources: BlockSource[]}) {
   const ui = useUi(), [form, setForm] = useState(false), [c, setC] = useState<Check>({status: 'verified', date: today(), seenHash: b.content_hash}), [from, setFrom] = useState(''), [docs, setDocs] = useState<Doc[]>([]), [err, setErr] = useState('');
   useEffect(() => { all<Doc>("SELECT d.id,d.title,d.doc_number,r.revision,r.pub_date,m.name AS maker FROM document d LEFT JOIN document_revision r ON r.document_id=d.id AND r.state='current' LEFT JOIN manufacturer m ON m.id=d.manufacturer_id WHERE d.is_sample=0 ORDER BY d.title").then(setDocs, () => {}); }, []);
   const up = (p: Partial<Check>) => { setErr(''); setC(o => ({...o, ...p})); };
-  const pick = (v: string) => { setFrom(v); const s = sources.find(x => 's:' + x.id === v), d = docs.find(x => 'd:' + x.id === v); up(s ? {title: s.title, publisher: s.publisher, docNumber: s.doc_number, revision: s.revision, pubDate: s.pub_date, locator: s.locator, documentId: null} : d ? {title: d.title, publisher: d.maker ?? '', docNumber: d.doc_number, revision: d.revision ?? '', pubDate: d.pub_date ?? '', documentId: d.id} : {title: '', publisher: '', docNumber: '', revision: '', pubDate: '', documentId: null}); };
+  const pick = (v: string) => { setFrom(v); const s = sources.find(x => 's:' + x.id === v), d = docs.find(x => 'd:' + x.id === v), locator = !from && c.locator ? c.locator : s?.locator ?? ''; // a page number never carries over from one source to another
+    up(s ? {title: s.title, publisher: s.publisher, docNumber: s.doc_number, revision: s.revision, pubDate: s.pub_date, locator, documentId: null} : d ? {title: d.title, publisher: d.maker ?? '', docNumber: d.doc_number, revision: d.revision ?? '', pubDate: d.pub_date ?? '', locator, documentId: d.id} : {title: '', publisher: '', docNumber: '', revision: '', pubDate: '', locator, documentId: null}); };
   const save = async (x: Check, done: string) => { const bad = checkProblem(x); if (bad) return setErr(bad); try { await saveCheck(b.id, x); ui.close(); ui.toast(done); } catch (e) { setErr((e as Error).message); } };
   const undo = async () => { try { await undoCheck(b.id); ui.close(); ui.toast('Your last check was removed.'); } catch { ui.toast('That could not be saved.'); } };
   const f = (k: keyof Check, label: string, o: {required?: boolean; hint?: string; type?: string} = {}) => <Text key={k} label={label} value={String(c[k] ?? '')} onChange={v => up({[k]: v})} {...o} />;
-  const claim = <><p className="small muted">{CLAIMS[b.claim][0]}. {CLAIMS[b.claim][1]}</p><Prose text={b.body} /></>;
+  const claim = <><p className="small muted">{claimName(b.claim, sources.length > 0 || b.status === 'verified')}. {CLAIMS[b.claim][1]}</p><Prose text={b.body} /></>;
   if (form) return <><h2>I checked this against a source</h2>{claim}
     {(sources.length > 0 || docs.length > 0) && <Pick label="Fill in from" value={from} none="Type it myself" options={[...sources.map((s): [string, string] => ['s:' + s.id, s.title]), ...docs.map((d): [string, string] => ['d:' + d.id, `My library: ${d.title}`])]} onChange={pick} />}
     {f('title', 'Source title', {required: true})}{f('locator', 'Page or section', {required: true, hint: 'Where someone else would find it'})}{f('docNumber', 'Document number')}{f('publisher', 'Publisher or maker')}{f('revision', 'Revision or edition')}{f('pubDate', 'Publication date')}{f('appliesTo', 'Applies to', {hint: 'Equipment, model or service it was checked for'})}{f('date', 'Date checked', {required: true, type: 'date'})}{f('note', 'Note')}

@@ -2,7 +2,9 @@
 
 An offline iPhone reference app for industrial refrigeration mechanics and pipefitters.
 
-**Status: rebuild in progress. Not ready to install yet.**
+**To put it on your iPhone, follow [INSTALL.md](INSTALL.md).** Check results, blanks and what to confirm are in [REPORT.md](REPORT.md).
+
+The trade topics that come with it are samples written by AI to show how pages work. Do not work from them.
 
 - Runs as a web app added to the iPhone home screen. No account, no app store.
 - All data and search live on the phone (SQLite), so it is built to work in airplane mode.
@@ -10,3 +12,7 @@ An offline iPhone reference app for industrial refrigeration mechanics and pipef
 - A field reference only. Governing codes, the job spec and manufacturer documents come first.
 
 See `ARCHITECTURE.md` for how it is put together. The first version is kept on the `version-1` branch.
+
+## For whoever works on the code
+`npm install`, then `npm run dev` (try it), `npm test`, `npm run build`, `npm run e2e` (full test with the server switched off), `npm run report` (rewrites REPORT.md).
+`sh tools/publish.sh` builds the app and puts it on the `gh-pages` branch, which is what the phone installs.

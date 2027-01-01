@@ -12,7 +12,7 @@ import {FAMILIES, FITTINGS, PIPE, R717, SETS, SIZES, fittingTitle, tableEntryId,
 
 /** `data` is the figures behind a claim. It is part of the fingerprint a person's check is tied to, so changing one number in a table ends the check. */
 export type BuiltBlock = PackBlock & {data?: string};
-export type BuiltPack = Omit<Pack, 'entries'> & {entries: (Omit<PackEntry, 'blocks'> & {blocks: BuiltBlock[]})[]};
+export type BuiltPack = Omit<Pack, 'entries'> & {/** entry ids that changed: old id to new id */ renames?: Record<string, string>; entries: (Omit<PackEntry, 'blocks'> & {blocks: BuiltBlock[]})[]};
 /** Raise this when the installer or the search index stores things differently, so every phone installs again. */
 const FORMAT = 1;
 
@@ -62,8 +62,11 @@ const calcs: BuiltPack['entries'] = CALCS.map(c => ({id: `calc-${c.id}`, kind: '
 const checks: BuiltPack['entries'][number] = {id: 'checks', kind: 'tool', title: 'Calculator checks', summary: 'Worked examples the sums are tested against', section: 'calculators', route: '#/checks', keywords: 'worked examples test proof accuracy check math',
   blocks: [{field: 'description', claim: 'explanation', status: 'unverified', statusNote: 'Run by software on this phone. Not yet checked by a person.', body: 'Runs every calculator on worked examples and shows the expected answer beside the one the app gives.'}]};
 
+/** When an entry gets a new id, add `'old-id': 'new-id'` here and leave it for good. Favourites, notes, history and checks then follow it. */
+const renames: Record<string, string> = {};
+
 const builtIn = [pipe, threads, ...fittings, supports, ...expansion, r717, ...calcs, checks];
-const body = {categories, refrigerants, equipmentTypes, manufacturers, models, documents, entries: [...builtIn, ...written] as BuiltPack['entries'],
+const body = {renames, categories, refrigerants, equipmentTypes, manufacturers, models, documents, entries: [...builtIn, ...written] as BuiltPack['entries'],
   sources: [...toSources('pipe', PIPE.sources), ...toSources('r717', R717.sources), ...Object.entries(SETS).flatMap(([id, s]) => toSources(id, s.sources)), ...writtenSources]};
 /** The version is a fingerprint of the content itself, so any change to it is installed the next time the app opens. */
 export const pack: BuiltPack = {version: hash(FORMAT + JSON.stringify(body)), ...body};

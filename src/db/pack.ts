@@ -3,7 +3,7 @@
  * Rows the person made are never changed or removed. Where one of them points at pack content that a new pack drops, that content stays.
  */
 import {all, tx, type Stmt} from './client';
-import {contentHash, getState, stateStmt} from './repo';
+import {contentHash, getState, parseRef, stateStmt} from './repo';
 import {rebuildIndex} from './search';
 import type {BuiltPack} from '../data/pack';
 
@@ -13,8 +13,19 @@ const upsert = (t: string, key: string, row: Record<string, string | number | nu
 const insert = (t: string, row: Record<string, string | number | null>, or = ''): Stmt => { const k = Object.keys(row); return [`INSERT ${or} INTO ${t}(${k}) VALUES(${k.map(() => '?')})`, Object.values(row)]; };
 
 export async function installPack(p: BuiltPack, force = false): Promise<boolean> {
-  if (!force && await getState('pack_version') === p.version) return false;
+  if (!force && await getState('pack_version') === p.version) { const moved = await renameStatements(p); if (moved.length) await tx(moved); return false; } // a restored backup can bring old ids back
   await tx(await installStatements(p)); return true;
+}
+
+/** Follows entries to their new ids. What is already saved under a new id is never changed: a doubled favourite is dropped, and an older check stays where it is. */
+export async function renameStatements(p: BuiltPack): Promise<Stmt[]> {
+  const map = new Map(Object.entries(p.renames ?? {})); if (!map.size) return []; const live = new Set(p.entries.map(e => e.id));
+  const to = (id: string): string | null => { const seen = new Set<string>(); let x = id; while (!live.has(x)) { const n = map.get(x); if (!n || seen.has(x)) return null; seen.add(x); x = n; } return x === id ? null : x; };
+  const s: Stmt[] = [], ref = (r: string) => { const q = parseRef(r), n = q.kind === 'entry' ? to(q.id) : null; return n && `entry:${n}${q.size ? '@' + q.size : ''}`; };
+  for (const t of ['favourite', 'recent', 'note']) for (const {ref: r} of await all<{ref: string}>(`SELECT DISTINCT ref FROM ${t}`)) { const n = ref(r); if (n) { s.push([`UPDATE OR IGNORE ${t} SET ref=? WHERE ref=?`, [n, r]]); if (t !== 'note') s.push([`DELETE FROM ${t} WHERE ref=?`, [r]]); } }
+  const targets = (await all<{target: string}>('SELECT DISTINCT target FROM verification')).map(v => v.target), taken = new Set(targets);
+  for (const t of targets) { const m = /^block:(.+?)(\.[a-z]+(?:\.\d+)?)$/.exec(t), n = m && to(m[1]), next = `block:${n}${m?.[2]}`; if (n && !taken.has(next)) { taken.add(next); s.push(['UPDATE verification SET target=? WHERE target=?', [next, t]]); } }
+  return s;
 }
 
 export async function installStatements(p: BuiltPack): Promise<Stmt[]> {
@@ -71,5 +82,5 @@ export async function installStatements(p: BuiltPack): Promise<Stmt[]> {
   // Anything kept that way gets its name back, marked if the new pack now uses the name for something else.
   for (const [t, c, same] of [['manufacturer', 'name', ''], ['equipment_model', 'model', 'AND o.manufacturer_id=x.manufacturer_id']]) { const old = `substr(x.${c},1,instr(x.${c},char(1))-1)`;
     s.push([`UPDATE ${t} AS x SET ${c} = CASE WHEN EXISTS(SELECT 1 FROM ${t} o WHERE o.${c}=${old} ${same}) THEN ${old} || ' (older entry ' || x.id || ')' ELSE ${old} END WHERE instr(x.${c},char(1)) > 0`]); }
-  return [...s, ...rebuildIndex(), stateStmt('pack_version', p.version)];
+  return [...s, ...await renameStatements(p), ...rebuildIndex(), stateStmt('pack_version', p.version)];
 }

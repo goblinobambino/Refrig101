@@ -74,11 +74,12 @@ export async function notes(): Promise<(Note & {on?: Item})[]> {
 
 // ---- sections and entries
 export const SECTION_NAMES: Record<SectionId, string> = {systems: 'Refrigeration systems', mechanical: 'Mechanical and pipefitting', equipment: 'Equipment encyclopedia', troubleshooting: 'Troubleshooting', calculators: 'Calculators', electrical: 'Electrical and controls', drawings: 'Drawings and diagrams', knowledge: 'Technical knowledge'};
-export type Counts = Record<SectionId | 'makers' | 'models' | 'documents', number>;
+/** Placeholder content is counted apart, so it never passes for the real thing. */
+export type Count = {real: number; sample: number}; export type Counts = Record<SectionId | 'makers' | 'documents', Count>;
 export async function counts(): Promise<Counts> {
-  const out: any = Object.fromEntries(Object.keys(SECTION_NAMES).map(k => [k, 0]));
-  for (const r of await all('SELECT section, count(*) AS n FROM entry GROUP BY section')) out[r.section] = r.n;
-  return {...out, ...await one('SELECT (SELECT count(*) FROM manufacturer) AS makers, (SELECT count(*) FROM equipment_model) AS models, (SELECT count(*) FROM document) AS documents')};
+  const out: any = Object.fromEntries(Object.keys(SECTION_NAMES).map(k => [k, {real: 0, sample: 0}]));
+  for (const r of await all('SELECT section, sum(is_sample=0) AS real, sum(is_sample=1) AS sample FROM entry GROUP BY section')) out[r.section] = {real: r.real, sample: r.sample};
+  for (const [k, t] of [['makers', 'manufacturer'], ['documents', 'document']]) out[k] = await one(`SELECT coalesce(sum(is_sample=0),0) AS real, coalesce(sum(is_sample=1),0) AS sample FROM ${t}`); return out;
 }
 export type Category = {id: string; parent_id: string | null; title: string};
 export type EntryRow = {id: string; kind: string; title: string; summary: string; category_id: string | null; route: string; sample: number; status: Status; refrigerants: string};
@@ -113,8 +114,8 @@ export async function block(any: string) {
   const b = await one<Block>('SELECT * FROM v_block WHERE id=?1 OR (entry_id=?1 AND (SELECT count(*) FROM entry_block WHERE entry_id=?1)=1)', [id]); if (!b) return null;
   return {b, sources: await all<BlockSource>(SRC + ' WHERE b.id=? ORDER BY bs.rowid', [b.id])};
 }
-/** What a person's check is tied to. Any change to it means the check has to be done again. `data` is the figures behind a table. */
-export const contentHash = (b: {field: string; claim: string; body: string; data?: string}) => hash([b.field, b.claim, b.body, b.data ?? ''].join('\u0000'));
+/** What a person's check is tied to. Any change to it means the check has to be done again. `data` is the figures behind a table. Being marked outdated counts as a change, so a check made before that no longer hides it. */
+export const contentHash = (b: {field: string; claim: string; body: string; data?: string; status?: string}) => hash([b.field, b.claim, b.body, b.data ?? '', ...(b.status === 'outdated' ? ['outdated'] : [])].join('\u0000'));
 export type Check = {status: 'verified' | 'insufficient' | 'outdated'; title?: string; publisher?: string; docNumber?: string; revision?: string; pubDate?: string; locator?: string; appliesTo?: string; documentId?: string | null; date?: string; note?: string; /** fingerprint of the wording the person was looking at */ seenHash?: string};
 const realDate = (s: string) => /^\d{4}-\d\d-\d\d$/.test(s) && !Number.isNaN(Date.parse(s)) && new Date(s).toISOString().slice(0, 10) === s;
 /** What is missing from a check, in plain words. Empty when it can be saved. */

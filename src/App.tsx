@@ -1,8 +1,8 @@
 import {Component, lazy, Suspense, useEffect, useRef, type ReactNode} from 'react';
-import {Callout, Empty, Page, UiProvider, useUi} from './ui/kit';
+import {Callout, Empty, hasTyping, Page, TrustCtx, UiProvider, useUi} from './ui/kit';
 import {useRoute, type Route} from './ui/router';
 import {onSaveError, useSettings} from './ui/settings';
-import {installUpdate, useOffline} from './offline';
+import {installUpdate, reloadOnlyWhen, useOffline} from './offline';
 import {BootCtx, type Boot} from './screens/shared';
 import {Icon} from './screens/icons';
 import {HomePage} from './screens/Home'; import {SearchPage} from './screens/Search'; import {isSection, SectionPage} from './screens/SectionPage'; import {EntryPage} from './screens/Entry'; import {SavedPage} from './screens/Saved';
@@ -37,22 +37,22 @@ function useScroll(raw: string) {
   useEffect(() => { history.scrollRestoration = 'manual'; const f = () => { seen.current.set(here.current, scrollY); }; addEventListener('scroll', f, {passive: true}); return () => removeEventListener('scroll', f); }, []);
   const path = raw.split('?')[0]; useEffect(() => {
     const k = history.state?.k as number | undefined; if (k != null && k !== here.current && seen.current.has(k)) { here.current = k; const y = seen.current.get(k)!, end = Date.now() + 700; const go = () => { scrollTo(0, y); if (Math.abs(scrollY - y) > 2 && Date.now() < end) requestAnimationFrame(go); }; go(); return; } // rows arrive a moment later
-    here.current = k ?? ++n.current; if (k == null) history.replaceState({...history.state, k: here.current}, ''); n.current = Math.max(n.current, here.current); scrollTo(0, 0);
+    here.current = k ?? ++n.current; if (k == null) try { history.replaceState({...history.state, k: here.current}, ''); } catch { /* Safari allows only so many a minute; only the place on the page is lost */ } n.current = Math.max(n.current, here.current); scrollTo(0, 0);
   }, [path]);
-  useEffect(() => { if (history.state?.k == null) history.replaceState({...history.state, k: here.current}, ''); }, [raw]); // changing ?size= clears the mark
 }
 function Shell({boot}: {boot: Boot}) {
   const route = useRoute(), s = useSettings(), ui = useUi(), off = useOffline(), main = useRef<HTMLElement>(null), first = useRef(true), at = route.path[0], path = route.raw.split('?')[0]; useScroll(route.raw);
+  useEffect(() => { reloadOnlyWhen(() => !hasTyping()); }, []);
   useEffect(() => { onSaveError(m => boot.db && ui.toast(m)); }, [boot.db, ui]);
   useEffect(() => { const m = matchMedia('(prefers-color-scheme: dark)'), f = () => { const dark = s.theme === 'dark' || s.theme === 'auto' && m.matches; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#17212a' : '#0a1217'); }; f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [s.theme]);
   useEffect(() => { if (first.current) { first.current = false; return; } if (!main.current?.contains(document.activeElement) || document.activeElement === document.body) main.current?.focus({preventScroll: true}); }, [path]);
   return <><header className="top"><a className="name" href="#/">Refrigeration</a><a href="#/settings" aria-label="Settings"><Icon n="gear" /></a></header>
     <main ref={main} tabIndex={-1}>
-      {off.update && at !== 'settings' && <Callout kind="info" title="A new version is ready"><button className="btn main" onClick={installUpdate}>Install it now</button></Callout>}
+      {off.update && at !== 'settings' && <Callout kind="info" title="A new version is ready"><button className="btn main" onClick={installUpdate}>Install it now</button><span className="small">Or it starts by itself the next time you close and reopen the app.</span></Callout>}
       {!boot.db ? <Callout kind="warn" title="The app’s storage did not open"><p>Pipe tables, fittings and calculators work. Search, topics, documents and saving do not.</p><p>Close other windows of this app and open it again. Private browsing can also cause this.</p></Callout>
         : !boot.keeps ? <Callout kind="warn" title="Nothing you save now will be kept"><p>The app is open in another window, or this is a private window. Close the others and open the app again. You can still look things up.</p></Callout>
-        : boot.content && <Callout kind="warn" title="The built-in content did not load"><p>Pipe tables and calculators work. Close the app and open it again. Your own notes and documents were not changed.</p></Callout>}
+        : boot.content && <Callout kind="warn" title="The app’s content did not update"><p>Pipe tables and calculators work. Everything shows as unverified for now, because the checks you made may belong to older figures. None of them were changed.</p><p>Close the app and open it again.</p></Callout>}
       <Guard at={route.raw}><Suspense fallback={<p className="sub">Opening…</p>}>{screen(route, boot.db)}</Suspense></Guard></main>
     <nav className="tabs" aria-label="Main">{TABS.map(([t, icon, to, own]) => <a key={to} href={to} aria-current={(at === undefined ? to === '#/' : own.includes(at)) ? 'page' : undefined}><Icon n={icon} />{t}</a>)}</nav></>;
 }
-export const App = ({boot}: {boot: Boot}) => <BootCtx.Provider value={boot}><UiProvider><Shell boot={boot} /></UiProvider></BootCtx.Provider>;
+export const App = ({boot}: {boot: Boot}) => <BootCtx.Provider value={boot}><TrustCtx.Provider value={!boot.content}><UiProvider><Shell boot={boot} /></UiProvider></TrustCtx.Provider></BootCtx.Provider>;

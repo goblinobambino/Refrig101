@@ -1,7 +1,7 @@
 import {beforeEach, expect, test} from 'vitest';
 import {freshDb, userRows} from './db';
 import {installPack} from '../src/db/pack';
-import {block, entry, favourites, notes, recents, resolve, saveCheck, saveNote, toggleFavourite, trackView, undoCheck, RECENT_CAP, claimId, checkProblem} from '../src/db/repo';
+import {block, counts, entry, favourites, notes, recents, resolve, saveCheck, saveNote, toggleFavourite, trackView, undoCheck, RECENT_CAP, claimId, checkProblem} from '../src/db/repo';
 import {pack, notesFor, type BuiltPack} from '../src/data/pack';
 import {CALCS} from '../src/domain/calculators';
 import {FITTINGS, SETS, tableEntryId} from '../src/data/tables';
@@ -68,3 +68,32 @@ test('favourites, recents and notes', async () => {
   expect(await resolve(['entry:checks', 'entry:gone', 'nonsense', 'maker:frick', 'model:sample-model-1', 'doc:sample-service-manual'])).toMatchObject([{title: 'Calculator checks', route: '#/checks'}, {missing: true}, {missing: true}, {title: 'Frick', route: '#/maker/frick'}, {route: '#/model/sample-model-1', sample: true}, {route: '#/doc/sample-service-manual', sample: true}]);
 });
 test('the installed pack is searchable', async () => { expect((await search('pipe')).groups[0].hits[0].route).toBe('#/pipe'); });
+
+test('favourites, notes, history and checks follow an entry to its new id', async () => {
+  const one = (q: string) => d.rows(q).map(r => Object.values(r)[0]);
+  await toggleFavourite('entry:pipe@2'); await toggleFavourite('entry:threads'); await trackView('entry:pipe@2'); await saveNote({ref: 'entry:pipe@2', body: 'mine'}); await saveCheck('pipe.values', {...good});
+  const renamed = (p: BuiltPack) => { of(p, 'pipe').id = 'pipe-sizes'; p.renames = {pipe: 'pipe-mid', 'pipe-mid': 'pipe-sizes'}; }; // renamed twice, and this phone missed the version between
+  await installPack(copy(renamed));
+  expect(one('SELECT ref FROM favourite ORDER BY ref')).toEqual(['entry:pipe-sizes@2', 'entry:threads']); expect(one('SELECT ref FROM recent')).toEqual(['entry:pipe-sizes@2']); expect(d.rows('SELECT ref,body FROM note')).toEqual([{ref: 'entry:pipe-sizes@2', body: 'mine'}]);
+  expect((await entry('pipe-sizes'))!.e.status).toBe('verified'); expect(await entry('pipe')).toBeNull();
+  await installPack(copy(p => { renamed(p); of(p, 'pipe-sizes').blocks[0].body += ' Changed.'; })); expect((await entry('pipe-sizes'))!.e.status).not.toBe('verified');
+});
+test('following a new id never overwrites what is already saved there', async () => {
+  await saveCheck('pipe.values', {...good, title: 'Old'}); await saveCheck('threads.values', {...good, title: 'New'}); await toggleFavourite('entry:pipe'); await toggleFavourite('entry:threads'); await saveNote({ref: 'entry:pipe', body: 'a'}); await saveNote({ref: 'entry:threads', body: 'b'});
+  const kept = d.rows("SELECT * FROM verification WHERE target='block:threads.values'"), fav = d.rows("SELECT * FROM favourite WHERE ref='entry:threads'");
+  await installPack(copy(p => { p.entries = p.entries.filter(e => e.id !== 'pipe'); p.renames = {pipe: 'threads'}; }));
+  expect(d.rows("SELECT * FROM verification WHERE target='block:threads.values'")).toEqual(kept); expect(d.rows('SELECT count(*) AS n FROM verification')).toEqual([{n: 2}]); expect(d.rows('SELECT * FROM favourite')).toEqual(fav); expect(d.rows('SELECT body FROM note WHERE ref=? ORDER BY body', ['entry:threads'])).toEqual([{body: 'a'}, {body: 'b'}]);
+});
+test('old ids brought back by a restored backup are followed at the next start, without a new pack', async () => {
+  const p = copy(p => { of(p, 'pipe').id = 'pipe-sizes'; p.renames = {pipe: 'pipe-sizes'}; }); await installPack(p); await toggleFavourite('entry:pipe');
+  expect(await installPack(p)).toBe(false); expect(d.rows('SELECT ref FROM favourite')).toEqual([{ref: 'entry:pipe-sizes'}]);
+});
+test('marking a claim outdated makes an older check lapse, and it can be checked again', async () => {
+  await saveCheck('pipe.values', good); const old = (p: BuiltPack) => { of(p, 'pipe').blocks[0].status = 'outdated'; };
+  await installPack(copy(old)); let b = (await block('pipe.values'))!.b; expect(b.status).toBe('outdated'); expect(!!b.check_lapsed).toBe(true);
+  await saveCheck('pipe.values', good); expect((await block('pipe.values'))!.b.status).toBe('verified');
+  await installPack(copy(p => { old(p); of(p, 'pipe').blocks[0].statusNote = 'x'; })); expect((await block('pipe.values'))!.b.status).toBe('verified');
+});
+test('samples are counted apart from real content', async () => {
+  const c = await counts(); for (const s of ['systems', 'mechanical', 'equipment', 'troubleshooting', 'electrical', 'knowledge'] as const) { const es = pack.entries.filter(e => e.section === s); expect(c[s], s).toEqual({real: es.filter(e => !e.sample).length, sample: es.filter(e => e.sample).length}); }
+});
