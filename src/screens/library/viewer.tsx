@@ -8,8 +8,8 @@ const MAX_PIXELS = 8e6, MAX_ZOOM = 8, STEPS = [1, 1.5, 2, 3, 4, 6, 8];
 type Shown = {doc: OpenDoc; page: number; w: number; h: number};
 const drop = (c: HTMLCanvasElement | null) => { if (c) { c.width = c.height = 0; c.remove(); } }; // Safari only gives the memory back once the size is zero
 
-export function Viewer({id, load, mime, name, page, onPage, old}: {
-  /** changes when a different file should be opened */ id: string; load: () => Promise<Blob>; mime: string; name: string; page: number; onPage: (n: number) => void;
+export function Viewer({id, load, mime, name, page, onPage, onAddSpec, old}: {
+  /** changes when a different file should be opened */ id: string; load: () => Promise<Blob>; mime: string; name: string; page: number; onPage: (n: number) => void; /** offers to copy a figure out of the page on the screen */ onAddSpec?: (n: number) => void;
   /** set on a superseded revision: shown above every page */ old?: {text: string; to: string; label: string} | null}) {
   const ui = useUi(), [doc, setDoc] = useState<{id: string; d: OpenDoc} | null>(null), [shown, setShown] = useState<Shown | null>(null), [err, setErr] = useState(''), [slow, setSlow] = useState(false), [busy, setBusy] = useState(true), [retry, setRetry] = useState(0);
   const [zoom, setZoom_] = useState(1), [fit, setFit] = useState(0), [full, setFull] = useState(false);
@@ -78,6 +78,7 @@ export function Viewer({id, load, mime, name, page, onPage, old}: {
     {old && !err && <p className="oldstrip">Old revision. Do not work from this.</p>}
     {pages > 1 && <div className="bar"><button disabled={n <= 1} onClick={() => onPage(n - 1)} aria-label="Previous page">‹ Prev</button><button className="page" onClick={goTo} aria-label={`Page ${n} of ${pages}. Go to a page`}>Page {n} of {pages}</button><button disabled={n >= pages} onClick={() => onPage(n + 1)} aria-label="Next page">Next ›</button></div>}
     {(!err || full) && <div className="bar zoom"><button disabled={zoom <= 1} aria-label="Zoom out" onClick={() => zoomTo([...STEPS].reverse().find(s => s < zoom - .01) ?? 1)}>−</button><button className="page" onClick={() => zoomTo(1)} aria-label={`Zoom ${Math.round(zoom * 100)} percent. Fit to width`}>{Math.round(zoom * 100)}%</button><button disabled={zoom >= MAX_ZOOM} aria-label="Zoom in" onClick={() => zoomTo(STEPS.find(s => s > zoom + .01) ?? MAX_ZOOM)}>+</button><button onClick={() => setFull(f => !f)} aria-pressed={full}>{full ? 'Close' : 'Full screen'}</button></div>}
+    {onAddSpec && d && !err && <button className="btn addspec" disabled={busy} onClick={() => onAddSpec(n)}>Add a spec from this page</button>}
   </div>;
 }
 function GoTo({pages, page, done}: {pages: number; page: number; done: (n: number) => void}) {

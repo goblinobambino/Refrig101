@@ -115,10 +115,10 @@ CREATE INDEX drawing_job ON drawing(job_id, updated_at);
 ];
 
 /** Tables that sync or back up. Triggers log every change so a future cloud sync knows what to send. */
-export const USER_TABLES = ['verification', 'favourite', 'note', 'setting', 'manufacturer', 'equipment_model', 'stored_file', 'document', 'document_model', 'document_revision', 'document_page', 'job', 'drawing'] as const;
+export const USER_TABLES = ['verification', 'favourite', 'note', 'setting', 'manufacturer', 'equipment_model', 'stored_file', 'document', 'document_model', 'document_revision', 'document_page', 'source', 'spec_value', 'job', 'drawing'] as const;
 const KEY: Record<string, string> = {favourite:'ref', setting:'key'};
-export const LOG_TRIGGERS = (['verification', 'favourite', 'note', 'setting', 'manufacturer', 'equipment_model', 'document', 'document_revision', 'job', 'drawing'] as const).flatMap(t => (['INSERT', 'UPDATE', 'DELETE'] as const).map(op => {
-  const r = op === 'DELETE' ? 'OLD' : 'NEW', own = ['manufacturer', 'equipment_model', 'document'].includes(t) ? `WHEN ${r}.origin = 'user' ` : t === 'document_revision' ? `WHEN ${r}.file_id IS NOT NULL ` : '';
+export const LOG_TRIGGERS = (['verification', 'favourite', 'note', 'setting', 'manufacturer', 'equipment_model', 'document', 'document_revision', 'source', 'spec_value', 'job', 'drawing'] as const).flatMap(t => (['INSERT', 'UPDATE', 'DELETE'] as const).map(op => {
+  const r = op === 'DELETE' ? 'OLD' : 'NEW', own = ['manufacturer', 'equipment_model', 'document', 'source'].includes(t) ? `WHEN ${r}.origin = 'user' ` : t === 'document_revision' ? `WHEN ${r}.file_id IS NOT NULL ` : '';
   return `CREATE TRIGGER IF NOT EXISTS log_${t}_${op.toLowerCase()} AFTER ${op} ON ${t} ${own}BEGIN INSERT INTO change_log(tbl,row_id,op) VALUES('${t}', ${r}.${KEY[t] ?? 'id'}, '${op.toLowerCase()}'); END;`;
 })).join('\n');
 

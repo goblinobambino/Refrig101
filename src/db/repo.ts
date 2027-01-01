@@ -2,6 +2,7 @@
 import {all, hash, now, one, run, today, tx, uid, type Stmt} from './client';
 import {DOC_TYPES, type Claim, type DocType, type FieldId, type SectionId, type Status} from './types';
 import {SETS, SIZES} from '../data/tables';
+import {isSpec, specClaim, specItem, specRows} from './specs';
 
 // ---- telling screens that something changed
 const subs = new Set<() => void>();
@@ -11,7 +12,7 @@ export const changed = () => subs.forEach(f => f());
 // ---- refs
 export type Item = {ref: string; title: string; sub: string; route: string; status?: Status; sample: boolean; /** the thing it pointed at is no longer in the app */ missing?: boolean};
 export type Ref = {kind: string; id: string; size?: string};
-/** `entry:<id>@<nps>`, `doc:<id>`, `model:<id>`, `maker:<id>` */
+/** `entry:<id>@<nps>`, `doc:<id>`, `model:<id>`, `maker:<id>`, `job:<id>`, `drawing:<id>`. A spec, `spec:<id>`, can be found and checked. */
 export function parseRef(ref: string): Ref {
   const i = ref.indexOf(':'), kind = ref.slice(0, i), rest = ref.slice(i + 1), at = kind === 'entry' ? rest.lastIndexOf('@') : -1, size = at > 0 ? rest.slice(at + 1) : '';
   return at > 0 && SIZES.includes(size) ? {kind, id: rest.slice(0, at), size} : {kind, id: rest};
@@ -23,6 +24,9 @@ const SQL: Record<string, (n: string) => string> = {
   doc: n => `SELECT d.id, d.title, d.is_sample AS sample, d.doc_type, m.name AS maker, r.revision FROM document d LEFT JOIN manufacturer m ON m.id=d.manufacturer_id LEFT JOIN document_revision r ON r.document_id=d.id AND r.state='current' WHERE d.id IN (${n})`,
   model: n => `SELECT x.id, x.model AS title, x.series, x.is_sample AS sample, m.name AS maker, t.name AS type FROM equipment_model x JOIN manufacturer m ON m.id=x.manufacturer_id JOIN equipment_type t ON t.id=x.equipment_type_id WHERE x.id IN (${n})`,
   maker: n => `SELECT id, name AS title, is_sample AS sample FROM manufacturer WHERE id IN (${n})`,
+  spec: n => specRows(n),
+  job: n => `SELECT j.id, j.name AS title, 0 AS sample, (SELECT count(*) FROM drawing d WHERE d.job_id=j.id) AS n FROM job j WHERE j.id IN (${n})`,
+  drawing: n => `SELECT d.id, d.title, 0 AS sample, d.kind, j.name AS job FROM drawing d JOIN job j ON j.id=d.job_id WHERE d.id IN (${n})`,
 };
 export const revName = (r: string) => !r ? 'No revision marked' : /^(rev|edition|issue|version)/i.test(r) ? r : 'Rev ' + r;
 const join = (...p: (string | null | undefined | false)[]) => p.filter(Boolean).join(' · ');
@@ -36,6 +40,9 @@ export async function resolve(refs: string[]): Promise<Item[]> {
     if (p.kind === 'entry') return {...base, title: p.size ? `${p.size}" · ${r.title}` : r.title, sub: (r.kind === 'table' || r.kind === 'tool') && r.summary || (r.cat ?? SECTION_NAMES[r.section as SectionId] ?? ''), route: withSize(r.route, p.size), status: r.status};
     if (p.kind === 'doc') return {...base, title: r.title, sub: join(DOC_TYPES[r.doc_type as DocType], r.maker, r.revision != null && revName(r.revision)), route: `#/doc/${r.id}`};
     if (p.kind === 'model') return {...base, title: join(r.maker, r.title), sub: join(r.type, r.series), route: `#/model/${r.id}`};
+    if (p.kind === 'spec') return {...base, ...specItem(r)};
+    if (p.kind === 'job') return {...base, title: r.title, sub: `Job · ${r.n} ${r.n === 1 ? 'drawing' : 'drawings'}`, route: `#/job/${r.id}`};
+    if (p.kind === 'drawing') return {...base, title: r.title, sub: join(r.kind === 'iso' ? 'Isometric' : 'Sketch', r.job), route: `#/draw/${r.id}`};
     return {...base, title: r.title, sub: 'Manufacturer', route: `#/maker/${r.id}`};
   });
 }
@@ -108,8 +115,11 @@ export async function entry(id: string) {
 export const blockId = (entryId: string, field: string = 'values', n = 1) => `${entryId}.${field}${n > 1 ? '.' + n : ''}`;
 /** The thread and support tables live inside the `threads` and `supports` entries. This finds their claim from `table-<set>-<table>.values`, so a check shows everywhere the table does. */
 export function claimId(id: string) { const m = /^table-(threads|supports)-(.+)\.values$/.exec(id), n = m ? SETS[m[1] as 'supports'].tables.findIndex(t => t.id === m[2]) : -1; return m && n >= 0 ? blockId(m[1], 'values', n + 1) : id; }
-/** Accepts a claim id, or an entry id when that entry has a single claim. */
+/** What a check is stored under. Takes a claim id, or `spec:<id>`. */
+const target = (id: string) => isSpec(id) ? id : 'block:' + id;
+/** Accepts a claim id, an entry id when that entry has a single claim, or `spec:<id>`. */
 export async function block(any: string) {
+  if (isSpec(any)) return specClaim(any);
   const id = claimId(any);
   const b = await one<Block>('SELECT * FROM v_block WHERE id=?1 OR (entry_id=?1 AND (SELECT count(*) FROM entry_block WHERE entry_id=?1)=1)', [id]); if (!b) return null;
   return {b, sources: await all<BlockSource>(SRC + ' WHERE b.id=? ORDER BY bs.rowid', [b.id])};
@@ -126,14 +136,15 @@ export function checkProblem(c: Check): string {
 }
 export async function saveCheck(id: string, c: Check) {
   const bad = checkProblem(c); if (bad) throw new Error(bad);
-  const b = await one<{content_hash: string}>('SELECT content_hash FROM entry_block WHERE id=?', [id]); if (!b) throw new Error('This item is no longer in the app.');
+  const spec = isSpec(id) ? await specClaim(id) : null; if (spec?.b.status_note && c.status === 'verified') throw new Error(spec.b.status_note + ' It cannot be marked verified until its source is the current revision.');
+  const b = isSpec(id) ? spec?.b : await one<{content_hash: string}>('SELECT content_hash FROM entry_block WHERE id=?', [id]); if (!b) throw new Error('This item is no longer in the app.');
   if (c.seenHash && c.seenHash !== b.content_hash) throw new Error('The wording changed while you were checking it. Read it again.');
   const t = (s?: string) => s?.trim() ?? '';
   await run('INSERT INTO verification(id,target,content_hash,status,source_title,publisher,doc_number,revision,pub_date,locator,applies_to,document_id,verified_on,note,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-    [uid(), 'block:' + id, b.content_hash, c.status, t(c.title), t(c.publisher), t(c.docNumber), t(c.revision), t(c.pubDate), t(c.locator), t(c.appliesTo), c.documentId || null, c.date ?? today(), t(c.note), now()]); changed();
+    [uid(), target(id), b.content_hash, c.status, t(c.title), t(c.publisher), t(c.docNumber), t(c.revision), t(c.pubDate), t(c.locator), t(c.appliesTo), c.documentId || null, c.date ?? today(), t(c.note), now()]); changed();
 }
 /** Takes back the person's latest check. An earlier one, if there is one, counts again. */
-export async function undoCheck(id: string) { await run('DELETE FROM verification WHERE id=(SELECT id FROM verification WHERE target=? ORDER BY created_at DESC, rowid DESC LIMIT 1)', ['block:' + id]); changed(); }
+export async function undoCheck(id: string) { await run('DELETE FROM verification WHERE id=(SELECT id FROM verification WHERE target=? ORDER BY created_at DESC, rowid DESC LIMIT 1)', [target(id)]); changed(); }
 
 // ---- app state: not the person's data, never backed up
 export const getState = async (k: string) => (await one<{value: string}>('SELECT value FROM app_state WHERE key=?', [k]))?.value ?? null;

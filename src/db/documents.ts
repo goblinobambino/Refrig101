@@ -13,6 +13,7 @@ import {clearUnsettled, exclusive as lock, settle, unsettle} from './files';
 import {DOC_TYPES, type DocType} from './types';
 import {changed, revName} from './repo';
 import {refreshIndex, reindexDocument} from './search';
+import {checkRev, followDocument, listSpecs, withoutSpecs, type SpecRow} from './specs';
 import {FileProblem, MAX_BYTES, MIMES, openDoc, plain, sniff, type OpenDoc} from '../domain/pdf';
 
 export type DocInput = {title: string; type: DocType; maker: string | null; equipmentType: string | null; models: string[]; docNumber: string};
@@ -25,11 +26,10 @@ export type DocRow = {id: string; title: string; doc_type: DocType; doc_number: 
 export type RevRow = {id: string; document_id: string; revision: string; pub_date: string; state: 'current' | 'superseded'; file_id: string | null; asset_url: string | null; pages: number | null; text_state: 'none' | 'indexed' | 'no-text'; unread_pages: number; added_at: string; mime: string; size: number | null; file_name: string | null; text_pages: number};
 export type MakerRow = {id: string; name: string; note: string; origin: 'pack' | 'user'; is_sample: number; models: number; documents: number};
 export type ModelRow = {id: string; manufacturer_id: string; maker: string; equipment_type_id: string; equipment_type: string; series: string; model: string; note: string; origin: 'pack' | 'user'; is_sample: number; documents: number};
-export type SpecRow = {id: string; name: string; value: string; unit: string; conditions: string; locator: string; status: string; check_lapsed: number; source: string; publisher: string; doc_number: string; source_revision: string; pub_date: string; document_id: string | null};
 
 const rule = (m: string) => new FileProblem('rule', m);
 const need = (v: string, m: string) => { const t = v.trim(); if (!t) throw rule(m); return t; };
-export {revName};
+export {revName, listSpecs, type SpecRow};
 export const docRoute = (id: string, rev?: string, page?: number) => { const q = new URLSearchParams(); if (rev) q.set('rev', rev); if (page) q.set('page', String(page)); const s = q.toString(); return `#/doc/${encodeURIComponent(id)}${s ? '?' + s : ''}`; };
 
 // ---- reading
@@ -63,10 +63,6 @@ const MODEL = `SELECT e.*, m.name AS maker, t.name AS equipment_type, (SELECT co
 export const listModels = (maker?: string) => all<ModelRow>(`${MODEL} ${maker ? 'WHERE e.manufacturer_id = ?' : ''} ORDER BY t.sort, t.name, e.series COLLATE NOCASE, e.model COLLATE NOCASE`, maker ? [maker] : []);
 export const getModel = (id: string) => one<ModelRow>(`${MODEL} WHERE e.id = ?`, [id]);
 export const listEquipmentTypes = () => all<{id: string; name: string}>('SELECT id, name FROM equipment_type ORDER BY sort, name');
-/** Published values for ONE model. Never merged with another maker's or another model's. */
-export const listSpecs = (model: string) => all<SpecRow>(`SELECT s.id, s.name, s.value, s.unit, s.conditions, s.locator, CASE WHEN v.content_hash = s.content_hash THEN v.status ELSE s.base_status END AS status,
-  CASE WHEN v.id IS NOT NULL AND v.content_hash <> s.content_hash THEN 1 ELSE 0 END AS check_lapsed, o.title AS source, o.publisher, o.doc_number, o.revision AS source_revision, o.pub_date, o.document_id
-  FROM spec_value s JOIN source o ON o.id = s.source_id LEFT JOIN verification v ON v.id = (SELECT id FROM verification WHERE target = 'spec:' || s.id ORDER BY created_at DESC, rowid DESC LIMIT 1) WHERE s.model_id = ? ORDER BY s.name COLLATE NOCASE`, [model]);
 
 // ---- search
 /** Called once a revision and its words are saved. */
@@ -123,11 +119,6 @@ export const rereadWords = (revisionId: string, o: ImportOpts = {}) => lock(asyn
     await tx([['DELETE FROM document_page WHERE revision_id = ?', [revisionId]], ...w.rows(revisionId), ['UPDATE document_revision SET text_state = ?, unread_pages = ? WHERE id = ?', [w.textState, w.unread, revisionId]]]); } catch (e) { throw plain(e); }
   await onDocumentIndexed(revisionId);
 });
-function checkRev(r: RevInput): RevInput {
-  const pubDate = r.pubDate.trim(), m = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/.exec(pubDate), mo = m?.[2] ? +m[2] : 1, day = m?.[3] ? +m[3] : 1;
-  if (pubDate && (!m || mo < 1 || mo > 12 || day < 1 || day > new Date(Date.UTC(+m[1], mo, 0)).getUTCDate())) throw rule('Write the publication date as a year, year-month or full date, like 2019, 2019-06 or 2019-06-15.');
-  return {revision: r.revision.trim().replace(/^rev(ision)?[.:\s]+/i, ''), pubDate};
-}
 async function checkDoc(d: DocInput): Promise<DocInput> {
   const title = need(d.title, 'Give the document a title.'); if (!(d.type in DOC_TYPES)) throw rule('Choose what type of document this is.');
   const models = [...new Set(d.models)];
@@ -163,11 +154,12 @@ const touch = (doc: string): Stmt => ['UPDATE document SET updated_at = ? WHERE 
 export const editDocument = (id: string, input: DocInput, revs: ({id: string} & RevInput)[] = []) => lock(async () => {
   await own(id); const d = await checkDoc(input), fix = revs.map(r => ({id: r.id, ...checkRev(r)})), names = fix.map(r => r.revision.toLowerCase());
   if (new Set(names).size !== names.length) throw rule('Two revisions have the same name. Give each one its own.');
-  const ids = fix.map(r => r.id), rest = await all<{id: string; revision: string}>('SELECT id, revision FROM document_revision WHERE document_id = ?', [id]);
+  const ids = fix.map(r => r.id), rest = await all<{id: string; revision: string; pub_date: string}>('SELECT id, revision, pub_date FROM document_revision WHERE document_id = ?', [id]);
   for (const r of rest) if (!ids.includes(r.id) && names.includes(r.revision.toLowerCase())) throw rule(`${revName(r.revision)} is already saved for this document.`);
+  const specs = await followDocument(id, d, rest.map(x => fix.find(r => r.id === x.id) ?? {id: x.id, revision: x.revision, pubDate: x.pub_date}));
   await tx([['UPDATE document SET title = ?, doc_type = ?, manufacturer_id = ?, equipment_type_id = ?, doc_number = ?, updated_at = ? WHERE id = ?', [d.title, d.type, d.maker, d.equipmentType, d.docNumber, now(), id]], ['DELETE FROM document_model WHERE document_id = ?', [id]], ...link(id, d.models),
     ...fix.map((r): Stmt => ['UPDATE document_revision SET revision = ? WHERE id = ? AND document_id = ?', ['~' + r.id, r.id, id]]), // stepping aside first lets two revisions swap names
-    ...fix.map((r): Stmt => ['UPDATE document_revision SET revision = ?, pub_date = ? WHERE id = ? AND document_id = ?', [r.revision, r.pubDate, r.id, id]])]);
+    ...fix.map((r): Stmt => ['UPDATE document_revision SET revision = ?, pub_date = ? WHERE id = ? AND document_id = ?', [r.revision, r.pubDate, r.id, id]]), ...specs]);
   await refresh(id);
 });
 /** For when the wrong file was marked current. */
@@ -175,7 +167,7 @@ export const makeCurrent = (documentId: string, revisionId: string) => lock(asyn
   await own(documentId); if (!await one('SELECT 1 FROM document_revision WHERE id = ? AND document_id = ?', [revisionId, documentId])) throw rule('That revision is no longer in the library.');
   await tx([retire(documentId), [`UPDATE document_revision SET state = 'current' WHERE id = ?`, [revisionId]], touch(documentId)]); await refresh(documentId);
 });
-/** Removes the document, every revision and their files. Checks you recorded against it stay, with the title and page you wrote. Your notes stay as loose notes. */
+/** Removes the document, every revision and their files. Specs taken from it stay, with its title, number, revision and page as text. Checks you recorded against it stay, with the title and page you wrote. Your notes stay as loose notes. */
 export const deleteDocument = (id: string) => lock(async () => {
   const d = await own(id), ref = 'doc:' + id, f = await all<{file_id: string}>('SELECT file_id FROM document_revision WHERE document_id = ? AND file_id IS NOT NULL', [id]);
   await tx([['UPDATE note SET ref = ?, body = ? || body, updated_at = ? WHERE ref = ?', ['', `About “${d.title}” (deleted): `, now(), ref]], ['DELETE FROM favourite WHERE ref = ?', [ref]], ['DELETE FROM recent WHERE ref = ?', [ref]], ['DELETE FROM search_index WHERE ref = ?', [ref]],
@@ -212,5 +204,5 @@ export async function deleteMaker(id: string) {
 }
 export async function deleteModel(id: string) {
   const m = await getModel(id); if (!m || m.origin !== 'user') throw rule('Only models you added can be removed.');
-  await tx([...forget('model:' + id, `${m.maker} ${m.model}`), ['DELETE FROM equipment_model WHERE id = ?', [id]]]); await refresh();
+  await tx([...forget('model:' + id, `${m.maker} ${m.model}`), ...withoutSpecs(id, [['DELETE FROM equipment_model WHERE id = ?', [id]]])]); await refresh();
 }

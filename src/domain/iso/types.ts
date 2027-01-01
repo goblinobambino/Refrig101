@@ -36,6 +36,8 @@ export type Run = {
   /** drawn to another scale, shown with a break mark */
   broken?: boolean;
   weld?: 'shop' | 'field';
+  /** fitting to fitting: no pipe between the two, one butt weld. The centre to centre is then worked out, not typed */
+  direct?: true;
 };
 export type Note = {id: string; at: V3; text: string};
 export type Iso = {
@@ -56,9 +58,12 @@ export type Drawing = Iso | Sketch;
 export type Fitted = {node: string; /** plain trade name, such as 4" 90° elbow, long radius */ name: string; /** set when it comes from a table in this app */ setId?: string; tableId?: string; row?: string; problem?: string};
 /** One piece of pipe to cut. `cut` is null whenever anything needed is missing, and `why` says what in plain words. */
 export type Piece = {run: string; mark: string; size: string; sch: string; centre: number | null; takeA: number | null; takeB: number | null; cut: number | null; why: string; warnings: string[]};
+/** Two fittings welded straight to each other. `centre` is both takeoffs and one root gap, or null with the reason in `why`. */
+export type Direct = {run: string; size: string; centre: number | null; why: string; warnings: string[]};
 export type Item = {kind: 'pipe' | 'fitting' | 'flange' | 'bolts' | 'gasket' | 'valve' | 'weld' | 'other'; name: string; size: string; qty: number; unit: 'each' | 'in'; /** total is short because something is missing */ incomplete?: string; runs?: string[]; nodes?: string[]; setId?: string; tableId?: string};
 export type Problem = {level: 'stop' | 'check'; text: string; node?: string; run?: string};
-export type Worked = {fitted: Map<string, Fitted>; pieces: Piece[]; items: Item[]; problems: Problem[];
+export type Worked = {fitted: Map<string, Fitted>; /** one for every run that has pipe in it, so runs in `direct` are not here */ pieces: Piece[];
+  /** by run, fitting to fitting. A run marked `direct` that cannot be made that way stays in `pieces`, with no cut length and the reason */ direct: Map<string, Direct>; items: Item[]; problems: Problem[];
   /** true positions in inches, for nodes reached only through measured runs */ place: Map<string, V3>};
 
 // ---- drawing output. Renderers produce these; SVG, PNG and PDF are all made from the same list, so they cannot differ.

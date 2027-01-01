@@ -17,11 +17,18 @@ const ROWS = {
   model: `${COLS} SELECT 'model:'||q.id,'model','','',q.model,m.name||' '||q.series||' '||t.name,q.note FROM equipment_model q JOIN manufacturer m ON m.id=q.manufacturer_id JOIN equipment_type t ON t.id=q.equipment_type_id WHERE 1`,
   doc: `${COLS} SELECT 'doc:'||d.id,'doc','','',d.title,d.doc_number||' '||${TYPE}||' '||coalesce(m.name,'')||' '||coalesce(t.name,'')||' '||${list("q.model||' '||q.series,' ') FROM document_model x JOIN equipment_model q ON q.id=x.model_id WHERE x.document_id=d.id")},'' FROM document d LEFT JOIN manufacturer m ON m.id=d.manufacturer_id LEFT JOIN equipment_type t ON t.id=d.equipment_type_id WHERE 1`,
   page: `${COLS} SELECT 'doc:'||r.document_id,'page','#/doc/'||r.document_id||'?rev='||r.id||'&page='||p.page, p.page||'|'||r.revision,'','',p.body FROM document_page p JOIN document_revision r ON r.id=p.revision_id WHERE r.state='current' AND length(trim(p.body))>0`,
+  spec: `${COLS} SELECT 'spec:'||s.id,'spec','','',s.name,'spec '||m.name||' '||q.model||' '||q.series||' '||t.name,s.conditions FROM spec_value s JOIN equipment_model q ON q.id=s.model_id JOIN manufacturer m ON m.id=q.manufacturer_id JOIN equipment_type t ON t.id=q.equipment_type_id WHERE 1`,
   note: `${COLS} SELECT 'note:'||n.id,'note','',n.ref,'','',n.body FROM note n WHERE 1`,
+  job: `${COLS} SELECT 'job:'||j.id,'job','','',j.name,'job',j.note FROM job j WHERE 1`,
+  // every word on the drawing: tags, equipment names, notes and the title block. A body that is not JSON is found by its name only
+  drawing: `${COLS} SELECT 'drawing:'||d.id,'drawing','','',d.title,CASE d.kind WHEN 'iso' THEN 'isometric iso' ELSE 'sketch plan' END||' drawing '||j.name, CASE WHEN json_valid(d.body) THEN ${list("t.value,' ') FROM json_tree(d.body) t WHERE t.type='text' AND t.key IN ('tag','name','text','drawing','line','service','by','notes')")} ELSE '' END FROM drawing d JOIN job j ON j.id=d.job_id WHERE 1`,
 };
-const WATCHED = "('manufacturer','equipment_model','document','document_revision','note')";
+const WATCHED = "('manufacturer','equipment_model','document','document_revision','note','job','drawing')";
 const caughtUp = `INSERT INTO app_state(key,value) SELECT 'index_seq', coalesce((SELECT max(seq) FROM change_log),0) WHERE 1 ON CONFLICT(key) DO UPDATE SET value=excluded.value`;
 export const rebuildIndex = (): Stmt[] => [['DELETE FROM search_index'], ...Object.values(ROWS).map((r): Stmt => [r]), [caughtUp]];
+
+/** Goes in the same change as the spec itself, so the two cannot part. */
+export const specIndex = (id: string): Stmt[] => [["DELETE FROM search_index WHERE grp='spec' AND ref=?", ['spec:' + id]], [`${ROWS.spec} AND s.id=?`, [id]]];
 
 /** For code that changed something the change log does not see, such as which models a document is linked to. */
 export async function reindexDocument(id: string) {
@@ -33,10 +40,12 @@ export async function refreshIndex() {
   const of = (t: string) => JSON.stringify(log.filter(l => l.tbl === t).map(l => l.row_id)), has = (t: string) => log.some(l => l.tbl === t), IN = 'IN (SELECT value FROM json_each(?))', s: Stmt[] = [];
   if (log.length > 400) { await tx(rebuildIndex()); return; }
   if (has('manufacturer') || has('equipment_model') || has('document')) { // names of makers and models appear in several rows, and there are few of these
-    s.push(["DELETE FROM search_index WHERE grp IN ('maker','model','doc','entry','tool')"], [ROWS.maker], [ROWS.model], [ROWS.doc], [ROWS.entry]); }
+    s.push(["DELETE FROM search_index WHERE grp IN ('maker','model','doc','entry','tool','spec')"], [ROWS.maker], [ROWS.model], [ROWS.spec], [ROWS.doc], [ROWS.entry]); }
   if (has('document') || has('document_revision')) { const ids = [of('document'), of('document_revision')]; // both removals before the single refill, or one would undo the other
     s.push([`DELETE FROM search_index WHERE grp='page' AND (substr(ref,5) ${IN} OR substr(route, instr(route,'?rev=')+5, instr(route,'&page=')-instr(route,'?rev=')-5) ${IN})`, ids], [`${ROWS.page} AND (r.document_id ${IN} OR r.id ${IN})`, ids]); }
   if (has('note')) s.push([`DELETE FROM search_index WHERE grp='note' AND substr(ref,6) ${IN}`, [of('note')]], [`${ROWS.note} AND n.id ${IN}`, [of('note')]]);
+  if (has('job') || has('drawing')) { const ids = [of('job'), of('drawing')]; // a job's name is on each of its drawings
+    s.push([`DELETE FROM search_index WHERE (grp='job' AND substr(ref,5) ${IN}) OR (grp='drawing' AND (substr(ref,9) ${IN} OR substr(ref,9) IN (SELECT id FROM drawing WHERE job_id ${IN})))`, [ids[0], ids[1], ids[0]]], [`${ROWS.job} AND j.id ${IN}`, [ids[0]]], [`${ROWS.drawing} AND (d.job_id ${IN} OR d.id ${IN})`, ids]); }
   await tx([...s, stateStmt('index_seq', String(Math.max(...log.map(l => l.seq))))]);
 }
 
@@ -81,10 +90,10 @@ export function readQuery(input: string): Query {
 
 // ---- searching ---------------------------------------------------------------
 export type Hit = {ref: string; title: string; sub: string; route: string; status?: Status; sample: boolean; /** text around the match, with \u0001 and \u0002 around the matched words */ snippet?: string};
-export type GroupId = 'tool' | 'entry' | 'maker' | 'doc' | 'page' | 'note';
+export type GroupId = 'tool' | 'entry' | 'maker' | 'spec' | 'doc' | 'page' | 'note' | 'drawing';
 export type Results = {groups: {id: GroupId; name: string; hits: Hit[]}[]; count: number; size?: string; /** nothing matched every word, so these match some of them */ loose: boolean; empty: boolean};
-const GROUPS: Record<GroupId, string> = {tool: 'Tools and tables', entry: 'Reference', maker: 'Makers and models', doc: 'Documents', page: 'Inside documents', note: 'Your notes'};
-const LIMIT: Record<GroupId, number> = {tool: 40, entry: 40, maker: 30, doc: 30, page: 30, note: 20};
+const GROUPS: Record<GroupId, string> = {tool: 'Tools and tables', entry: 'Reference', maker: 'Makers and models', spec: 'Specs', doc: 'Documents', page: 'Inside documents', note: 'Your notes', drawing: 'Your jobs and drawings'};
+const LIMIT: Record<GroupId, number> = {tool: 40, entry: 40, maker: 30, spec: 40, doc: 30, page: 30, note: 20, drawing: 30};
 const RANK = 'bm25(search_index,0,0,0,0,10,5,1)';
 
 /** Pipe sizes each table or tool covers, by entry id. */
@@ -99,7 +108,7 @@ const ORDER = new Map((['buttweld', 'socketweld', 'threaded', 'flanges'] as cons
   const shape = t.drawing === 'bw-90lr' ? 0 : /street|90sr/.test(t.drawing) ? 3 : /-45$/.test(t.drawing) ? 2 : 1; return ['entry:' + tableEntryId(f, t.id), shape * 1000 + i * 200 + (/malleable/.test(t.std) ? 100 : 0) + k]; })));
 type Row = {rowid: number; ref: string; grp: string; route: string; sub: string; rank: number};
 
-const match = async (expr: string): Promise<Row[]> => (await Promise.all(([["grp IN ('tool','entry')", 200], ["grp IN ('maker','model')", 60], ["grp='doc'", 60], ["grp='page'", 60], ["grp='note'", 40]] as [string, number][]).map(([w, n]) => all<Row>(`SELECT rowid,ref,grp,route,sub,${RANK} AS rank FROM search_index WHERE search_index MATCH ? AND ${w} ORDER BY rank LIMIT ${n}`, [expr])))).flat();
+const match = async (expr: string): Promise<Row[]> => (await Promise.all(([["grp IN ('tool','entry')", 200], ["grp IN ('maker','model')", 60], ["grp='spec'", 60], ["grp='doc'", 60], ["grp='page'", 60], ["grp='note'", 40], ["grp IN ('job','drawing')", 60]] as [string, number][]).map(([w, n]) => all<Row>(`SELECT rowid,ref,grp,route,sub,${RANK} AS rank FROM search_index WHERE search_index MATCH ? AND ${w} ORDER BY rank LIMIT ${n}`, [expr])))).flat();
 const sized = (rows: Row[], size: string) => rows.filter(r => COVERS[r.ref.slice(6)]?.has(size));
 
 export async function search(input: string): Promise<Results> {
@@ -124,7 +133,7 @@ export async function search(input: string): Promise<Results> {
   const fits = loose ? 0 : Math.min(...rows.filter(r => ORDER.has(r.ref)).map(r => r.rank));
   const out = new Map<GroupId, {hit: Hit; rank: number}[]>();
   rows.forEach((r, i) => {
-    const it = items[i], id = (r.grp === 'model' ? 'maker' : r.grp) as GroupId; if (it.missing && r.grp !== 'note') return;
+    const it = items[i], id = (r.grp === 'model' ? 'maker' : r.grp === 'job' ? 'drawing' : r.grp) as GroupId; if (it.missing && r.grp !== 'note') return;
     const hit: Hit = {ref: r.ref, title: it.title, sub: it.sub, route: it.route, status: it.status, sample: it.sample}; let rank = !loose && ORDER.has(r.ref) ? fits + (ORDER.get(r.ref)! + (named.has(r.ref) || !expr ? 0 : 5000)) * 1e-7 : r.rank;
     if (r.grp === 'page') { const [page, ...rev] = r.sub.split('|'); Object.assign(hit, {route: r.route, sub: `Page ${page} · ${revName(rev.join('|'))}`, snippet: snips.get(r.rowid)}); }
     else if (r.grp === 'note') Object.assign(hit, {title: r.sub && !it.missing ? it.title : 'Note', sub: 'Your note', route: r.sub && !it.missing ? it.route : '#/saved?tab=notes', status: undefined, snippet: snips.get(r.rowid)});

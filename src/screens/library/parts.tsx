@@ -1,6 +1,6 @@
 /** Small pieces shared by the library screens. */
 import {useCallback, useEffect, useState, type ReactNode} from 'react';
-import {DOC_TYPES, type Status} from '../../db/types';
+import {DOC_TYPES} from '../../db/types';
 import {docRoute, revName, type DocRow} from '../../db/documents';
 import {Btn, Callout, Row, SampleTag, useUi} from '../../ui/kit';
 
@@ -12,7 +12,6 @@ export function useLoad<T>(f: () => Promise<T>, deps: unknown[]): {data: T | und
 }
 export const Failed = ({text}: {text: string}) => text ? <Callout kind="warn" title="Something went wrong">{text}</Callout> : null;
 export const plural = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
-export const isStatus = (s: string): s is Status => ['verified', 'unverified', 'insufficient', 'outdated'].includes(s);
 export const DocList = ({docs, hideMaker}: {docs: DocRow[]; hideMaker?: boolean}) => <>{docs.map(d => <Row key={d.id} to={docRoute(d.id)} title={d.title} badge={d.is_sample ? <SampleTag /> : undefined}
   sub={[DOC_TYPES[d.doc_type], hideMaker ? '' : d.maker, d.doc_number, d.revision ? revName(d.revision) : '', d.revisions > 1 ? plural(d.revisions - 1, 'older revision') : ''].filter(Boolean).join(' · ')} />)}</>;
 export const LinkBtn = ({to, main, children}: {to: string; main?: boolean; children: ReactNode}) => <a className={'btn' + (main ? ' main' : '')} href={to} style={{textDecoration: 'none'}}>{children}</a>;

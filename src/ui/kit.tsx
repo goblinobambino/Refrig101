@@ -79,6 +79,8 @@ function Keypad({label, kind, value, unit, metric, done}: {label: string; kind: 
     <div className="pad">{keys.map(k => <button key={k} data-k={k} onClick={() => hit(k)}>{k}</button>)}{!L && <button className="ok" data-k="ok" onClick={end}>Done</button>}</div>
     {L && <><div className="pad frs">{FR.map(k => <button key={k} data-k={k} onClick={() => hit(k)}>{k}</button>)}</div><div className="pad"><button className="sm" onClick={ui.close}>Cancel</button><button className="sm" data-k={metric ? 'in' : 'mm'} onClick={() => hit(metric ? 'in' : 'mm')}>{metric ? 'inches' : 'mm'}</button><button className="ok" data-k="ok" onClick={end}>Done</button></div></>}</>;
 }
+/** The same keypad for a length, opened from something other than a NumField. */
+export function useLengthPad() { const ui = useUi(); return (label: string, value: string, done: (v: string) => void) => { const metric = getSettings().units === 'mm'; ui.open(<Keypad label={label} kind="len" metric={metric} value={metric && BARE.test(value) ? value + '"' : value} unit="" done={done} />); }; }
 /** A big button showing a value; tapping opens the keypad. `value` is the text as typed; `show` is how to display it. */
 export function NumField({label, kind, value, unit = '', placeholder = 'Tap to enter', show, side, inches, onChange}: {label: string; /** a bare number is inches here even in mm mode */ inches?: boolean; kind: 'len' | 'num'; value: string; unit?: string; placeholder?: string; show?: string; side?: string; onChange: (v: string) => void}) {
   const ui = useUi(), metric = kind === 'len' && !inches && getSettings().units === 'mm';

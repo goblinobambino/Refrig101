@@ -8,7 +8,7 @@ import type {Drawing, Iso, Node, Part, Run, Sketch, TitleBlock, V3} from './type
 
 /** `said` is for the person: what else happened, or why nothing did. */
 export type Edit = {iso: Iso; said: string[]; /** the run or point made, or the one left after joining */ run?: string; node?: string};
-export type RunSpec = Pick<Run, 'size' | 'sch' | 'joint'> & Partial<Pick<Run, 'length' | 'weld' | 'broken'>>;
+export type RunSpec = Pick<Run, 'size' | 'sch' | 'joint'> & Partial<Pick<Run, 'length' | 'weld' | 'broken' | 'direct'>>;
 const no = (iso: Iso, why: string): Edit => ({iso, said: [why]});
 const same = (a: V3, b: V3) => a.every((v, i) => v === b[i]);
 const grid = (p: V3): V3 => p.map(v => Math.round(v) + 0) as V3;
@@ -26,7 +26,7 @@ export const newIso = (title: Partial<TitleBlock> = {}): Iso => ({v: 1, kind: 'i
 /** Puts a point in a run. The first part keeps the name and place of the run, so cut marks before it do not change. */
 function split(iso: Iso, run: Run, at: V3, part: Part): {iso: Iso; node: string; said: string[]} {
   const node: Node = {id: fresh(iso.nodes, 'n'), at, part}, second: Run = {...run, id: fresh(iso.runs, 'r'), a: node.id, length: ''};
-  return {node: node.id, said: run.length.trim() ? [CLEARED] : [], iso: {...iso, nodes: [...iso.nodes, node], runs: [...iso.runs.map(r => r.id === run.id ? {...r, b: node.id, length: ''} : r), second]}};
+  return {node: node.id, said: [...(run.length.trim() ? [CLEARED] : []), ...(run.direct ? ['Both parts are still marked fitting to fitting, no pipe.'] : [])], iso: {...iso, nodes: [...iso.nodes, node], runs: [...iso.runs.map(r => r.id === run.id ? {...r, b: node.id, length: ''} : r), second]}};
 }
 /** Draws pipe between two places. Joins a point already there, and splits a run when an end lands on the middle of it. */
 export function addRun(iso: Iso, from: string | V3, to: string | V3, spec: RunSpec): Edit {
@@ -64,7 +64,7 @@ export function removeNode(iso: Iso, id: string): Edit {
   if (!pos(iso, id)) return no(iso, 'That point is no longer on the drawing.'); const at = iso.runs.filter(r => r.a === id || r.b === id);
   if (!at.length) return {iso: {...iso, nodes: iso.nodes.filter(n => n.id !== id)}, said: []}; if (at.length === 1) { const e = removeRun(iso, at[0].id); return {...e, said: ['The pipe to this end was removed with it.', ...e.said]}; }
   if (at.length > 2) return no(iso, `${at.length} runs meet here. Remove the branch first.`); const why = mergeable(iso, id); if (why) return no(iso, why);
-  const [p, q] = at, far = q.a === id ? q.b : q.a, one: Run = {...p, a: p.a === id ? far : p.a, b: p.b === id ? far : p.b, length: ''}; if (p.weld !== q.weld) delete one.weld; if (p.broken || q.broken) one.broken = true;
+  const [p, q] = at, far = q.a === id ? q.b : q.a, one: Run = {...p, a: p.a === id ? far : p.a, b: p.b === id ? far : p.b, length: ''}; if (p.weld !== q.weld) delete one.weld; if (p.broken || q.broken) one.broken = true; if (!q.direct) delete one.direct;
   return {iso: {...iso, nodes: iso.nodes.filter(n => n.id !== id), runs: iso.runs.filter(r => r !== q).map(r => r === p ? one : r)}, run: one.id, said: p.length.trim() || q.length.trim() ? ['Two runs are now one, so their typed lengths were cleared. Enter the length of the whole run.'] : []};
 }
 /** Puts a valve, flange, reducer, union or joint in a run: at `at`, or as near the middle as the grid allows. */
@@ -107,7 +107,7 @@ function title(x: unknown) { const t = obj(x, 'the title block'); for (const k o
 export function checkIso(x: unknown): Iso {
   const d = obj(x, 'it is not a drawing'); if (d.v !== 1 || d.kind !== 'iso') bad('it is not a pipe drawing this version knows');
   const ids = new Set<unknown>(); list(d.nodes, 'a point', n => { nums(n.at, 3, 'the place of a point', true); part(n.part); maybe(n.tag, 'a tag'); ids.add(n.id); });
-  list(d.runs, 'a run', r => { if (!ids.has(r.a) || !ids.has(r.b) || r.a === r.b) bad('a run with a missing end'); pick(r.size, PIPE.sizes.map(s => s.nps), 'a pipe size'); str(r.sch, 'a schedule', 20); pick(r.joint, JOINTS, 'a joint'); str(r.length, 'a length'); flag(r.broken, 'a run'); pick(r.weld, [undefined, 'shop', 'field'], 'a weld'); });
+  list(d.runs, 'a run', r => { if (!ids.has(r.a) || !ids.has(r.b) || r.a === r.b) bad('a run with a missing end'); pick(r.size, PIPE.sizes.map(s => s.nps), 'a pipe size'); str(r.sch, 'a schedule', 20); pick(r.joint, JOINTS, 'a joint'); str(r.length, 'a length'); flag(r.broken, 'a run'); pick(r.direct, [undefined, true], 'a run'); pick(r.weld, [undefined, 'shop', 'field'], 'a weld'); });
   list(d.notes, 'a note', n => { nums(n.at, 3, 'the place of a note'); str(n.text, 'a note', 5000); }); pick(d.north, [0, 1, 2, 3], 'the north arrow'); const g = obj(d.gaps, 'the gaps'); str(g.bw, 'the gaps'); str(g.sw, 'the gaps'); maybe(g.gasket, 'the gaps'); title(d.title); return x as Iso;
 }
 export function checkSketch(x: unknown): Sketch {

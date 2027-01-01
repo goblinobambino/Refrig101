@@ -10,7 +10,7 @@ import {MarkList, niceDate, useBoot, useLive} from './shared';
 /** Only fetched when used: it brings the zip code with it. */
 const backupModule = () => import('../db/backup');
 const many = (n: number, one: string, more = one + 's') => `${n} ${n === 1 ? one : more}`;
-const say = (c: Counts) => [c.notes && many(c.notes, 'note'), c.favourites && many(c.favourites, 'favourite'), c.checks && many(c.checks, 'check'), c.makers && many(c.makers, 'maker you added', 'makers you added'), c.models && many(c.models, 'model you added', 'models you added'), c.documents && many(c.documents, 'document')].filter(Boolean).join(', ') || 'nothing saved';
+const say = (c: Counts) => [c.notes && many(c.notes, 'note'), c.favourites && many(c.favourites, 'favourite'), c.checks && many(c.checks, 'check'), c.makers && many(c.makers, 'maker you added', 'makers you added'), c.models && many(c.models, 'model you added', 'models you added'), c.documents && many(c.documents, 'document'), c.specs && many(c.specs, 'spec'), c.jobs && many(c.jobs, 'job'), c.drawings && many(c.drawings, 'drawing')].filter(Boolean).join(', ') || 'nothing saved';
 const size = (n: number) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : fileSize(n);
 
 export function OfflineCard() {

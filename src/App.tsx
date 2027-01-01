@@ -10,16 +10,18 @@ import {SettingsPage} from './screens/Settings'; import {SourcesPage} from './sc
 import {AmmoniaPage, CalcListPage, CalcPage, ChecksPage, FittingPage, FittingsPage, PipePage, ThreadsPage} from './screens/reference';
 
 const library = () => import('./screens/library'), L = {Makers: lazy(async () => ({default: (await library()).MakersPage})), Maker: lazy(async () => ({default: (await library()).MakerPage})), Model: lazy(async () => ({default: (await library()).ModelPage})), Docs: lazy(async () => ({default: (await library()).DocsPage})), Doc: lazy(async () => ({default: (await library()).DocPage}))};
-const NEEDS_DB = new Set(['makers', 'maker', 'model', 'docs', 'doc']);
+const drawing = () => import('./screens/drawing'), D = {Jobs: lazy(async () => ({default: (await drawing()).JobsPage})), Job: lazy(async () => ({default: (await drawing()).JobPage})), Draw: lazy(async () => ({default: (await drawing()).DrawPage}))};
+const NEEDS_DB = new Set(['makers', 'maker', 'model', 'docs', 'doc', 'jobs', 'job', 'draw']);
 
 function screen({path: [a, b, c]}: Route, db: boolean): ReactNode {
+  if (!db && ['jobs', 'job', 'draw'].includes(a)) return <Page title="Jobs and drawings" up="#/drawings"><Callout kind="warn" title="Your drawings could not be opened">The app could not open its storage. Nothing was changed. Close the app and open it again.</Callout></Page>;
   if (!db && NEEDS_DB.has(a)) return <Page title="Library" up="#/"><Callout kind="warn" title="The library could not be opened">The app could not open its storage. Pipe tables and calculators still work.</Callout></Page>;
   switch (a) {
     case undefined: return <HomePage />; case 'search': return <SearchPage />; case 'saved': return <SavedPage />; case 'settings': return <SettingsPage />; case 'sources': return <SourcesPage />; case 'assistant': return <AssistantPage />;
     case 'drawings': return <DrawingsPage key={b} id={b} />; case 's': if (b === 'drawings' && !c) return <DrawingsPage />; if (isSection(b)) return <SectionPage key={b + '/' + c} section={b} category={c} />; break; case 'e': if (b) return <EntryPage key={b} id={b} />; break;
     case 'pipe': return <PipePage />; case 'fittings': return <FittingsPage key={b} />; case 'fitting': if (b) return <FittingPage key={b} entryId={b} />; break; case 'threads': return <ThreadsPage />;
     case 'calc': return b ? <CalcPage key={b} id={b} /> : <CalcListPage />; case 'r717': return <AmmoniaPage />; case 'checks': return <ChecksPage />;
-    case 'makers': return <L.Makers />; case 'docs': return <L.Docs />; case 'maker': if (b) return <L.Maker key={b} id={b} />; break; case 'model': if (b) return <L.Model key={b} id={b} />; break; case 'doc': if (b) return <L.Doc key={b} id={b} />; break;
+    case 'makers': return <L.Makers />; case 'docs': return <L.Docs />; case 'jobs': return <D.Jobs />; case 'job': if (b) return <D.Job key={b} id={b} />; break; case 'draw': if (b) return <D.Draw key={b} id={b} part={c} />; break; case 'maker': if (b) return <L.Maker key={b} id={b} />; break; case 'model': if (b) return <L.Model key={b} id={b} />; break; case 'doc': if (b) return <L.Doc key={b} id={b} />; break;
   }
   return <Page title="Not found" up="#/"><Empty>That page is not in this version of the app.</Empty></Page>;
 }
