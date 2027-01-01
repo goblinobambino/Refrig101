@@ -89,6 +89,29 @@ export function lineTakeoff(t: Table, rowKey: string, size: string): Takeoff | n
 /** Any threaded end: centre to end, less the make-up for that pipe size. */
 export function threadedTake(dim: number, size: string, end = ''): Takeoff { const e = engagement(size), r = e == null ? null : calc.takeoffThreaded({centreToEnd: dim, engagement: e});
   return {end, from: 'thd', dim, engagement: e, take: typeof r === 'number' ? r : null, why: e == null ? 'No thread make-up is listed for this size.' : isRefusal(r) ? r.error : undefined}; }
+/** The rows of a table that the gaps list names as having no maker's sheet. Read from that list, so there is no second copy to go stale. */
+export const WEAK_ROWS: Record<string, string[]> = Object.fromEntries(([['bw-redtee', 'Reducing tees'], ['bw-conc', 'Concentric reducers'], ['bw-ecc', 'Eccentric reducers']] as const).map(([id, name]) =>
+  [id, (SETS.buttweld.gaps.find(g => g.startsWith(`${name} with no maker's sheet`))?.split(':').pop() ?? '').replace(/\.$/, '').split(',').map(r => r.trim().replace(' x ', 'x')).filter(Boolean)]));
+const inGaps = (setId: SetId, start: string) => SETS[setId].gaps.find(g => g.startsWith(start));
+/** Everything known against one row of a table: its own note, disagreeing or missing maker's sheets, and a table with one source. `port` is the end used, when it matters. */
+export function cautions(t: Table, row: string, port?: string): string[] {
+  const big = pipeOf(row.split('x')[0])?.od ?? 0;
+  return [sizeNote(t, row), t.id === 'bw-45' && row === '14' && inGaps('buttweld', '45° elbow NPS 14'), WEAK_ROWS[t.id]?.includes(row) && `No maker's sheet was found for ${row.replace('x', ' x ')} in. Measure this one before you cut.`,
+    t.id === 'bw-tee' && port !== 'C' && big >= 14 && 'Measure the outlet before you cut. On runs of 14 in and larger, B16.9 only recommends this figure.', t.id === 'fl-wn-300' && row === '24' && inGaps('flanges', '24 in Class 300'),
+    t.check === 'one-source' && 'Only one published source was found for this table. Measure the fitting before you cut.'].filter((x): x is string => !!x);
+}
+/**
+ * The one rule for a cut length, for the calculators and the drawings. Centre to centre less both takeoffs, and then whether the pipe can really go in.
+ * Pipe goes inside a socket or a thread, so a short piece can have the right sum and still not go together: the fittings meet first.
+ * `into` is how far it goes in at each end (a socket depth less the gap), null when that is not known.
+ */
+export function cutFor(centre: number, takeA: number, takeB: number, into: (number | null | undefined)[], size: string): {cut: number; warning?: string} | Refusal {
+  const known = into.reduce<number>((n, v) => n + (v ?? 0), 0), up = (v: number) => { const x = Math.ceil(v * 16 - 1e-6) / 16; return x < 12 ? calc.fmtFrac(x) : calc.fmtFtIn(x); };
+  const r = calc.cutLength({centreToCentre: centre, takeoffA: takeA, takeoffB: takeB}), least = ` The smallest centre to centre that fits is ${up(takeA + takeB + known)}.`; if (isRefusal(r)) return known > 0 && centre > 0 ? {error: r.error + least} : r; const {cut} = r;
+  if (cut < known - 1e-6) return {error: `The fittings meet before this pipe is all the way in. It would be ${calc.fmtFrac(cut)} long and has to go ${up(known)} into the fittings.${least}`};
+  const blind = into.filter(v => v === null).length, usual = table('socketweld', 'sw-coupling-3000')?.rows[size]?.J ?? 0;
+  return blind && cut < known + blind * usual ? {warning: 'This pipe is very short, and the depth of a socket here is not in the tables. Check that the fittings do not meet before it is all the way in.', cut} : {cut};
+}
 export const MAKEUP = 'It depends on make-up: how deep your die is set and how hard the joint is pulled up both change it. Make up one joint, measure it, and compare before you cut.';
 
 // ---- cut length
@@ -131,19 +154,19 @@ function cutLength(joint: Joint): Pick<Calculator, 'fields' | 'run' | 'sized'> {
       // Fittings are checked before the gap is asked for, so a choice left over from another size is reported first.
       const end = (k: 'a' | 'b') => {
         const p = picks[k];
-        if (p === PLAIN) return {dim: 0, plain: true, own: false};
-        if (p === OWN) return {dim: length(t, ownKey(k, size), `the takeoff at ${NAMES[k]}`) ?? wait(`Enter the ${OWN_LABEL[joint]} at ${NAMES[k]}, for ${size}" pipe.`), plain: false, own: true};
+        if (p === PLAIN) return {dim: 0, plain: true, own: false, into: 0};
+        if (p === OWN) return {dim: length(t, ownKey(k, size), `the takeoff at ${NAMES[k]}`) ?? wait(`Enter the ${OWN_LABEL[joint]} at ${NAMES[k]}, for ${size}" pipe.`), plain: false, own: true, into: joint === 'thd' ? engagement(size) ?? 0 : joint === 'sw' ? null : 0};
         const c = endChoices(joint, size).find(e => e.id === p);
         if (!c) { const n = choiceName(p); return refuse(n ? `${n} at ${NAMES[k]} has no figure for ${size}" pipe. Pick the fitting again.` : `The fitting at ${NAMES[k]} is not known for ${size}" pipe. Pick it again.`); }
         add(used(c.fitting.fam, c.fitting)); if (joint === 'thd') add(used('threads', table('threads', 'npt')!)); if (c.take.from === 'flange') flange = true;
-        const own = sizeNote(c.fitting, c.row); warn(own && `${c.label}: ${own}`); if (isTee(c.fitting)) warn(TEE_WARNING[joint]);
-        return {dim: c.take.dim, plain: false, own: false, thread: c.take.take!};
+        for (const own of cautions(c.fitting, c.row, c.port)) warn(`${c.label}: ${own}`); if (isTee(c.fitting)) warn(TEE_WARNING[joint]);
+        return {dim: c.take.dim, plain: false, own: false, thread: c.take.take!, into: joint === 'thd' ? c.take.engagement ?? 0 : joint === 'sw' ? c.fitting.rows[c.row].J ?? null : 0};
       };
       const A = end('a'), B = end('b');
       const gap = joint === 'thd' || !welds ? 0 : length(t, 'gap', 'the gap', joint === 'sw' ? GAP_PRESET : undefined) ?? wait('Enter the gap. Use 0 if there is none.');
       if (gap < 0) refuse('The gap cannot be negative.');
       const net = (e: ReturnType<typeof end>, k: 'a' | 'b') => { if (e.plain) return 0; if (joint === 'thd') return e.own ? e.dim : e.thread!; if (e.dim <= 0) refuse(`The ${OWN_LABEL[joint]} at ${NAMES[k]} must be more than zero.`); return ok(calc.takeoffSocket({centreToBottom: e.dim, gap})); };
-      const takeA = net(A, 'a'), takeB = net(B, 'b'), r = ok(calc.cutLength({centreToCentre: cc, takeoffA: takeA, takeoffB: takeB}));
+      const takeA = net(A, 'a'), takeB = net(B, 'b'), r = ok(cutFor(cc, takeA, takeB, [A, B].map(e => joint === 'sw' && e.into ? e.into - gap : e.into), size)) as {cut: number; warning?: string}; warn(r.warning ?? null);
       const why = (e: ReturnType<typeof end>) => e.plain ? 'plain end' : e.own ? (joint === 'thd' ? 'as you typed it' : 'as you typed it, plus the gap') : joint === 'thd' ? 'centre to end less thread make-up' : 'table figure plus the gap';
       return {main: {label: 'Cut length', v: r.cut, as: 'in'}, uses, warnings,
         rows: [{label: 'Exact', v: r.cut, as: 'exact'}, {label: 'Taken off at end A', v: takeA, as: 'dim', note: why(A)}, {label: 'Taken off at end B', v: takeB, as: 'dim', note: why(B)}, ...(gap && welds ? [{label: welds === 2 ? 'Gaps, both ends together' : 'Gap', v: gap * welds, as: 'dim' as const, note: 'already included above'}] : [])],

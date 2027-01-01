@@ -11,16 +11,23 @@ export function maker(name: string) {
 
 /** The sort of line he would really draw. */
 export function lineSample(): Iso {
-  const {iso, node, run, note} = maker('Discharge to condenser');
+  const {iso, node, run, note} = maker('Discharge to condenser'); iso.gaps = {bw: '1/8', sw: '1/16', gasket: '1/16'};
   node([0, 0, 0], {kind: 'equipment', name: 'Compressor C-1'});
   run([0, 0, 0], [0, 2, 0], '4', 'bw', '1\' 6"'); node([0, 2, 0], {kind: 'flange', cls: '300', pair: true});
   run([0, 2, 0], [0, 4, 0], '4', 'bw', '2\' 3-1/2'); run([0, 4, 0], [0, 4, 3], '4', 'bw', '9\' 0'); run([0, 4, 3], [2, 4, 3], '4', 'bw', '3\' 2-1/4');
   node([2, 4, 3], {kind: 'valve', valve: 'globe', ends: 'flanged', cls: '300', length: '14'}, 'HGV-12');
   run([2, 4, 3], [5, 4, 3], '4', 'bw', '12\' 3-5/8'); run([5, 4, 3], [8, 4, 3], '4', 'bw', '21\' 0', {broken: true}); run([8, 4, 3], [8, 4, 5], '4', 'bw', '6\' 0', {weld: 'field'});
-  run([5, 4, 3], [5, 2, 3], '3/4', 'sw', '1\' 2'); run([5, 2, 3], [5, 1, 3], '3/4', 'sw', '5-1/2'); node([5, 2, 3], {kind: 'valve', valve: 'ball', ends: 'sw', length: ''}, 'V-3'); run([5, 1, 3], [5, 1, 1], '3/4', 'sw', ''); node([5, 1, 1], {kind: 'cap'});
+  run([5, 4, 3], [5, 2, 3], '3/4', 'sw', '1\' 2'); run([5, 2, 3], [5, 1, 3], '3/4', 'sw', '5-1/2'); node([5, 4, 3], {kind: 'outlet', style: 'olet', take: '3-3/8'}); node([5, 2, 3], {kind: 'valve', valve: 'ball', ends: 'sw', length: '2-3/4'}, 'V-3'); run([5, 1, 3], [5, 1, 1], '3/4', 'sw', ''); node([5, 1, 1], {kind: 'cap'});
   run([8, 4, 5], [10, 4, 5], '4', 'bw', '2\' 0'); node([10, 4, 5], {kind: 'reducer', shape: 'ecc', flat: 'bottom'}); run([10, 4, 5], [12, 4, 5], '3', 'bw', '3\' 0'); run([12, 4, 5], [13, 5, 5], '3', 'bw', '1\' 11'); run([13, 5, 5], [15, 5, 5], '3', 'bw', '4\' 4'); node([15, 5, 5], {kind: 'open'}, 'To condenser');
   note([7, 4, 3], 'Pipe support here, by others'); note([1, 2, 6], 'Insulate after test');
   return iso;
+}
+/** Branches welded onto a header that runs straight through: up, down, out to the side, and one header standing up. */
+export function outletSample(): Iso {
+  const {iso, node, run} = maker('Outlets'); iso.gaps = {bw: '1/8', sw: '1/16', gasket: ''};
+  const h = (i: number): V3 => [i * 2, 0, 0]; for (let i = 0; i < 5; i++) run(h(i), h(i + 1), '4', 'bw', '2\' 0');
+  run(h(1), [2, 0, 2], '3/4', 'sw', '1\' 0'); node(h(1), {kind: 'outlet', style: 'olet', take: '3-3/8'}); run(h(2), [4, 0, -2], '1', 'thd', '1\' 0'); node(h(2), {kind: 'outlet', style: 'olet', take: ''}); run(h(3), [6, 2, 0], '2', 'bw', '1\' 3'); node(h(3), {kind: 'outlet', style: 'olet', take: '3-5/8'}); run(h(4), [8, 0, 2], '2', 'bw', '1\' 4'); node(h(4), {kind: 'outlet', style: 'stub', take: '2-1/4'});
+  run(h(5), [10, 0, 2], '4', 'bw', '2\' 6'); run([10, 0, 2], [10, 0, 4], '4', 'bw', '2\' 0'); node([10, 0, 2], {kind: 'outlet', style: 'olet', take: '3-3/8'}); run([10, 0, 2], [10, 2, 2], '3/4', 'sw', ''); node([10, 0, 4], {kind: 'cap'}); node([0, 0, 0], {kind: 'open'}); return iso;
 }
 /** Every valve with every kind of end, on all three axes. */
 export function valveSample(): Iso {
@@ -53,4 +60,4 @@ export function scaleSample(): Iso {
   run([0, 0, 0], [3, 0, 0], '4', 'bw', '3\' 0'); run([3, 0, 0], [3, 0, 2], '4', 'bw', '2\' 0'); run([3, 0, 2], [3, 3, 2], '4', 'bw', '3\' 0'); run([3, 3, 2], [6, 3, 2], '4', 'bw', '5\' 0'); run([6, 3, 2], [6, 3, 0], '4', 'bw', '2\' 0'); run([6, 3, 0], [6, 1, 0], '4', 'bw', '2\' 0');
   node([0, 0, 0], {kind: 'flange', cls: '300', pair: false}); run([6, 1, 0], [7, 1, 0], '4', 'bw', '', {direct: true}); run([7, 1, 0], [7, 1, -2], '4', 'bw', '1\' 9'); run([7, 1, -2], [5, 1, -2], '4', 'bw', '1\' 8'); node([5, 1, -2], {kind: 'cap'}); return iso;
 }
-export const SAMPLES = {line: lineSample, valves: valveSample, fittings: fittingSample, crossings: crossSample, scale: scaleSample};
+export const SAMPLES = {line: lineSample, valves: valveSample, fittings: fittingSample, crossings: crossSample, scale: scaleSample, outlets: outletSample};

@@ -1,8 +1,8 @@
 /** Every expected number is worked by hand from the published table figure written beside it. None was copied from the code's output. */
 import {describe, expect, test} from 'vitest';
-import {addRun, insertPart, newIso, setNode, setRun, type RunSpec} from '../src/domain/iso/edit';
-import {nameOf, partName, tablesFor, valveLengthLabel, work} from '../src/domain/iso/engine';
-import {calcById} from '../src/domain/calculators';
+import {addRun, insertPart, newIso, removeRun, setNode, setRun, type RunSpec} from '../src/domain/iso/edit';
+import {nameOf, outletTakeLabel, partName, pieceOf, tablesFor, valveLengthLabel, work} from '../src/domain/iso/engine';
+import {WEAK_ROWS, calcById} from '../src/domain/calculators';
 import {calc} from '../src/domain/engine';
 import {FITTINGS, SETS, SIZES} from '../src/data/tables';
 import type {Iso, Joint, Part, V3, Worked} from '../src/domain/iso/types';
@@ -48,7 +48,7 @@ describe('butt weld', () => {
   test('reducer, joint and cap', () => {
     // 4 x 2 reducer is 4 in long: half is 2, plus 1/8. 40 - 2.125 = 37.875 on both sides.
     const w = work(line(BW4, {kind: 'reducer', shape: 'ecc', flat: 'bottom'}, '40', {size: '2'})); near(cuts(w), [37.875, 37.875]); expect(qty(w, 'fitting', 'Eccentric reducer', '4x2')).toBe(1);
-    expect(checks(w)).toMatch(/steps over by 1-1\/16"/); // (4.5 - 2.375) / 2 = 1.0625
+    expect(checks(w)).toMatch(/steps down by 1-1\/16"/); // (4.5 - 2.375) / 2 = 1.0625
     near(cuts(work(line(BW4, {kind: 'auto'}, '40', {size: '2'}))), [37.875, 37.875]); // the size change alone is enough
     const j = work(line(BW4, {kind: 'joint'})); near(cuts(j), [39.9375, 39.9375]); expect(qty(j, 'weld')).toBe(1); // one weld, half of 1/8 each side
     const d = put(draw(BW4, [[[0, 0, 0], [4, 0, 0], '40']]), [4, 0, 0], {kind: 'cap'}); near(cuts(work(d)), [37.375]); // cap 2.50 long, plus 1/8
@@ -144,6 +144,85 @@ describe('what was chosen for the person is said, once', () => {
     const iron = FITTINGS.filter(t => /malleable/.test(t.name)); expect(iron.length).toBeGreaterThan(8); for (const t of iron) expect(t.note, t.id).toMatch(/^SAFETY/); });
 });
 
+describe('measured flange takeoffs belong to one side', () => {
+  const TH2: Partial<RunSpec> = {joint: 'thd'}, pair: Part = {kind: 'flange', cls: '150', pair: true};
+  test('butt weld to threaded: the weld neck keeps its table', () => {
+    // 2" Class 150 weld neck 2.50 + 1/8 + half of 1/16 = 2.65625: 37.34375. Threaded side 1/2 + 1/32 = 0.53125: 39.46875.
+    for (const p of [{...pair, take: '1/2'}, {...pair, takes: {r2: '1/2'}}] as Part[]) near(cuts(work(line(BW2, p, '40', TH2))), [37.34375, 39.46875]);
+    expect(cuts(work(line(BW2, {...pair, takes: {r1: '1/2'}} as Part, '40', TH2)))).toEqual([39.46875, null]); }); // typed for the weld neck side only: that side uses it, the other still asks
+  test('two sides measured apart', () => { const so = {...pair, table: 'fl-so-150'}; near(cuts(work(line(BW4, {...so, takes: {r1: '1/2', r2: '3/4'}} as Part))), [39.46875, 39.21875]); near(cuts(work(line(BW4, {...so, take: '1/2'} as Part))), [39.46875, 39.46875]); });
+  test('an old figure that could be for either side is not used', () => {
+    const w = work(line(BW4, {...pair, take: '1/2'} as Part)); near(cuts(w), [36.84375, 36.84375]); expect(checks(w)).toMatch(/not for which side, so it is not used/); // both weld neck: 3.15625
+    const m = work(line(SW1, {...pair, take: '1/2'} as Part, '40', TH2)); expect(cuts(m)).toEqual([null, null]); expect(checks(m)).toMatch(/not for which side/); });
+  test('flanged valve, butt weld one side and socket weld the other', () => { // half of 8 is 4, + 1/16 gasket. + 2.50 + 1/8 = 6.6875 on the weld neck, + 1/2 = 4.5625 on the other
+    for (const x of [{take: '1/2'}, {takes: {r2: '1/2'}}]) near(cuts(work(line(BW2, valve('flanged', '8', {cls: '150', ...x}), '40', {joint: 'sw'}))), [33.3125, 35.4375]); });
+});
+
+describe('pipe too short to go together', () => {
+  const mid = (s: RunSpec, l: string) => work(draw(s, [[[0, 0, 0], [4, 0, 0], '20'], [[4, 0, 0], [4, 2, 0], l], [[4, 2, 0], [0, 2, 0], '20']], {})).pieces[1];
+  test('socket weld: the faces of two 1" Class 3000 elbows touch at 2 x (0.875 + 0.50) = 2-3/4', () => { expect(mid(SW1, '2-1/2')).toMatchObject({cut: null, why: expect.stringMatching(/fittings meet.*smallest centre to centre that fits is 2-3\/4"/)}); expect(mid(SW1, '2-3/4').cut).toBeCloseTo(.875, 9); expect(mid(SW1, '1').why).toMatch(/will not fit\. The smallest centre to centre that fits is 2-3\/4"/); });
+  test('threaded: the faces of two 1" Class 3000 elbows touch at 2 x 1.75 = 3-1/2', () => { expect(mid(TH1, '3')).toMatchObject({cut: null, why: expect.stringMatching(/fits is 3-1\/2"/)}); expect(mid(TH1, '3-1/2').cut).toBeCloseTo(1.3218, 9); expect(mid({...TH1, size: '1/2'}, '2-9/16').why).toMatch(/fits is 2-5\/8"/); }); // 2 x 1.31 = 2.62, rounded up so it still fits
+  test('butt weld has no such limit', () => { expect(mid(BW4, '12-1/2').cut).toBeNull(); near([work(draw(BW4, [[[0, 0, 0], [4, 0, 0], '20'], [[4, 0, 0], [4, 2, 0], '12-1/2'], [[4, 2, 0], [0, 2, 0], '20']])).pieces[1].cut], [.25]); });
+  test('the cut length calculator has the same rule', () => { for (const [id, a, cc, fits, gap] of [['cut-sw', 'sw-90-3000.A', '2-1/2', '2-3/4'], ['cut-thd', 'thd-90-f3000.A', '3', '3-1/2']] as string[][]) { const go = (l: string) => calcById(id)!.run({cc: l, a, b: a, gap}, '1'); expect(JSON.stringify(go(cc))).toContain(`fits is ${fits}`); expect('main' in go(fits)).toBe(true); } });
+  test('a socket of unknown depth gives a warning, and a measured socket weld flange its own depth', () => {
+    const v = (l: string) => work(put(draw(SW1, [[[0, 0, 0], [4, 0, 0], '20'], [[4, 0, 0], [4, 4, 0], l], [[4, 4, 0], [4, 8, 0], '20']], {}), [4, 4, 0], valve('sw', '3'))).pieces[1]; expect(v('3')).toMatchObject({cut: .5, warnings: expect.arrayContaining([expect.stringMatching(/very short/)])}); expect(v('4').warnings.join()).not.toMatch(/very short/); // 3 - 1.5625 - 0.9375 = 0.5, and 4 leaves 1.5
+    // 1" Class 150 socket weld flange is 0.69 through the hub. Pipe 1/4 back from the face is 0.44 in. With 0.4375 in the elbow: 0.25 + 0.9375 + 0.8775 = 2.065, so 2-1/8.
+    const f = (l: string) => work(put(draw(SW1, [[[0, 0, 0], [4, 0, 0], '20'], [[4, 0, 0], [4, 4, 0], l]], {}), [4, 4, 0], {kind: 'flange', cls: '150', pair: false, takes: {r2: '1/4'}})).pieces[1]; expect(f('2').why).toMatch(/fits is 2-1\/8"/); expect(f('2-1/8').cut).toBeCloseTo(.9375, 9); });
+});
+
+describe('what is said on the piece', () => {
+  const says = (w: Worked, i = 0) => w.pieces[i].warnings.join(' | ');
+  test('where the length runs to', () => {
+    expect(says(work(line({...BW4, size: '16'}, {kind: 'reducer', shape: 'conc'}, '60', {size: '8'})))).toMatch(/to the middle of the reducer, not to its end/); expect(checks(work(line(BW4, {kind: 'reducer', shape: 'conc'}, '60', {size: '2'})))).toMatch(/At 1 reducer the length is taken to the middle/);
+    expect(says(work(line(SW1, {kind: 'joint'})))).toMatch(/to the middle of the coupling/); expect(says(work(line(BW4, {kind: 'joint'})))).toMatch(/to the middle of the root gap/); expect(says(work(line(SW1, {kind: 'union', length: '1-1/4'})))).toMatch(/to the middle of the union/); expect(says(work(line(BW4, {kind: 'flange', cls: '150', pair: true})))).toMatch(/to the middle of the gasket/); });
+  test('it is said before anything is typed', () => {
+    const none = (s: RunSpec, p: Part, want: RegExp, second: Partial<RunSpec> = {}) => { for (const gaps of [{}, {bw: '1/8', gasket: '1/16'}]) { const w = work(line(s, p, '', second, gaps)); expect(cuts(w)).toEqual([null, null]); for (const i of [0, 1]) expect(says(w, i), `${s.joint} ${p.kind}`).toMatch(want); } };
+    for (const s of [BW4, SW1, TH1]) none(s, {kind: 'flange', cls: '150', pair: true}, /length is measured to the middle of the gasket/); none(BW4, {kind: 'flange', cls: '150', pair: true, table: 'fl-so-150'}, /middle of the gasket/); for (const s of [SW1, TH1]) none(s, {kind: 'union'}, /length is measured to the middle of the union/);
+    for (const joint of ['bw', 'sw', 'thd'] as Joint[]) for (const shape of ['conc', 'ecc'] as const) none({...TH1, joint, size: '2'}, {kind: 'reducer', shape}, /length is measured to the middle of the reducer/, {size: '1-1/2'}); none(SW1, {kind: 'joint'}, /middle of the coupling/); none(BW4, {kind: 'joint'}, /middle of the root gap/); });
+  test('everything known against the row used', () => {
+    const ell = (s: RunSpec, to: V3) => work(draw(s, [[[0, 0, 0], [4, 0, 0], '120'], [[4, 0, 0], to, '120']])), B = (size: string): RunSpec => ({...BW4, size});
+    expect(says(ell(B('14'), [8, 4, 0]))).toMatch(/8\.75 in is shown/); expect(says(ell(B('12'), [8, 4, 0]))).toBe(''); expect(says(ell(B('3/4'), [4, 4, 0]))).toMatch(/Measure this one before you cut/);
+    const red = (a: string, b: string, shape: 'conc' | 'ecc') => says(work(line(B(a), {kind: 'reducer', shape, flat: 'top'}, '120', {size: b}))); expect(red('16', '8', 'conc')).toMatch(/No maker's sheet was found for 16 x 8/); expect(red('5', '2', 'ecc')).toMatch(/No maker's sheet/); expect(red('5', '2', 'conc')).not.toMatch(/maker's sheet/);
+    const tee = (size: string, b: string) => work(draw(B(size), [[[0, 0, 0], [4, 0, 0], '90'], [[4, 0, 0], [8, 0, 0], '90'], [[4, 0, 0], [4, 4, 0], '90', {size: b}]])); expect(says(tee('16', '16'), 2)).toMatch(/only recommends this figure/); expect(says(tee('12', '12'), 2)).not.toMatch(/recommends/); expect(says(tee('16', '8'), 2)).toMatch(/No maker's sheet was found for 16 x 8/);
+    expect(says(work(line({...TH1, size: '2'}, {kind: 'reducer', shape: 'conc'}, '20', {size: '1'})))).toMatch(/Only one published source/); expect(says(work(line(SW1, {kind: 'union', length: '1-1/4'})))).toMatch(/Only one published source/); });
+  test('the list of weak rows is really read from the gaps, and every row in it is in the table', () => { expect(Object.entries(WEAK_ROWS).map(([k, v]) => [k, v.length])).toEqual([['bw-redtee', 26], ['bw-conc', 5], ['bw-ecc', 20]]); for (const [id, rows] of Object.entries(WEAK_ROWS)) for (const row of rows) expect(FITTINGS.find(t => t.id === id)!.rows[row], `${id} ${row}`).toBeDefined(); });
+});
+
+describe('eccentric reducer in a loop', () => {
+  // 4 x 2: the centreline steps (4.5 - 2.375) / 2 = 1.0625. Flat on the bottom, the 2" side is that much lower, so a 40 in riser on the 2" side goes with 38-15/16 on the 4" side.
+  const loop = (flat: 'top' | 'bottom' | undefined, back: string) => { const S2 = {size: '2'}; let d = draw(BW4, [[[0, 0, 0], [4, 0, 0], '40'], [[4, 0, 0], [8, 0, 0], '40', S2], [[8, 0, 0], [8, 0, 4], '40', S2], [[8, 0, 4], [4, 0, 4], '40', S2], [[4, 0, 4], [0, 0, 4], '40'], [[0, 0, 4], [0, 0, 0], back]]); d = put(d, [4, 0, 0], {kind: 'reducer', shape: 'ecc', flat}); return put(d, [4, 0, 4], {kind: 'reducer', shape: 'conc'}); };
+  test('the step is part of the sum', () => { const d = loop('bottom', '38-15/16'), w = work(d); expect(stops(w)).toBe(''); expect(w.place.get(at(d, [8, 0, 0]))![2]).toBeCloseTo(-1.0625, 9); expect(stops(work(loop('bottom', '40')))).toMatch(/misses by 0'-1 1\/16"/); expect(stops(work(loop('top', '41-1/16')))).toBe(''); expect(stops(work(loop('top', '40')))).toMatch(/misses by/); });
+  test('not judged while nobody has said which way is flat, or on a riser', () => { const w = work(loop(undefined, '60')); expect(stops(w)).toBe(''); expect(checks(w)).toMatch(/Pick flat side up or down.*no loop through it is checked/);
+    const up = put(draw(BW4, [[[0, 0, 0], [0, 0, 4], '40'], [[0, 0, 4], [0, 0, 8], '40', {size: '2'}]]), [0, 0, 4], {kind: 'reducer', shape: 'ecc', flat: 'top'}), v = work(up); expect(checks(v)).toMatch(/runs up and down here/); expect(v.place.size).toBe(2); near(cuts(v), [37.875, 37.875]); });
+});
+
+describe('branch outlets', () => {
+  const S34: Partial<RunSpec> = {size: '3/4', sch: '80', joint: 'sw'}, T34: Partial<RunSpec> = {...S34, joint: 'thd'}, olet = (take: string): Part => ({kind: 'outlet', style: 'olet', take}), stub = (take: string): Part => ({kind: 'outlet', style: 'stub', take});
+  const header = () => draw(BW4, [[[0, 0, 0], [4, 0, 0], '20'], [[4, 0, 0], [8, 0, 0], '30'], [[8, 0, 0], [12, 0, 0], '25'], [[4, 0, 0], [4, 0, -4], '12', S34], [[8, 0, 0], [8, 0, -4], '12', T34], [[12, 0, 0], [12, 4, 0], '40']]), full = () => put(put(header(), [4, 0, 0], olet('2-3/4')), [8, 0, 0], olet('3'));
+  test('the header is one piece through both, and each branch takes its own joint', () => {
+    // Header 20 + 30 + 25 = 75, less one elbow at 6.125 = 68.875. Socket branch 2.75 + 1/16 = 2.8125: 9.1875. Threaded branch 3 less 0.5533 make-up = 2.4467: 9.5533. Last leg 40 - 6.125 = 33.875.
+    const d = full(), w = work(d); expect(w.pieces.map(p => [p.run, p.runs, p.mark])).toEqual([['r1', ['r1', 'r2', 'r3'], '1'], ['r4', undefined, '2'], ['r5', undefined, '3'], ['r6', undefined, '4']]); near(cuts(w), [68.875, 9.1875, 9.5533, 33.875]); expect(w.pieces[0].centre).toBe(75); expect(stops(w)).toBe(''); expect(pieceOf(w, 'r3')!.mark).toBe('1');
+    expect(w.items.find(i => i.kind === 'pipe' && i.size === '4')).toMatchObject({qty: 102.75, incomplete: undefined, runs: ['r1', 'r2', 'r3', 'r6']}); expect(qty(w, 'weld', 'Branch weld', '3/4')).toBe(2); expect(qty(w, 'weld', 'Socket weld', '3/4')).toBe(1); expect(qty(w, 'weld', 'Butt weld', '4')).toBe(2); expect(qty(w, 'weld')).toBe(5); expect(qty(w, 'fitting', 'Socket outlet', '4x3/4')).toBe(1); expect(qty(w, 'fitting', 'Threaded outlet')).toBe(1);
+    expect(nameOf(d, at(d, [4, 0, 0]))).toBe('4" × 3/4" socket outlet'); expect(w.problems.filter(p => p.level === 'check' && /ASME B31\.5.*reinforcement/.test(p.text)).length).toBe(1); expect(w.pieces[1].warnings.join()).toMatch(/header centreline to the socket bottom/); });
+  test('the header is the same whichever end it was drawn from', () => { const d = full(), turned: Iso = {...d, runs: [...d.runs].reverse().map(r => r.id === 'r2' ? {...r, a: r.b, b: r.a} : r)}, w = work(turned), p = pieceOf(w, 'r1')!; expect(p.cut).toBeCloseTo(68.875, 9); expect(p.runs!.length).toBe(3); expect(p.run).toBe('r3'); });
+  test('butt weld outlet, and a stub', () => {
+    const B1: Partial<RunSpec> = {size: '1'}, legs: Leg[] = [[[0, 0, 0], [4, 0, 0], '20'], [[4, 0, 0], [8, 0, 0], '20'], [[4, 0, 0], [4, 4, 0], '12', B1]], b = work(put(draw(BW4, legs), [4, 0, 0], olet('3'))); near(cuts(b), [40, 8.875]); expect(qty(b, 'weld')).toBe(2); expect(qty(b, 'fitting', 'Butt weld outlet')).toBe(1); // 12 - 3 - 1/8
+    const d = put(draw(BW4, legs), [4, 0, 0], stub('2-1/4')), s = work(d); near(cuts(s), [40, 9.75]); expect(qty(s, 'weld')).toBe(1); expect(qty(s, 'fitting')).toBe(0); expect(s.pieces[1].warnings.join()).toMatch(/coped to fit/); expect(checks(s)).toMatch(/1 stub-in branch has to be confirmed/); expect(nameOf(d, at(d, [4, 0, 0]))).toBe('4" × 1" stub-in'); });
+  test('what is missing stops only the pipe it belongs to', () => {
+    const a = work(setRun(full(), 'r2', {length: ''})); expect(a.pieces[0]).toMatchObject({cut: null, centre: null, why: expect.stringMatching(/through 2 branch outlets\. 1 of its 3 centre to centre lengths is missing/)}); expect(a.pieces[1].cut).not.toBeNull(); expect(a.items.find(i => i.kind === 'pipe' && i.size === '4')!.incomplete).toBeTruthy();
+    const d = header(), b = work(put(put(d, [4, 0, 0], olet('')), [8, 0, 0], olet('2'))); expect(b.pieces[0].cut).toBeCloseTo(68.875, 9); expect(b.pieces[1].why).toMatch(/Enter the takeoff of the branch outlet: header centreline to the socket bottom/); expect(b.pieces[2].why).toMatch(/does not reach the outside of the 4" pipe/); }); // the pipe itself is 2.25 from the centre
+  test('where one cannot go, and where one is suggested', () => {
+    const X: V3 = [4, 0, 0], tee = (b: Partial<RunSpec>, second: Partial<RunSpec> = {}, to: V3 = [4, 4, 0]) => draw(BW4, [[[0, 0, 0], X, '20'], [X, [8, 0, 0], '20', second], [X, to, '20', b]]), why = (d: Iso) => { const w = work(d); expect(stops(w)).not.toBe(''); expect(w.pieces.every(p => p.cut == null)).toBe(true); return w.pieces[0].why; };
+    expect(why(put(tee(S34, {sch: '80'}), X, olet('3')))).toMatch(/same size and schedule/); expect(why(put(tee(S34, {}, [8, 4, 0]), X, olet('3')))).toMatch(/90°/); expect(why(put(tee({size: '6'}), X, olet('3')))).toMatch(/bigger than the pipe/); expect(why(line(BW4, olet('3')))).toMatch(/needs a branch/);
+    expect(why(tee(S34))).toMatch(/joins the two.*pick a branch outlet here/); expect(why(tee({size: '3/4'}))).toMatch(/No figure is listed.*pick a branch outlet here/); expect(why(draw(SW1, [[[0, 0, 0], X, '20'], [X, [8, 0, 0], '20'], [X, [4, 4, 0], '20', {size: '1/2'}]], {}))).toMatch(/reducing tee.*pick a branch outlet here/); expect(why(tee(S34, {size: '3'}))).not.toMatch(/branch outlet/);
+    const g = work(setRun(full(), 'r2', {direct: true})); expect(pieceOf(g, 'r2')!.why).toMatch(/so it is pipe/); });
+  test('taking the branch away leaves a plain joint, and an outlet welded straight to an elbow has no pipe', () => {
+    const d = full(), e = removeRun(d, 'r4'); expect(e.iso.nodes.find(n => n.id === at(d, [4, 0, 0]))!.part).toEqual({kind: 'auto'});
+    // 1" butt weld outlet 3.00 to the bevel, 1" long radius 90 1.50, one 1/8 gap = 4.625
+    const B1: Partial<RunSpec> = {size: '1'}, w = work(setRun(put(draw(BW4, [[[0, 0, 0], [4, 0, 0], '20'], [[4, 0, 0], [8, 0, 0], '20'], [[4, 0, 0], [4, 4, 0], '', B1], [[4, 4, 0], [8, 4, 0], '20', B1]]), [4, 0, 0], olet('3')), 'r3', {direct: true})); expect(w.direct.get('r3')!.centre).toBeCloseTo(4.625, 9); expect(qty(w, 'weld', 'Butt weld', '1')).toBe(2); expect(qty(w, 'weld', 'Branch weld')).toBe(1); });
+  test('the label says what to measure', () => { expect(outletTakeLabel('olet', 'bw')).toBe('header centreline to the bevelled end of the outlet'); expect(outletTakeLabel('stub', 'thd')).toBe('header centreline to the end of the branch pipe'); });
+});
+
 describe('what is missing or cannot be', () => {
   test('a missing length gives no cut, and the total says it is short', () => {
     const d = draw(BW4, [[[0, 0, 0], [4, 0, 0], '48'], [[4, 0, 0], [4, 2, 0], ''], [[4, 2, 0], [0, 2, 0], '48']]), w = work(d); expect(cuts(w)).toEqual([41.875, null, 41.875]); expect(w.pieces[1].why).toBe('Enter the centre to centre length of this run.'); expect(w.items.find(i => i.kind === 'pipe')).toMatchObject({qty: 83.75, incomplete: expect.stringMatching(/1 of 3 pieces has no cut length/)});
@@ -192,13 +271,13 @@ test('tables offered at a point all work there', () => {
 test('random drawings never throw, never cut with something missing, and never change what they were given', () => {
   let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }, of = <T,>(l: readonly T[]) => l[Math.floor(rnd() * l.length)];
   const freeze = (x: any): any => { if (x && typeof x === 'object') { Object.values(x).forEach(freeze); Object.freeze(x); } return x; }, LEN = ['', '', '10', `4' 3-1/2`, '1200 mm', '1', 'junk', '-5', '0', '100', '60'], TAB = [undefined, undefined, undefined, 'junk', ...FITTINGS.map(t => t.id)];
-  const part = (): Part => of<() => Part>([() => ({kind: 'auto', table: of(TAB)}), () => ({kind: 'auto'}), () => ({kind: 'auto'}), () => ({kind: 'open'}), () => ({kind: 'cap'}), () => ({kind: 'joint', table: of(TAB)}), () => ({kind: 'union', length: of(LEN), table: of(TAB)}), () => ({kind: 'reducer', shape: of(['conc', 'ecc'] as const), table: of(TAB)}), () => ({kind: 'flange', cls: of(['150', '300'] as const), pair: rnd() < .6, table: of(TAB), take: of(LEN)}), () => valve(of(['bw', 'sw', 'thd', 'flanged'] as const), of(LEN), {valve: of(['globe', 'angle', 'butterfly'] as const), cls: of([undefined, '150', '300'])}), () => ({kind: 'equipment', name: of(['', 'Pump'])})])();
-  let cut = 0; for (let i = 0; i < 6000; i++) {
+  const part = (): Part => of<() => Part>([() => ({kind: 'auto', table: of(TAB)}), () => ({kind: 'auto'}), () => ({kind: 'auto'}), () => ({kind: 'open'}), () => ({kind: 'cap'}), () => ({kind: 'joint', table: of(TAB)}), () => ({kind: 'union', length: of(LEN), table: of(TAB)}), () => ({kind: 'reducer', shape: of(['conc', 'ecc'] as const), table: of(TAB)}), () => ({kind: 'flange', cls: of(['150', '300'] as const), pair: rnd() < .6, table: of(TAB), take: of(LEN), takes: of([undefined, {r0: of(LEN), r1: of(LEN)}])}), () => valve(of(['bw', 'sw', 'thd', 'flanged'] as const), of(LEN), {valve: of(['globe', 'angle', 'butterfly'] as const), cls: of([undefined, '150', '300'])}), () => ({kind: 'equipment', name: of(['', 'Pump'])}), () => ({kind: 'outlet', style: of(['olet', 'stub'] as const), take: of(LEN)})])();
+  let cut = 0; for (let i = 0; i < 10000; i++) {
     const nodes = Array.from({length: 2 + Math.floor(rnd() * 6)}, (_, k) => ({id: `n${k}`, at: [of([0, 1, 2]), of([0, 1, 2]), of([0, 0, 1])] as V3, part: part()})), joint = of(['bw', 'sw', 'thd'] as const), size = of(['1', '2', '4', '8']);
     const d: Iso = freeze({...newIso(), gaps: {bw: of(['', '1/8', '0', 'x', '-1', '1/8']), sw: of(['', '1/16', 'x']), gasket: of([undefined, '1/16', ''])}, nodes, runs: Array.from({length: 1 + Math.floor(rnd() * 7)}, (_, k) => ({id: `r${k}`, a: of(nodes).id, b: rnd() < .02 ? 'gone' : of(nodes).id, size: rnd() < .8 ? size : of(['1', '2', '4', '9']), sch: of(['40', '80', 'zz']), joint: rnd() < .9 ? joint : of(['bw', 'sw', 'thd'] as const), length: of(LEN), ...(rnd() < .15 ? {direct: true as const} : {})}))});
-    const w = work(d); expect(w.fitted.size).toBe(nodes.length); expect(w.pieces.length + w.direct.size).toBe(d.runs.length); for (const j of w.direct.values()) { expect(d.runs.find(r => r.id === j.run)!.direct).toBe(true); expect(w.pieces.some(p => p.run === j.run)).toBe(false); if (j.centre == null) expect(j.why).not.toBe(''); else expect(j.centre).toBeGreaterThan(0); }
-    for (const p of w.pieces) { const r = d.runs.find(x => x.id === p.run)!, l = calc.parseLen(r.length); if (p.cut == null) { expect(p.why).not.toBe(''); continue; } cut++; expect(p.why).toBe(''); expect(l! > 0).toBe(true); expect(p.cut > 0 && p.cut <= l!).toBe(true); expect(l! - p.takeA! - p.takeB!).toBeCloseTo(p.cut, 9);
-      for (const id of [r.a, r.b]) { const n = nodes.find(x => x.id === id)!; if (n.part.kind === 'valve') expect((calc.parseLen(n.part.length) ?? 0) > 0).toBe(true); expect(w.fitted.get(id)!.problem).toBeUndefined(); } }
+    const w = work(d); expect(w.fitted.size).toBe(nodes.length); expect([...w.pieces.flatMap(p => p.runs ?? [p.run]), ...w.direct.keys()].sort()).toEqual(d.runs.map(r => r.id).sort()); for (const j of w.direct.values()) { expect(d.runs.find(r => r.id === j.run)!.direct).toBe(true); expect(w.pieces.some(p => p.run === j.run)).toBe(false); if (j.centre == null) expect(j.why).not.toBe(''); else expect(j.centre).toBeGreaterThan(0); }
+    for (const p of w.pieces) { const r = d.runs.find(x => x.id === p.run)!, all = (p.runs ?? [p.run]).map(i => calc.parseLen(d.runs.find(x => x.id === i)!.length)), l = all.some(v => v == null || v <= 0) ? null : all.reduce<number>((n, v) => n + v!, 0); if (p.cut == null) { expect(p.why).not.toBe(''); continue; } cut++; expect(p.why).toBe(''); expect(l! > 0).toBe(true); expect(p.cut > 0 && p.cut <= l!).toBe(true); expect(l! - p.takeA! - p.takeB!).toBeCloseTo(p.cut, 9);
+      if (!p.runs) for (const id of [r.a, r.b]) { const n = nodes.find(x => x.id === id)!; if (n.part.kind === 'valve') expect((calc.parseLen(n.part.length) ?? 0) > 0).toBe(true); expect(w.fitted.get(id)!.problem).toBeUndefined(); } }
     for (const q of w.place.values()) expect(q.every(Number.isFinite)).toBe(true); for (const it of w.items) { expect(Number.isFinite(it.qty)).toBe(true); if (it.kind === 'pipe' && w.pieces.some(p => p.cut == null && it.runs!.includes(p.run))) expect(it.incomplete).toBeTruthy(); } }
   expect(cut).toBeGreaterThan(200); });
 test('every part has a name', () => { expect(partName({kind: 'equipment', name: ' '})).toBe('Equipment'); expect(partName(valve('flanged', '', {cls: '300'}))).toBe('Globe valve, flanged, Class 300'); });

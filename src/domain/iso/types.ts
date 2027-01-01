@@ -22,9 +22,11 @@ export type Part =
   | {kind: 'joint'; /** coupling to use on threaded or socket weld */ table?: string} // straight joint: one butt weld, a coupling on threaded or socket weld
   | {kind: 'union'; table?: string; /** the union in hand, tightened and measured: end to end on threaded, socket bottom to socket bottom on socket weld */ length?: string}
   | {kind: 'reducer'; shape: 'conc' | 'ecc'; table?: string; /** eccentric only */ flat?: 'top' | 'bottom'}
-  | {kind: 'flange'; cls: '150' | '300'; table?: string; /** true for a bolted pair, false for one flange (end of line, or against equipment) */ pair: boolean; /** gasket face to the end of the pipe as measured, for slip-on, threaded and socket weld flanges, which have no takeoff in the tables */ take?: string}
+  | {kind: 'flange'; cls: '150' | '300'; table?: string; /** true for a bolted pair, false for one flange (end of line, or against equipment) */ pair: boolean; /** by run id: gasket face to the end of that run's pipe as measured, for slip-on, threaded and socket weld flanges, which have no takeoff in the tables */ takes?: Record<string, string>; /** the old single figure. Read only where it can belong to one kind of flange. Write `takes` */ take?: string}
   | {kind: 'valve'; valve: ValveType; ends: 'bw' | 'sw' | 'thd' | 'flanged'; cls?: '150' | '300'; /** as typed: end to end, or centre to end on an angle valve, which has no end to end length. `valveLengthLabel` in engine.ts says exactly what to measure. The app has no valve tables, so this starts empty and is never guessed */ length: string;
-    /** flanged ends only: the flange on the pipe (weld neck if not picked), and its measured takeoff as on a flange */ table?: string; take?: string}
+    /** flanged ends only: the flange on the pipe (weld neck if not picked), and its measured takeoffs as on a flange */ table?: string; takes?: Record<string, string>; take?: string}
+  /** a branch welded onto the side of a pipe that runs straight through uncut. `take` is typed, never guessed: `outletTakeLabel` in engine.ts says exactly what to measure */
+  | {kind: 'outlet'; style: 'olet' | 'stub'; take: string}
   | {kind: 'equipment'; name: string};
 export type ValveType = 'globe' | 'angle' | 'ball' | 'check' | 'gate' | 'butterfly' | 'solenoid' | 'regulator' | 'expansion' | 'relief' | 'strainer' | 'other';
 
@@ -57,12 +59,12 @@ export type Drawing = Iso | Sketch;
 /** What the engine decided is at a node, after looking at the runs that meet there. */
 export type Fitted = {node: string; /** plain trade name, such as 4" 90° elbow, long radius */ name: string; /** set when it comes from a table in this app */ setId?: string; tableId?: string; row?: string; problem?: string};
 /** One piece of pipe to cut. `cut` is null whenever anything needed is missing, and `why` says what in plain words. */
-export type Piece = {run: string; mark: string; size: string; sch: string; centre: number | null; takeA: number | null; takeB: number | null; cut: number | null; why: string; warnings: string[]};
+export type Piece = {run: string; /** every run this one pipe goes through, in order, when it passes branch outlets. `run` is the first drawn of them. `pieceOf` in engine.ts finds the piece for any run */ runs?: string[]; mark: string; size: string; sch: string; centre: number | null; takeA: number | null; takeB: number | null; cut: number | null; why: string; warnings: string[]};
 /** Two fittings welded straight to each other. `centre` is both takeoffs and one root gap, or null with the reason in `why`. */
 export type Direct = {run: string; size: string; centre: number | null; why: string; warnings: string[]};
 export type Item = {kind: 'pipe' | 'fitting' | 'flange' | 'bolts' | 'gasket' | 'valve' | 'weld' | 'other'; name: string; size: string; qty: number; unit: 'each' | 'in'; /** total is short because something is missing */ incomplete?: string; runs?: string[]; nodes?: string[]; setId?: string; tableId?: string};
 export type Problem = {level: 'stop' | 'check'; text: string; node?: string; run?: string};
-export type Worked = {fitted: Map<string, Fitted>; /** one for every run that has pipe in it, so runs in `direct` are not here */ pieces: Piece[];
+export type Worked = {fitted: Map<string, Fitted>; /** one for every pipe to cut: a run, or several runs in line through branch outlets. Runs in `direct` are not here */ pieces: Piece[];
   /** by run, fitting to fitting. A run marked `direct` that cannot be made that way stays in `pieces`, with no cut length and the reason */ direct: Map<string, Direct>; items: Item[]; problems: Problem[];
   /** true positions in inches, for nodes reached only through measured runs */ place: Map<string, V3>};
 

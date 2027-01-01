@@ -3,7 +3,7 @@
  * A change that cannot be made returns the very same drawing with the reason in `said`, so it is never an undo step.
  */
 import {PIPE, SIZES} from '../../data/tables';
-import {armsAt, between, partName} from './engine';
+import {armsAt, between, branchAt, partName} from './engine';
 import type {Drawing, Iso, Node, Part, Run, Sketch, TitleBlock, V3} from './types';
 
 /** `said` is for the person: what else happened, or why nothing did. */
@@ -23,10 +23,16 @@ const CLEARED = 'That run is now two, so its typed length was cleared. Enter a l
 const BLANK: TitleBlock = {job: '', drawing: '', line: '', service: '', by: '', date: '', rev: '', notes: ''};
 export const newIso = (title: Partial<TitleBlock> = {}): Iso => ({v: 1, kind: 'iso', nodes: [], runs: [], notes: [], north: 0, gaps: {bw: '', sw: ''}, title: {...BLANK, ...title}});
 
+/** A figure measured at a flange belongs to one run. When that run gets another name at this point, or goes, the figure goes with it. */
+function rename(iso: Iso, nodeId: string, from: string, to: string | null): Iso {
+  const n = iso.nodes.find(x => x.id === nodeId), p = n?.part; if (!p || !('takes' in p) || !p.takes || !(from in p.takes)) return iso; const {[from]: fig, ...rest} = p.takes, takes = to ? {...rest, [to]: fig} : rest;
+  const {takes: _, ...bare} = p; return {...iso, nodes: iso.nodes.map(x => x === n ? {...x, part: (Object.keys(takes).length ? {...bare, takes} : bare) as Part} : x)};
+}
 /** Puts a point in a run. The first part keeps the name and place of the run, so cut marks before it do not change. */
 function split(iso: Iso, run: Run, at: V3, part: Part): {iso: Iso; node: string; said: string[]} {
   const node: Node = {id: fresh(iso.nodes, 'n'), at, part}, second: Run = {...run, id: fresh(iso.runs, 'r'), a: node.id, length: ''};
-  return {node: node.id, said: [...(run.length.trim() ? [CLEARED] : []), ...(run.direct ? ['Both parts are still marked fitting to fitting, no pipe.'] : [])], iso: {...iso, nodes: [...iso.nodes, node], runs: [...iso.runs.map(r => r.id === run.id ? {...r, b: node.id, length: ''} : r), second]}};
+  const now = rename(iso, run.b, run.id, second.id); // the far end of the run is now the second part
+  return {node: node.id, said: [...(run.length.trim() ? [CLEARED] : []), ...(run.direct ? ['Both parts are still marked fitting to fitting, no pipe.'] : [])], iso: {...now, nodes: [...now.nodes, node], runs: [...iso.runs.map(r => r.id === run.id ? {...r, b: node.id, length: ''} : r), second]}};
 }
 /** Draws pipe between two places. Joins a point already there, and splits a run when an end lands on the middle of it. */
 export function addRun(iso: Iso, from: string | V3, to: string | V3, spec: RunSpec): Edit {
@@ -47,11 +53,12 @@ export function addRun(iso: Iso, from: string | V3, to: string | V3, spec: RunSp
 export function moveNode(iso: Iso, id: string, to: V3): Edit {
   const at = grid(to), was = pos(iso, id); if (!was) return no(iso, 'That point is no longer on the drawing.'); if (same(was, at)) return {iso, said: [], node: id};
   if (nodeAt(iso, at)) return no(iso, 'There is already a point there.'); if (iso.runs.some(r => { if (r.a === id || r.b === id) return false; const a = pos(iso, r.a), b = pos(iso, r.b); return !!a && !!b && between(at, a, b); })) return no(iso, 'That spot is on another pipe. To join it, draw a run to it.');
-  return {iso: {...iso, nodes: iso.nodes.map(n => n.id === id ? {...n, at} : n)}, said: [], node: id};
+  return {iso: {...iso, nodes: iso.nodes.map(n => n.id === id ? {...n, at} : n)}, said: iso.runs.some(r => (r.a === id || r.b === id) && r.length.trim()) ? ['Typed lengths were kept. Change them if the pipe itself is different.'] : [], node: id};
 }
 export function removeRun(iso: Iso, id: string): Edit {
   const run = iso.runs.find(r => r.id === id); if (!run) return no(iso, 'That run is no longer on the drawing.');
-  const runs = iso.runs.filter(r => r.id !== id), uses = (n: string) => runs.filter(r => r.a === n || r.b === n).length, now: Iso = {...iso, runs, nodes: iso.nodes.filter(n => (n.id !== run.a && n.id !== run.b) || uses(n.id))};
+  const runs = iso.runs.filter(r => r.id !== id), uses = (n: string) => runs.filter(r => r.a === n || r.b === n).length, at = [run.a, run.b], off = at.reduce((d, n) => rename(d, n, id, null), iso);
+  const now: Iso = {...off, runs, nodes: off.nodes.filter(n => !at.includes(n.id) || uses(n.id)).map(n => at.includes(n.id) && n.part.kind === 'outlet' && uses(n.id) < 3 ? {...n, part: {kind: 'auto'}} : n)};
   const left = [run.a, run.b].some(n => { const arms = armsAt(now, n); return arms.length === 2 && now.nodes.find(x => x.id === n)!.part.kind === 'auto' && mergeable(now, n) === null; });
   return {iso: now, said: left ? ['The point where it joined is still there and counts as a joint. Remove that point to make it one pipe.'] : []};
 }
@@ -65,27 +72,57 @@ export function removeNode(iso: Iso, id: string): Edit {
   if (!at.length) return {iso: {...iso, nodes: iso.nodes.filter(n => n.id !== id)}, said: []}; if (at.length === 1) { const e = removeRun(iso, at[0].id); return {...e, said: ['The pipe to this end was removed with it.', ...e.said]}; }
   if (at.length > 2) return no(iso, `${at.length} runs meet here. Remove the branch first.`); const why = mergeable(iso, id); if (why) return no(iso, why);
   const [p, q] = at, far = q.a === id ? q.b : q.a, one: Run = {...p, a: p.a === id ? far : p.a, b: p.b === id ? far : p.b, length: ''}; if (p.weld !== q.weld) delete one.weld; if (p.broken || q.broken) one.broken = true; if (!q.direct) delete one.direct;
-  return {iso: {...iso, nodes: iso.nodes.filter(n => n.id !== id), runs: iso.runs.filter(r => r !== q).map(r => r === p ? one : r)}, run: one.id, said: p.length.trim() || q.length.trim() ? ['Two runs are now one, so their typed lengths were cleared. Enter the length of the whole run.'] : []};
+  const now = rename(iso, far, q.id, p.id); return {iso: {...now, nodes: now.nodes.filter(n => n.id !== id), runs: iso.runs.filter(r => r !== q).map(r => r === p ? one : r)}, run: one.id, said: p.length.trim() || q.length.trim() ? ['Two runs are now one, so their typed lengths were cleared. Enter the length of the whole run.'] : []};
 }
 /** Puts a valve, flange, reducer, union or joint in a run: at `at`, or as near the middle as the grid allows. */
 export function insertPart(iso: Iso, runId: string, part: Part, at?: V3): Edit {
   const run = iso.runs.find(r => r.id === runId), a = run && pos(iso, run.a), b = run && pos(iso, run.b); if (!run || !a || !b) return no(iso, 'That run is no longer on the drawing.');
-  if (part.kind === 'cap' || part.kind === 'open' || part.kind === 'equipment' || (part.kind === 'flange' && !part.pair) || (part.kind === 'valve' && part.valve === 'angle')) return no(iso, `${partName(part)} does not go in the middle of a straight run. Put it on a point.`);
+  if (part.kind === 'cap' || part.kind === 'open' || part.kind === 'equipment' || part.kind === 'outlet' || (part.kind === 'flange' && !part.pair) || (part.kind === 'valve' && part.valve === 'angle')) return no(iso, `${partName(part)} does not go in the middle of a straight run. Put it on a point.`);
   const d = b.map((v, i) => v - a[i]), steps = d.reduce((g, v) => { let x = g, y = Math.abs(v); while (y) [x, y] = [y, x % y]; return x; }, 0), k = Math.floor(steps / 2), spot = at ? grid(at) : a.map((v, i) => v + d[i] / (steps || 1) * k) as V3;
   if (!at && steps < 2) return no(iso, 'This run is drawn too short to put anything in it. Move one end to make it longer, then add it.'); if (!between(spot, a, b)) return no(iso, 'That spot is not on the run.'); if (nodeAt(iso, spot)) return no(iso, 'There is already a point there.');
   const s = split(iso, run, spot, part); return {iso: s.iso, node: s.node, run: run.id, said: [...s.said, ...(part.kind === 'reducer' ? ['Now set the pipe size on one side of the reducer.'] : [])]};
 }
 /** Undefined takes an optional value away. Nothing changed gives back the same drawing. */
 function patched<T extends {id: string}>(list: T[], id: string, patch: Partial<T>): T[] { const o = list.find(x => x.id === id); if (!o) return list; const n = {...o, ...patch}; for (const k of Object.keys(n) as (keyof T)[]) if (n[k] === undefined) delete n[k]; return JSON.stringify(n) === JSON.stringify(o) ? list : list.map(x => x === o ? n : x); }
-export function setRun(iso: Iso, id: string, patch: Partial<Omit<Run, 'id' | 'a' | 'b'>>): Iso { known(patch); const runs = patched<Run>(iso.runs, id, patch); return runs === iso.runs ? iso : {...iso, runs}; }
-export function setNode(iso: Iso, id: string, patch: Partial<Omit<Node, 'id' | 'at'>>): Iso { const nodes = patched<Node>(iso.nodes, id, patch); return nodes === iso.nodes ? iso : {...iso, nodes}; }
+
+// A figure the person measured belongs to the thing it was measured on. When that thing becomes another one, the figure goes, and that is said.
+const MEASURED = {length: {valve: 'The measured valve length was cleared, because it is not the same valve now. Measure it again.', union: 'The measured union length was cleared, because it is not the same union now. Measure it again.'}, take: 'The measured flange takeoff was cleared, because the flange or the pipe is not the same now. Measure it again.', outlet: 'The typed outlet takeoff was cleared, because the outlet or the pipe is not the same now. Measure it again.'};
+type Wipe = {length?: boolean; /** every flange figure, or the one for a run */ takes?: true | string};
+function wipe(part: Part, w: Wipe): {part: Part; said: string[]} {
+  const said: string[] = []; let p = part;
+  if (w.length) { if (p.kind === 'valve' && p.length.trim()) { p = {...p, length: ''}; said.push(MEASURED.length.valve); } else if (p.kind === 'union' && p.length?.trim()) { const {length: _, ...rest} = p; p = rest; said.push(MEASURED.length.union); } else if (p.kind === 'outlet' && p.take.trim()) { p = {...p, take: ''}; said.push(MEASURED.outlet); } }
+  if (w.takes && (p.kind === 'flange' || p.kind === 'valve')) { const {take, takes, ...rest} = p, left = Object.fromEntries(Object.entries(takes ?? {}).filter(([k]) => w.takes !== true && k !== w.takes)), gone = !!take?.trim() || Object.keys(takes ?? {}).some(k => !(k in left) && takes![k].trim()); // the old single figure cannot say which side it is for, so it goes too
+    if (take !== undefined || takes) p = (Object.keys(left).length ? {...rest, takes: left} : rest) as Part; if (gone) said.push(MEASURED.take); }
+  return {part: p, said};
+}
+/** Changes a run. Figures measured on what is at its ends are cleared when the size, the joint or, at an outlet, the schedule no longer matches. */
+export function setRunSaid(iso: Iso, id: string, patch: Partial<Omit<Run, 'id' | 'a' | 'b'>>): Edit {
+  known(patch); const was = iso.runs.find(r => r.id === id), runs = patched<Run>(iso.runs, id, patch); if (!was || runs === iso.runs) return {iso, said: [], run: id};
+  const now = runs.find(r => r.id === id)!, size = now.size !== was.size, joint = now.joint !== was.joint, sch = now.sch !== was.sch, said: string[] = []; if (!size && !joint && !sch) return {iso: {...iso, runs}, said, run: id};
+  const nodes = iso.nodes.map(n => { if (n.id !== was.a && n.id !== was.b) return n; const k = n.part.kind, branch = k === 'outlet' && branchAt(armsAt(iso, n.id))?.branch.run.id === id;
+    const w = wipe(n.part, {length: size || (k === 'outlet' ? sch || (joint && branch) : joint && !(n.part.kind === 'valve' && n.part.ends === 'flanged')), takes: size ? true : joint ? id : undefined}); for (const t of w.said) if (!said.includes(t)) said.push(t); return w.part === n.part ? n : {...n, part: w.part}; });
+  return {iso: {...iso, runs, nodes}, said, run: id};
+}
+/** Changes what is at a point. Measured figures carried over from the old part are cleared when it is a different part. A figure that is new in `patch` stays. */
+export function setNodeSaid(iso: Iso, id: string, patch: Partial<Omit<Node, 'id' | 'at'>>): Edit {
+  const was = iso.nodes.find(n => n.id === id); if (!was) return {iso, said: [], node: id}; let said: string[] = [], use = patch; const p = was.part, q = patch.part;
+  if (q) { const o = p as Record<string, unknown>, n = q as Record<string, unknown>, differs = p.kind !== q.kind || (['valve', 'ends', 'cls', 'table', 'style'] as const).some(k => o[k] !== n[k]), onlyTable = p.kind === 'valve' && q.kind === 'valve' && p.valve === q.valve && p.ends === q.ends && p.cls === q.cls;
+    if (differs) { const text = (v: unknown) => typeof v === 'string' ? v.trim() : '', kept = (k: string) => !!text(n[k]) && text(n[k]) === text(o[k]), takes = (n.takes ?? {}) as Record<string, string>, before = (o.takes ?? {}) as Record<string, string>; let part = q;
+      const first = wipe(part, {length: !onlyTable && (kept('length') || (q.kind === 'outlet' && kept('take')))}); part = first.part; said = first.said; const stale = Object.keys(takes).filter(k => takes[k].trim() && takes[k] === before[k]);
+      if (q.kind !== 'outlet' && kept('take')) { const {take: _, ...rest} = part as Part & {take?: string}; part = rest as Part; said.push(MEASURED.take); } for (const k of stale) { const w = wipe(part, {takes: k}); part = w.part; for (const t of w.said) if (!said.includes(t)) said.push(t); } use = {...patch, part}; } }
+  const nodes = patched<Node>(iso.nodes, id, use); return {iso: nodes === iso.nodes ? iso : {...iso, nodes}, said, node: id};
+}
+/** The same changes where there is nobody to tell. */
+export const setRun = (iso: Iso, id: string, patch: Partial<Omit<Run, 'id' | 'a' | 'b'>>): Iso => setRunSaid(iso, id, patch).iso;
+export const setNode = (iso: Iso, id: string, patch: Partial<Omit<Node, 'id' | 'at'>>): Iso => setNodeSaid(iso, id, patch).iso;
 export const addNote = (iso: Iso, at: V3, text: string): Iso => text.trim() ? {...iso, notes: [...iso.notes, {id: fresh(iso.notes, 't'), at: grid(at), text: text.trim()}]} : iso;
 /** A note emptied is a note removed. */
 export const setNote = (iso: Iso, id: string, text: string): Iso => !iso.notes.some(n => n.id === id) ? iso : {...iso, notes: text.trim() ? iso.notes.map(n => n.id === id ? {...n, text: text.trim()} : n) : iso.notes.filter(n => n.id !== id)};
 /** Clears out runs that go nowhere and points nothing is joined to. */
 export function tidy(iso: Iso): Iso {
   const runs = iso.runs.filter(r => { const a = pos(iso, r.a), b = pos(iso, r.b); return !!a && !!b && !same(a, b); }), on = new Set(runs.flatMap(r => [r.a, r.b])), nodes = iso.nodes.filter(n => on.has(n.id));
-  return runs.length === iso.runs.length && nodes.length === iso.nodes.length ? iso : {...iso, runs, nodes};
+  if (runs.length === iso.runs.length && nodes.length === iso.nodes.length) return iso;
+  const clean = iso.runs.filter(r => !runs.includes(r)).reduce((d, r) => [r.a, r.b].reduce((e, n) => rename(e, n, r.id, null), d), {...iso, nodes}); return {...clean, runs};
 }
 
 // ---- reading a stored drawing. Backups come from outside the app, so nothing in one is trusted.
@@ -98,9 +135,9 @@ const pick = (x: unknown, of: readonly unknown[], w: string) => { if (!of.includ
 const nums = (x: unknown, n: number, w: string, whole = false) => { if (!Array.isArray(x) || x.length !== n || !x.every(v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 100000 && (!whole || Number.isInteger(v)))) bad(w); };
 const list = (x: unknown, w: string, each: (o: Obj) => void): void => { if (!Array.isArray(x) || x.length > 5000) return bad(w); const ids = new Set<unknown>(); for (const v of x) { const o = obj(v, w); str(o.id, `${w} without a name`, 80); if (!o.id || ids.has(o.id)) bad(`${w} named twice`); ids.add(o.id); each(o); } };
 const VALVES = ['globe', 'angle', 'ball', 'check', 'gate', 'butterfly', 'solenoid', 'regulator', 'expansion', 'relief', 'strainer', 'other'], CLS = ['150', '300'], JOINTS = ['bw', 'sw', 'thd'];
-function part(x: unknown) { const p = obj(x, 'a point'); maybe(p.table, 'a fitting'); maybe(p.length, 'a length'); maybe(p.take, 'a takeoff');
+function part(x: unknown) { const p = obj(x, 'a point'); maybe(p.table, 'a fitting'); maybe(p.length, 'a length'); maybe(p.take, 'a takeoff'); if (p.takes !== undefined) for (const v of Object.values(obj(p.takes, 'a takeoff'))) str(v, 'a takeoff');
   switch (p.kind) { case 'auto': case 'open': case 'cap': case 'joint': case 'union': return; case 'reducer': pick(p.shape, ['conc', 'ecc'], 'a reducer'); return pick(p.flat, [undefined, 'top', 'bottom'], 'a reducer'); case 'flange': pick(p.cls, CLS, 'a flange'); return pick(p.pair, [true, false], 'a flange');
-    case 'valve': pick(p.valve, VALVES, 'a valve'); pick(p.ends, [...JOINTS, 'flanged'], 'a valve'); pick(p.cls, [undefined, ...CLS], 'a valve'); return str(p.length, 'a valve'); case 'equipment': return str(p.name, 'equipment'); default: bad('a point of an unknown kind'); } }
+    case 'valve': pick(p.valve, VALVES, 'a valve'); pick(p.ends, [...JOINTS, 'flanged'], 'a valve'); pick(p.cls, [undefined, ...CLS], 'a valve'); return str(p.length, 'a valve'); case 'equipment': return str(p.name, 'equipment'); case 'outlet': pick(p.style, ['olet', 'stub'], 'a branch outlet'); return str(p.take, 'a branch outlet'); default: bad('a point of an unknown kind'); } }
 function title(x: unknown) { const t = obj(x, 'the title block'); for (const k of Object.keys(BLANK)) str(t[k], 'the title block', 5000); }
 
 /** Anything at all in, a pipe drawing out, or an error that says what is wrong. The value itself is returned, so what is stored stays letter for letter the same. */

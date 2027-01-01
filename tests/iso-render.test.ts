@@ -55,7 +55,7 @@ describe('isometric', () => {
     const {iso, run} = maker('x'); run([0, 0, 0], [3, 0, 0], '4', 'bw', ''); const s = says(renderIso(iso, work(iso), {hide: ['sizes', 'marks', 'north']})); expect(s).toEqual(['?']);
   });
   it('prints lengths as typed, piece marks, tags, notes and sizes', () => {
-    const iso = lineSample(), s = says(renderIso(iso, work(iso))); for (const x of ['12\' 3-5/8"', '9\' 0"', '?', '4"', '3/4"', '1', '14', 'HGV-12', 'To condenser', 'Compressor C-1', 'N', '4" × 3" ECC FOB', 'Insulate after test']) expect(s).toContain(x);
+    const iso = lineSample(), s = says(renderIso(iso, work(iso))); for (const x of ['12\' 3-5/8"', '9\' 0"', '?', '4"', '3/4"', '1', '13', '4" × 3/4" OUTLET', 'HGV-12', 'To condenser', 'Compressor C-1', 'N', '4" × 3" ECC FOB', 'Insulate after test']) expect(s).toContain(x);
     expect(says(renderIso(iso, null, {hide: ['dims', 'marks', 'sizes', 'tags', 'notes', 'north']}))).toEqual([]);
   });
   it('breaks the pipe behind, not the one in front', () => {
@@ -70,6 +70,14 @@ describe('isometric', () => {
     const iso = scaleSample(), w = work(iso), r = iso.runs.find(x => x.direct)!; expect(w.direct.has(r.id)).toBe(true);
     const mine = renderIso(iso, w).prims.filter(p => p.id === r.id); expect(mine.filter(p => p.t === 'circle')).toHaveLength(1); expect(mine.filter(p => p.t === 'text').map(p => p.t === 'text' && p.s)).toEqual(['1\'-0 1/8"']);
   });
+  it('gives one pipe through an outlet one balloon and one cut list row, with no weld on the header', () => {
+    const iso = lineSample(), w = work(iso), p = w.pieces.find(x => x.runs)!; expect(p.runs).toEqual(['r5', 'r6']); const s = renderIso(iso, w); expect(says(s).filter(x => x === p.mark)).toHaveLength(1);
+    const node = iso.nodes.find(n => n.part.kind === 'outlet')!; expect(s.prims.filter(q => q.id === node.id && q.t === 'circle')).toHaveLength(0);
+    const rows = says(sheets(iso, w, {views: [], lists: true}).at(0)!); expect(rows).toContain('2 lengths added'); expect(p.cut).not.toBeNull(); expect(w.pieces.filter(x => x.cut === null).length).toBe(1);
+  });
+  it('lands dimensions on the middle of a reducer', () => {
+    const iso = lineSample(), w = work(iso), n = iso.nodes.find(x => x.part.kind === 'reducer')!, c = toScreen(n.at), from = renderIso(iso, w).prims.filter((p): p is Extract<Prim, {t: 'line'}> => p.t === 'line' && p.ink === 'dim' && Math.hypot(p.a[0] - c[0], p.a[1] - c[1]) < 0.01); expect(from.map(p => p.id).sort()).toEqual(['r11', 'r12']);
+  });
   it('highlights without changing the size of the sheet', () => { const iso = lineSample(), w = work(iso), a = renderIso(iso, w), b = renderIso(iso, w, {selected: ['r1', 'n3', 't1'], problems: true, handles: true}); expect(b.box).toEqual(a.box); expect(b.prims.filter(p => p.t !== 'text' && p.ink === 'select').length).toBeGreaterThan(3); expect(b.prims.some(p => p.t !== 'text' && p.ink === 'problem')).toBe(true); });
   it('survives an empty drawing and a single point', () => { const {iso, node} = maker('e'); for (const f of [() => renderIso(iso, work(iso)), () => renderOrtho(iso, work(iso), 'plan')]) expect(Number.isFinite(f().box.w)).toBe(true); node([0, 0, 0]); expect(Number.isFinite(renderIso(iso, work(iso)).box.w)).toBe(true); });
 });
@@ -80,6 +88,10 @@ describe('plan, front and side', () => {
     const line = (id: string) => { const ls = s.prims.filter(p => p.t === 'text' && p.id === id); return ls; }; expect(line('r4').length).toBeGreaterThan(0);
     const dim = (id: string) => Math.max(...s.prims.filter((p): p is Extract<Prim, {t: 'line'}> => p.t === 'line' && p.ink === 'dim' && p.id === id).map(p => Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]))); expect(dim('r4') / dim('r1')).toBeCloseTo(5 / 3, 2); expect(dim('r4') / s.perInch!).toBeCloseTo(60, 1);
     iso.runs[2].length = ''; const n = renderOrtho(iso, work(iso), 'plan'); expect(n.perInch).toBeUndefined(); expect(says(n)).toContain('Not to scale');
+  });
+  it('draws small pipe straight past an eccentric reducer, and keeps its length in every view that shows it', () => {
+    const {iso, run, node} = maker('ecc'); iso.gaps.bw = '1/8'; run([0, 0, 0], [3, 0, 0], '4', 'bw', '3\' 0'); node([3, 0, 0], {kind: 'reducer', shape: 'ecc', flat: 'bottom'}); run([3, 0, 0], [6, 0, 0], '2', 'bw', '2\' 0'); const w = work(iso);
+    for (const v of ['plan', 'front'] as const) { const s = renderOrtho(iso, w, v); expect(s.perInch).toBeDefined(); expect(says(s)).toContain('2\' 0"'); for (const l of s.prims) if (l.t === 'line' && l.ink === 'pipe' && l.w > 3) expect(l.a[1]).toBeCloseTo(l.b[1], 3); }
   });
   it('shows pipe coming at you with a dot and pipe going away as an open ring', () => {
     const rings = (up: number) => { const {iso, run} = maker('r'); run([0, 0, 0], [3, 0, 0]); run([3, 0, 0], [3, 0, up]); return renderOrtho(iso, null, 'plan').prims.filter(p => p.t === 'circle' && p.c[0] === 3 * STEP && p.c[1] === 0 && p.r > 2); };
@@ -94,7 +106,7 @@ describe('plan, front and side', () => {
 
 describe('files', () => {
   it('reads back in pdf.js with the title, every mark, cut lengths and the footer', async () => {
-    const iso = lineSample(), w = work(iso); iso.title.notes += '\n½" × Ø 45° (test) \\ é'; const pages = sheets(iso, w, {views: ['iso', 'plan', 'front', 'side'], lists: true}), bytes = toPdf(pages, iso.title.drawing);
+    const iso = lineSample(); iso.gaps.gasket = ''; const w = work(iso); iso.title.notes += '\n½" × Ø 45° (test) \\ é'; const pages = sheets(iso, w, {views: ['iso', 'plan', 'front', 'side'], lists: true}), bytes = toPdf(pages, iso.title.drawing);
     const lib = await import('pdfjs-dist/legacy/build/pdf.mjs'), task = lib.getDocument({data: bytes, verbosity: 0}), doc = await task.promise; expect(doc.numPages).toBe(pages.length);
     const all: string[] = []; for (let i = 1; i <= doc.numPages; i++) { const p = await doc.getPage(i); expect(p.view).toEqual([0, 0, 792, 612]); const c = (await p.getTextContent()).items.map(x => 'str' in x ? x.str : ''); all.push(c.join('|')); expect(c).toContain(FOOTER); expect(c).toContain('Discharge to condenser'); expect(c).toContain(`${i} of ${doc.numPages}`); }
     for (const p of w.pieces) expect(all[0].split('|')).toContain(p.mark); expect(all[0]).toContain('½" × Ø 45° (test) \\ é'); expect(all[0]).toContain('Root gap: 1/8"'); expect(all[0]).toContain('Gasket thickness: not entered'); expect(all[0]).toContain('Plant 2 ammonia, “sample”');

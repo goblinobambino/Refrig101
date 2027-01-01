@@ -125,17 +125,19 @@ function notesFor(d: Drawing): string[] {
 }
 
 const inches = (v: number | null) => v === null ? '—' : Math.abs(v) < 12 ? calc.fmtFrac(v, 16) : calc.fmtFtIn(v, 16), sch = (s: string) => /^\d/.test(s) ? `Sch ${s}` : s;
+/** The two end points of one pipe drawn as several runs in order. */
+function tips(line: Run[]): [string?, string?] { const f = line[0], l = line.at(-1)!; if (!f) return []; if (f === l) return [f.a, f.b]; const n = line[1], m = line.at(-2)!; return [f.a === n.a || f.a === n.b ? f.b : f.a, l.a === m.a || l.a === m.b ? l.b : l.a]; }
 type Table = (title: string, cols: {h: string; w: number; right?: boolean; bold?: boolean; tick?: boolean}[], rows: string[][], intro?: string) => void;
 const KINDS: Item['kind'][] = ['pipe', 'fitting', 'flange', 'bolts', 'gasket', 'valve', 'weld', 'other'];
 function lists(iso: Iso, w: Worked, table: Table) {
-  const runs = new Map(iso.runs.map(r => [r.id, r])), named = (id?: string) => id ? w.fitted.get(id)?.name || nameOf(iso, id) : '', marks = new Map(w.pieces.map(p => [p.run, p.mark]));
+  const runs = new Map(iso.runs.map(r => [r.id, r])), named = (id?: string) => id ? w.fitted.get(id)?.name || nameOf(iso, id) : '', marks = new Map(w.pieces.flatMap(p => (p.runs ?? [p.run]).map(r => [r, p.mark] as const)));
   if (w.pieces.length) { const none = w.pieces.filter(p => p.cut === null).length;
     table('Cut list', [{h: 'Mark', w: 5, bold: true}, {h: 'Pipe', w: 10}, {h: 'Centre to centre', w: 11, right: true}, {h: 'Take off, end A', w: 17}, {h: 'Take off, end B', w: 17}, {h: 'Cut length', w: 11, right: true, bold: true}, {h: 'Cut', w: 4, tick: true}, {h: 'Notes', w: 25}],
-      w.pieces.map(p => { const r = runs.get(p.run), end = (v: number | null, id?: string) => `${inches(v)}\n${named(id)}`; return [p.mark, `${inchMark(p.size)} ${sch(p.sch)}`, r?.length.trim() ? inchMark(r.length) : 'Not measured', end(p.takeA, r?.a), end(p.takeB, r?.b), inches(p.cut), '', [...(p.cut === null ? [p.why || 'Not worked out'] : []), ...p.warnings].join('\n')]; }),
+      w.pieces.map(p => { const r = runs.get(p.run), line = (p.runs ?? [p.run]).map(x => runs.get(x)!).filter(Boolean), [from, to] = tips(line), end = (v: number | null, id?: string) => `${inches(v)}\n${named(id)}`; return [p.mark, `${inchMark(p.size)} ${sch(p.sch)}`, line.length > 1 ? (p.centre === null ? 'Not measured' : `${inches(p.centre)}\n${line.length} lengths added`) : r?.length.trim() ? inchMark(r.length) : 'Not measured', end(p.takeA, from), end(p.takeB, to), inches(p.cut), '', [...(p.cut === null ? [p.why || 'Not worked out'] : []), ...p.warnings].join('\n')]; }),
       `${none ? `${none} of ${w.pieces.length} pieces ${none === 1 ? 'has' : 'have'} no cut length yet. ` : ''}Lengths are rounded to the nearest 1/16".`); }
   const items = [...w.items].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
   if (items.length) table('Material list', [{h: 'Item', w: 5, right: true}, {h: 'Quantity', w: 11, right: true, bold: true}, {h: 'Size', w: 11}, {h: 'Description', w: 42}, {h: 'Marks', w: 12}, {h: 'Notes', w: 24}],
-    items.map((m, i) => [String(i + 1), m.unit === 'in' ? (m.incomplete && !m.qty ? 'Not known' : inches(m.qty)) : String(m.qty), /\dx\d/.test(m.size) ? m.size.split('x').map(inchMark).join(' × ') : m.size ? inchMark(m.size) : '', m.name, m.kind === 'pipe' ? (m.runs ?? []).map(r => marks.get(r)).filter(Boolean).join(', ') : '', m.incomplete ?? '']), 'Pipe is the total of the cut lengths, with nothing added for waste.');
+    items.map((m, i) => [String(i + 1), m.unit === 'in' ? (m.incomplete && !m.qty ? 'Not known' : inches(m.qty)) : String(m.qty), /\dx\d/.test(m.size) ? m.size.split('x').map(inchMark).join(' × ') : m.size ? inchMark(m.size) : '', m.name, m.kind === 'pipe' ? [...new Set((m.runs ?? []).map(r => marks.get(r)).filter(Boolean))].join(', ') : '', m.incomplete ?? '']), 'Pipe is the total of the cut lengths, with nothing added for waste.');
   const open = [...new Map(w.problems.map(p => [p.text + (p.run ?? p.node ?? ''), p])).values()];
   if (open.length) table('Still to settle', [{h: 'Where', w: 22}, {h: 'What', w: 78}], open.map(p => [p.run ? `Pipe ${marks.get(p.run) ?? ''}`.trim() : p.node ? named(p.node) || 'Point' : 'Drawing', p.text]));
 }
@@ -143,20 +145,20 @@ function lists(iso: Iso, w: Worked, table: Table) {
 // ---------- key to symbols ----------
 /** Only the symbols this drawing uses. Makers and shops draw some valves differently, so every sheet says what its own mean. */
 function legend(iso: Iso, ortho: boolean, width: number): {prims: Prim[]; h: number} | null {
-  const list: {name: string; part: Part; joint: Run['joint']; weld?: Run['weld']; broken?: boolean; legs?: 1}[] = [], seen = new Set<string>(), put = (x: (typeof list)[number]) => { if (!seen.has(x.name)) { seen.add(x.name); list.push(x); } };
+  const list: {name: string; part: Part; joint: Run['joint']; weld?: Run['weld']; broken?: boolean; legs?: 1; branch?: true}[] = [], seen = new Set<string>(), put = (x: (typeof list)[number]) => { if (!seen.has(x.name)) { seen.add(x.name); list.push(x); } };
   const touch = new Map(iso.nodes.map(n => [n.id, iso.runs.filter(r => r.a === n.id || r.b === n.id)]));
   const loose = iso.runs.some(r => r.joint === 'bw' && !r.weld);
   for (const r of iso.runs) if (r.joint === 'bw') put(r.weld === 'field' ? {name: 'Butt weld, field', part: {kind: 'joint'}, joint: 'bw', weld: 'field'} : {name: !loose ? 'Butt weld, shop' : iso.runs.some(x => x.weld === 'shop' && x.joint === 'bw') ? 'Butt weld, shop or not picked' : 'Butt weld, shop or field not picked', part: {kind: 'joint'}, joint: 'bw'}); else if (r.joint === 'sw') put({name: r.weld === 'field' ? 'Socket weld, field' : 'Socket weld', part: {kind: 'joint'}, joint: 'sw', weld: r.weld}); else put({name: 'Threaded', part: {kind: 'joint'}, joint: 'thd'});
-  for (const n of iso.nodes) { const p = n.part, j = touch.get(n.id)![0]?.joint ?? 'bw'; if (p.kind === 'valve') put({name: partName({...p, ends: 'bw'}).split(',')[0], part: {...p, ends: 'bw', table: undefined}, joint: 'bw'}); else if (p.kind === 'flange' || p.kind === 'reducer' || p.kind === 'union') put({name: partName(p), part: p, joint: j}); else if (p.kind === 'cap') put({name: partName(p), part: p, joint: j, legs: 1}); }
+  for (const n of iso.nodes) { const p = n.part, j = touch.get(n.id)![0]?.joint ?? 'bw'; if (p.kind === 'valve') put({name: partName({...p, ends: 'bw'}).split(',')[0], part: {...p, ends: 'bw', table: undefined}, joint: 'bw'}); else if (p.kind === 'flange' || p.kind === 'reducer' || p.kind === 'union') put({name: partName(p), part: p, joint: j}); else if (p.kind === 'outlet') { const all = touch.get(n.id)!, small = [...all].sort((a, b) => (calc.parseLen(a.size) ?? 0) - (calc.parseLen(b.size) ?? 0))[0]; put({name: partName(p), part: p, joint: small?.joint ?? 'bw', branch: true}); } else if (p.kind === 'cap') put({name: partName(p), part: p, joint: j, legs: 1}); }
   if (iso.runs.some(r => r.broken)) put({name: 'Pipe broken, drawn short', part: {kind: 'auto'}, joint: 'bw', broken: true});
   const prims: Prim[] = [], cols = Math.max(2, Math.floor(width / 108)), cw = width / cols, rh = 25, cells = list.length + (ortho ? 3 : 0); if (!cells) return null;
   const words = (i: number, s: string) => { const x = (i % cols) * cw + 50, y = Math.floor(i / cols) * rh + 14, f = fold(s, cw - 54, 7); f.slice(0, 3).forEach((t, j) => prims.push(txt(x, y + 2.5 + (j - (Math.min(3, f.length) - 1) / 2) * 7.6, t, 7))); };
   list.forEach((x, i) => {
     const two = iso.nodes.find(n => n.part.kind === 'reducer') && x.part.kind === 'reducer', run = (id: string, a: string, b: string, size: string): Run => ({id, a, b, size, sch: '', joint: x.joint, length: '', weld: x.weld, broken: x.broken});
     const nodes: Node[] = [{id: 'a', at: [-1, 0, 0], part: {kind: 'auto'}}, {id: 'm', at: [0, 0, 0], part: x.part}, {id: 'b', at: x.part.kind === 'valve' && (x.part.valve === 'angle') ? [0, 0, 0.75] : [1, 0, 0], part: {kind: 'auto'}}];
-    if (x.broken) nodes.splice(1, 1);
-    const mini: Iso = {...iso, north: 0, nodes: x.legs ? nodes.slice(0, 2) : nodes, notes: [], runs: x.broken ? [run('r', 'a', 'b', '2')] : x.legs ? [run('r', 'a', 'm', '2')] : [run('r', 'a', 'm', two ? '4' : '2'), run('s', 'm', 'b', '2')]};
-    const s = renderOrtho(mini, null, 'front', {hide: ['dims', 'marks', 'sizes', 'tags', 'notes', 'north']}), k = Math.min(0.52, 23 / (STEP * 1)), ys = s.prims.filter(p => p.id !== 'title'), lift = x.part.kind === 'valve' && x.part.valve !== 'other' ? (x.part.valve === 'angle' ? 6 : 5) : 0;
+    if (x.broken) nodes.splice(1, 1); if (x.branch) nodes.push({id: 'c', at: [0, 0, 0.85], part: {kind: 'auto'}});
+    const mini: Iso = {...iso, north: 0, nodes: x.legs ? nodes.slice(0, 2) : nodes, notes: [], runs: x.branch ? [{...run('r', 'a', 'm', '4'), joint: 'bw'}, {...run('s', 'm', 'b', '4'), joint: 'bw'}, run('t', 'm', 'c', '2')] : x.broken ? [run('r', 'a', 'b', '2')] : x.legs ? [run('r', 'a', 'm', '2')] : [run('r', 'a', 'm', two ? '4' : '2'), run('s', 'm', 'b', '2')]};
+    const s = renderOrtho(mini, null, 'front', {hide: ['dims', 'marks', 'sizes', 'tags', 'notes', 'north']}), k = Math.min(0.52, 23 / (STEP * 1)), ys = s.prims.filter(p => p.id !== 'title'), lift = x.branch ? 7 : x.part.kind === 'valve' && x.part.valve !== 'other' ? (x.part.valve === 'angle' ? 6 : 5) : 0;
     prims.push(...ys.map(p => ({...shift(p, [(i % cols) * cw + 23, Math.floor(i / cols) * rh + 14 + lift], k * 0.8), id: undefined})));
     words(i, x.name);
   });

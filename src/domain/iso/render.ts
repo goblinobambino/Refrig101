@@ -84,7 +84,7 @@ export const inchMark = (s: string) => { const t = s.trim(); return /[\d½¼¾�
 
 // ---------- label placement ----------
 type Solid = {a: Pt; b: Pt; r: number; owner?: string};
-type Dim = {id: string; a: Pt; b: Pt; text: string};
+type Dim = {id: string; a: Pt; b: Pt; text: string; /** how close the extension lines come to the points, 9 if not given. 0 runs them under the symbol to its middle */ from?: [number, number]};
 type Put = {d: Dim; off: Pt; prims: Prim[]; soft: Solid[]; box: Box};
 /** Remembers what is already on the sheet and finds free space for the next label. */
 export class Placer {
@@ -98,21 +98,22 @@ export class Placer {
       else this.boxes.push(textBox(p));
     }
   }
-  /** 0 when the space is free. Steel and other words cost far more than thin lines. */
-  cost(b: Box, gap = 2.5): number {
+  /** 0 when the space is free. Gives up early once it costs more than `limit`. Steel and other words cost far more than thin lines. */
+  cost(b: Box, gap = 2.5, limit = Infinity): number {
     const g = {...b, hw: b.hw + gap, hh: b.hh + gap}, R = Math.hypot(g.hw, g.hh), [x, y] = b.c; let n = 0;
     const clear = (s: Solid) => { const m = R + s.r + 1; return s.a[0] > x + m && s.b[0] > x + m || s.a[0] < x - m && s.b[0] < x - m || s.a[1] > y + m && s.b[1] > y + m || s.a[1] < y - m && s.b[1] < y - m; }; // plainly nowhere near
-    for (const s of this.solid) if (!clear(s) && lineTouches(g, s.a, s.b, s.r)) n += 1000;
-    for (const o of this.boxes) if (boxesTouch(g, o)) n += 1000;
-    for (const s of this.soft) if (!clear(s) && lineTouches(b, s.a, s.b, s.r + 1)) n += 130;
+    for (const s of this.solid) if (!clear(s) && lineTouches(g, s.a, s.b, s.r)) { n += 1000; if (n >= limit) return n; }
+    for (const o of this.boxes) if (boxesTouch(g, o)) { n += 1000; if (n >= limit) return n; }
+    for (const s of this.soft) if (!clear(s) && lineTouches(b, s.a, s.b, s.r + 1)) n += 200;
     return n;
   }
   /** What it costs to draw a thin line here. */
-  lineCost(a: Pt, b: Pt, own?: string[]): number {
+  lineCost(a: Pt, b: Pt, own?: string[], limit = Infinity): number {
     let n = 0; const d = unit(sub(b, a)), L = len(sub(b, a)), x0 = Math.min(a[0], b[0]) - 8, x1 = Math.max(a[0], b[0]) + 8, y0 = Math.min(a[1], b[1]) - 8, y1 = Math.max(a[1], b[1]) + 8;
     const clear = (s: Solid) => s.a[0] + s.r < x0 && s.b[0] + s.r < x0 || s.a[0] - s.r > x1 && s.b[0] - s.r > x1 || s.a[1] + s.r < y0 && s.b[1] + s.r < y0 || s.a[1] - s.r > y1 && s.b[1] - s.r > y1;
-    for (const o of this.boxes) if (Math.abs(o.c[0] - (x0 + x1) / 2) < (x1 - x0) / 2 + o.hw + o.hh && Math.abs(o.c[1] - (y0 + y1) / 2) < (y1 - y0) / 2 + o.hw + o.hh && lineTouches(o, a, b, 2.5)) n += 400;
+    for (const o of this.boxes) if (Math.abs(o.c[0] - (x0 + x1) / 2) < (x1 - x0) / 2 + o.hw + o.hh && Math.abs(o.c[1] - (y0 + y1) / 2) < (y1 - y0) / 2 + o.hw + o.hh && lineTouches(o, a, b, 2.5)) { n += 400; if (n >= limit) return n; }
     for (const s of this.solid) {
+      if (n >= limit) return n;
       if (own && s.owner && own.includes(s.owner) || clear(s)) continue;
       const e = sub(s.b, s.a), el = len(e);
       if (!el) { if (toSegment(s.a, a, b).far < s.r + 1) n += 40; continue; }
@@ -120,6 +121,7 @@ export class Placer {
       else if (meet(a, b, s.a, s.b)) n += 60;
     }
     for (const s of this.soft) {
+      if (n >= limit) return n;
       if (clear(s)) continue;
       const e = sub(s.b, s.a), el = len(e); if (!el) continue;
       if (Math.abs(cross(d, e)) / el < 0.05) { const p = dot(sub(s.a, a), d), q = dot(sub(s.b, a), d); if (Math.abs(cross(d, sub(s.a, a))) < 6 && Math.min(Math.max(p, q), L) - Math.max(Math.min(p, q), 0) > 1) n += 120; }
@@ -138,7 +140,7 @@ function meet(a: Pt, b: Pt, c: Pt, d: Pt): {t: number; u: number} | null {
 /** How 3D becomes flat. `pos` gives positions in grid-step units (true inches scaled, when a view is to scale). */
 export type View = {flat: boolean; pos(n: Node): V3; to(v: V3): Pt; depth(v: V3): number; /** which way north points on the sheet, or null */ north: Pt | null; /** where a note goes, when points have been moved to true positions */ note?(at: V3): V3};
 type Leg = {run: Run; u: Pt; d3: V3; len: number; /** the run stops here, so flow as drawn arrives */ arrives: boolean};
-type Spot = {n: Node; p: Pt; z: number; legs: Leg[]; through: number; k: number; stack: Spot[] | null; front: boolean; hidden: boolean; trim: number};
+type Spot = {n: Node; /** every pipe here with its true direction, those seen end on included */ arms: {run: Run; d3: V3}[]; p: Pt; z: number; legs: Leg[]; through: number; k: number; stack: Spot[] | null; front: boolean; hidden: boolean; trim: number};
 const AX: V3[] = [[0, 0, 1], [1, 0, 0], [0, 1, 0]];
 
 const fam = (v: ValveType) => v === 'angle' || v === 'relief';
@@ -146,6 +148,7 @@ const H = 13, HW = 8.5; // half length and half width of a valve body
 function reach(p: Part, legs: number): number {
   switch (p.kind) {
     case 'auto': return legs < 2 ? 0 : 15;
+    case 'outlet': return 20;
     case 'open': return 4;
     case 'cap': return 14;
     case 'joint': return 13;
@@ -161,14 +164,17 @@ function reach(p: Part, legs: number): number {
 export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts = {}): Scene {
   const size = o.text ?? TEXT, off = (h: Hide) => o.hide?.includes(h), chosen = new Set(typeof o.selected === 'string' ? [o.selected] : o.selected ?? []);
   const spots = new Map<string, Spot>();
-  for (const n of iso.nodes) { const v = view.pos(n); spots.set(n.id, {n, p: view.to(v), z: view.depth(v), legs: [], through: 0, k: 1, stack: null, front: false, hidden: false, trim: 0}); }
-  type Way = {run: Run; A: Spot; B: Spot; L: number; end: boolean; gaps: [number, number][]; dashed: {t0: number; t1: number; side: Pt}[]};
+  for (const n of iso.nodes) { const v = view.pos(n); spots.set(n.id, {n, arms: [], p: view.to(v), z: view.depth(v), legs: [], through: 0, k: 1, stack: null, front: false, hidden: false, trim: 0}); }
+  type Way = {run: Run; A: Spot; B: Spot; a: Pt; b: Pt; L: number; end: boolean; gaps: [number, number][]; dashed: {t0: number; t1: number; side: Pt}[]};
   const ways: Way[] = [];
   for (const run of iso.runs) {
     const A = spots.get(run.a), B = spots.get(run.b); if (!A || !B || A === B) continue;
-    const d3 = v3(view.pos(A.n), view.pos(B.n)), d = sub(B.p, A.p), L = len(d), end = L < 0.05 * STEP;
+    const g = v3(A.n.at, B.n.at), full = v3(view.pos(A.n), view.pos(B.n)), G = Math.hypot(...g) || 1, along = (full[0] * g[0] + full[1] * g[1] + full[2] * g[2]) / G;
+    // Past an eccentric reducer the centreline steps over. In a view to scale the small pipe starts at the step, so it is drawn straight and not leaning.
+    const step = full.map((x, i) => x - g[i] / G * along) as V3, steps = Math.hypot(...step) > 1e-6 && G > 0, zero = view.to([0, 0, 0]), by = sub(view.to(step), zero), small = (s: Spot) => s.n.part.kind === 'reducer' && s.n.part.shape === 'ecc' && iso.runs.some(r => r !== run && (r.a === s.n.id || r.b === s.n.id) && sizeOf(r.size) > sizeOf(run.size));
+    const atA = steps && small(A), atB = steps && !atA && small(B), a = atA ? add(A.p, by) : A.p, b = atB ? sub(B.p, by) : B.p, d3 = atA || atB ? v3(step, full) : full, d = sub(b, a), L = len(d), end = L < 0.05 * STEP;
     if (end && Math.hypot(...d3) < 1e-9) continue;
-    ways.push({run, A, B, L, end, gaps: [], dashed: []});
+    ways.push({run, A, B, a, b, L, end, gaps: [], dashed: []}); A.arms.push({run, d3}); B.arms.push({run, d3: v3(d3, [0, 0, 0])});
     if (end) { A.through++; B.through++; continue; }
     A.legs.push({run, u: unit(d), d3, len: L, arrives: false}); B.legs.push({run, u: unit([-d[0], -d[1]]), d3: v3(d3, [0, 0, 0]), len: L, arrives: true});
   }
@@ -179,31 +185,35 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
   for (const w of ways) if (w.end) { const s = [...new Set([...(w.A.stack ?? [w.A]), ...(w.B.stack ?? [w.B])])]; for (const x of s) x.stack = s; }
   for (const s of all) { if (s.stack) s.front = s.z >= Math.max(...s.stack.map(x => x.z)) - 1e-9; }
   const RING = 8;
+  /** the two runs an outlet is welded to: one pipe going straight through */
+  const header = (s: Spot): Run[] => { for (const [i, a] of s.arms.entries()) for (const b of s.arms.slice(i + 1)) if (straight(a.d3, b.d3)) return [a.run, b.run]; return []; };
+  /** an outlet whose branch goes straight away behind the header: nothing breaks the header */
+  const behind = (s: Spot) => s.n.part.kind === 'outlet' && !!s.stack && s.front && header(s).every(r => s.legs.some(l => l.run === r)) && s.legs.length > 1;
   for (const s of all) {
     const need = Math.max(reach(s.n.part, s.legs.length + s.through), s.stack ? 16 : 0);
     if (need && s.legs.length) s.k = Math.max(0.3, Math.min(1, 0.46 * Math.min(...s.legs.map(l => l.len)) / need));
   }
   for (const s of all) if (s.stack) s.k = Math.min(...s.stack.map(x => x.k));
   for (const s of all) { const p = s.n.part, L2 = s.legs.length;
-    s.trim = s.stack ? (s.front ? RING : RING + 4) * s.k : p.kind === 'valve' ? H * s.k : p.kind === 'reducer' ? 12 * s.k : p.kind === 'cap' ? 8 * s.k
+    s.trim = behind(s) ? 0 : s.stack ? (s.front ? RING : RING + 4) * s.k : p.kind === 'valve' ? H * s.k : p.kind === 'reducer' ? 12 * s.k : p.kind === 'cap' ? 8 * s.k
       : p.kind === 'auto' && L2 === 2 && s.legs.every(l => l.run.joint === 'bw') && dot(s.legs[0].u, s.legs[1].u) > -0.999 ? 12 * s.k : 0; }
   const radius = (s: Spot) => s.stack ? RING * s.k + 3 : s.n.part.kind === 'valve' ? 12 * s.k : s.n.part.kind === 'auto' && s.legs.length < 2 ? 0 : 9 * s.k;
 
   // ---- what passes in front of what
   const depthAt = (w: Way, t: number) => w.A.z + (w.B.z - w.A.z) * t, ends = (w: Way, s: Spot) => w.A === s || w.B === s || !!s.stack?.some(x => x === w.A || x === w.B);
   for (let i = 0; i < flatWays.length; i++) for (let j = i + 1; j < flatWays.length; j++) {
-    const a = flatWays[i], b = flatWays[j], ua = unit(sub(a.B.p, a.A.p)), ub = unit(sub(b.B.p, b.A.p));
+    const a = flatWays[i], b = flatWays[j], ua = unit(sub(a.b, a.a)), ub = unit(sub(b.b, b.a));
     if (Math.abs(cross(ua, ub)) < 0.02) { // the same line on the sheet: the one behind is moved a hair to the side and dashed
-      if (!view.flat || Math.abs(cross(ua, sub(b.A.p, a.A.p))) > 1.5) continue;
-      const pos = (w: Way, p: Pt) => dot(sub(p, w.A.p), unit(sub(w.B.p, w.A.p))) / w.L, q0 = pos(a, b.A.p), q1 = pos(a, b.B.p), lo = Math.max(0, Math.min(q0, q1)), hi = Math.min(1, Math.max(q0, q1));
+      if (!view.flat || Math.abs(cross(ua, sub(b.a, a.a))) > 1.5) continue;
+      const pos = (w: Way, p: Pt) => dot(sub(p, w.a), unit(sub(w.b, w.a))) / w.L, q0 = pos(a, b.a), q1 = pos(a, b.b), lo = Math.max(0, Math.min(q0, q1)), hi = Math.min(1, Math.max(q0, q1));
       if ((hi - lo) * a.L < 3) continue;
-      const za = depthAt(a, (lo + hi) / 2), m = mix(a.A.p, a.B.p, (lo + hi) / 2), zb = depthAt(b, pos(b, m)); if (Math.abs(za - zb) < 0.01) continue;
-      const rear = za < zb ? a : b, e = [pos(rear, mix(a.A.p, a.B.p, lo)), pos(rear, mix(a.A.p, a.B.p, hi))].sort((x, y) => x - y);
+      const za = depthAt(a, (lo + hi) / 2), m = mix(a.a, a.b, (lo + hi) / 2), zb = depthAt(b, pos(b, m)); if (Math.abs(za - zb) < 0.01) continue;
+      const rear = za < zb ? a : b, e = [pos(rear, mix(a.a, a.b, lo)), pos(rear, mix(a.a, a.b, hi))].sort((x, y) => x - y);
       rear.gaps.push([e[0], e[1]]); rear.dashed.push({t0: e[0], t1: e[1], side: Math.abs(ua[0]) > 0.7 ? [0, 6] : [6, 0]});
       continue;
     }
     if (ends(a, b.A) || ends(a, b.B)) continue;
-    const x = meet(a.A.p, a.B.p, b.A.p, b.B.p); if (!x) continue;
+    const x = meet(a.a, a.b, b.a, b.b); if (!x) continue;
     const za = depthAt(a, x.t), zb = depthAt(b, x.u); if (Math.abs(za - zb) < 0.01) continue;
     const half = 7 / Math.max(0.5, Math.abs(cross(ua, ub)));
     if (za < zb) a.gaps.push([x.t - half / a.L, x.t + half / a.L]); else b.gaps.push([x.u - half / b.L, x.u + half / b.L]);
@@ -211,7 +221,7 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
   const over: {w: Way; t: number}[] = [];
   for (const s of all) for (const w of flatWays) {
     if (ends(w, s)) continue;
-    const h = toSegment(s.p, w.A.p, w.B.p), R = radius(s), z = depthAt(w, h.t);
+    const h = toSegment(s.p, w.a, w.b), R = radius(s), z = depthAt(w, h.t);
     if (view.flat && z > s.z + 0.01 && h.far < 3) { s.hidden = true; continue; }
     if (!R || h.far >= R) continue;
     if (z < s.z - 0.01) { const half = Math.sqrt(R * R - h.far * h.far) + 3; w.gaps.push([h.t - half / w.L, h.t + half / w.L]); }
@@ -226,7 +236,7 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
   function skewPlane(A: Spot, B: Spot, id: string) {
     const a = view.pos(A.n), b = view.pos(B.n), d = v3(a, b), on = d.map(x => Math.abs(x) > 1e-6), n = on.filter(Boolean).length; if (n < 2) return;
     const tri = (p: V3, q: V3, cs: V3[], hatch: V3) => {
-      const score = (c: V3) => flatWays.reduce((s, w) => { for (const e of [p, q]) { const m = mix(view.to(c), view.to(e), 0.5); if (toSegment(m, w.A.p, w.B.p).far < 3) s++; } return s; }, 0);
+      const score = (c: V3) => flatWays.reduce((s, w) => { for (const e of [p, q]) { const m = mix(view.to(c), view.to(e), 0.5); if (toSegment(m, w.a, w.b).far < 3) s++; } return s; }, 0);
       const c = cs.length > 1 && score(cs[1]) < score(cs[0]) ? cs[1] : cs[0], P = view.to(p), Q = view.to(q), K = view.to(c);
       line(skew, P, K, FINE, 'thin', id); line(skew, K, Q, FINE, 'thin', id);
       // Hatch lines run along one leg of the corner, from the other leg to the pipe.
@@ -238,7 +248,7 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
     else { const low: V3 = d[2] > 0 ? [b[0], b[1], a[2]] : [a[0], a[1], b[2]], from = d[2] > 0 ? a : b; tri(a, b, [low], [0, 0, 1]); tri(from, low, [[low[0], from[1], low[2]], [from[0], low[1], low[2]]], [1, 0, 0]); }
   }
   for (const w of flatWays) {
-    const id = w.run.id, P = (t: number) => mix(w.A.p, w.B.p, t), t0 = w.A.trim / w.L, t1 = 1 - w.B.trim / w.L, d = unit(sub(w.B.p, w.A.p));
+    const id = w.run.id, P = (t: number) => mix(w.a, w.b, t), t0 = w.A.trim / w.L, t1 = 1 - w.B.trim / w.L, d = unit(sub(w.b, w.a));
     if (w.run.broken) {
       const free = [0.5, 0.42, 0.58, 0.34, 0.66].find(t => !w.gaps.some(g => t > g[0] - 8 / w.L && t < g[1] + 8 / w.L)) ?? 0.5, c = P(free), v = crossAxis(w.A.legs.find(l => l.run === w.run)!);
       w.gaps.push([free - 3.5 / w.L, free + 3.5 / w.L]);
@@ -262,7 +272,7 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
 
   for (const s of [...all].sort((a, b) => a.z - b.z)) if (!s.hidden) symbol(s);
   for (const {w, t} of over) { // pipe passing in front of a symbol
-    const d = unit(sub(w.B.p, w.A.p)), c = mix(w.A.p, w.B.p, t), q: Pt = [-d[1], d[0]], a = add(c, d, -Math.min(12, t * w.L)), b = add(c, d, Math.min(12, (1 - t) * w.L));
+    const d = unit(sub(w.b, w.a)), c = mix(w.a, w.b, t), q: Pt = [-d[1], d[0]], a = add(c, d, -Math.min(12, t * w.L)), b = add(c, d, Math.min(12, (1 - t) * w.L));
     sym.push({t: 'poly', pts: [add(a, q, 5), add(b, q, 5), add(b, q, -5), add(a, q, -5)], close: true, fill: 'paper', id: w.run.id}); line(sym, a, b, PIPE, 'pipe', w.run.id);
   }
 
@@ -293,6 +303,12 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
       for (const l of legs.slice(0, 1)) { const f = fr(l.u, crossAxis(l));
         if (l.run.joint === 'bw') poly([f(8, -7), ...[-60, -30, 0, 30, 60].map(g => f(8 - 8 * Math.cos(g * Math.PI / 180), 7 * Math.sin(g * Math.PI / 180))), f(8, 7)], 'pipe'); else poly([f(0, -7), f(9, -7), f(9, 7), f(0, 7)], 'pipe');
         mark(l, l.run.joint === 'bw' ? 12 : 9.5); }
+    } else if (part.kind === 'outlet') {
+      const main = header(s);
+      for (const l of legs) { if (main.includes(l.run)) continue; // the header is one pipe, so nothing is marked on it
+        const f = fr(l.u, crossAxis(l)), b = s.stack ? RING + 2 : 1.7;
+        if (part.style === 'olet') { poly([f(b, -8.5), f(b, 8.5), f(b + 9, 5), f(b + 9, -5)], 'paper'); mark(l, b + (l.run.joint === 'bw' ? 12.5 : 10.5)); } else mark(l, b + 4); }
+      if (!main.length) for (const l of legs) mark(l, 9);
     } else if (part.kind === 'joint') {
       if (legs.every(l => l.run.joint === 'bw')) { if (legs.length) mark({...legs[0], run: {...legs[0].run, weld: legs.some(l => l.run.weld === 'field') ? 'field' : 'shop'}}, edge); } else for (const l of legs) mark(l, Math.max(edge, 5));
     } else if (part.kind === 'union') {
@@ -304,7 +320,8 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
       const big = [...legs].sort((a, b) => sizeOf(b.run.size) - sizeOf(a.run.size))[0];
       if (big && !s.stack) { const f = fr(big.u, crossAxis(big)), level = Math.abs(big.d3[2]) < 0.5 * Math.hypot(...big.d3), side = !level || len(sub(view.to(AX[0]), view.to([0, 0, 0]))) > STEP / 2, flat = part.shape === 'ecc' && side ? (part.flat === 'bottom' ? -1 : 1) : 0;
         poly(flat ? [f(12, -9), f(12, 9), f(-12, flat > 0 ? 9 : 3.5), f(-12, flat > 0 ? -3.5 : -9)] : [f(12, -9), f(12, 9), f(-12, 4.5), f(-12, -4.5)], 'paper');
-        if (!flat && part.shape === 'ecc') ln(f(12, 0), f(-12, 0), 0.9); }
+        if (!flat && part.shape === 'ecc') ln(f(12, 0), f(-12, 0), 0.9);
+        ln(f(0, flat ? (flat > 0 ? -6.2 : -9) : -6.7), f(0, flat ? (flat > 0 ? 9 : 6.2) : 6.7), 0.9); } // the middle, where lengths are measured to
     } else if (part.kind === 'valve') valve(s, part.valve, part.ends);
     else if (legs.length + s.through > 1 && !(legs.length === 2 && !s.through && straight(legs[0].d3, legs[1].d3))) { // elbow, 45 or tee, from the shape
       if (s.trim && !s.stack) { const [a, b] = legs, pa = add(c, a.u, s.trim), pb = add(c, b.u, s.trim), pts: Pt[] = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(mix(mix(pa, c, t), mix(c, pb, t), t)); } sym.push({t: 'poly', pts, ink: 'pipe', w: PIPE, id}); }
@@ -316,7 +333,8 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
     // Pipe end on: a dot means it comes at you, an empty ring means it goes away behind the fitting you are looking at.
     if (s.stack && s.front) {
       if (s.stack.some(x => x.n.part.kind === 'valve' || x.n.part.kind === 'flange')) ring(c, RING + 4, 'paper');
-      ring(c, RING, 'paper'); if (!legs.length) sym.push({t: 'circle', c, r: 2.8 * k, fill: 'pipe', id});
+      if (part.kind === 'outlet' && part.style === 'olet' || s.stack.some(x => x.n.part.kind === 'outlet' && x.n.part.style === 'olet' && x.arms.some(a => !header(x).includes(a.run) && !x.legs.some(l => l.run === a.run)))) ring(c, RING + 4, 'paper');
+      ring(c, RING, 'paper'); if (behind(s)) { const [l, m] = legs.filter(l => header(s).includes(l.run)); line(sym, add(c, l.u, RING + 5), add(c, m.u, RING + 5), PIPE, 'pipe', id); } else if (!legs.length) sym.push({t: 'circle', c, r: 2.8 * k, fill: 'pipe', id});
     }
 
     function valve(s: Spot, v: ValveType, endsAs: 'bw' | 'sw' | 'thd' | 'flanged') {
@@ -358,7 +376,7 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
   const lengthOf = (r: Run) => { const c = worked?.direct?.get(r.id); return c ? (c.centre === null ? '?' : Math.abs(c.centre) < 12 ? calc.fmtFrac(c.centre, 16) : calc.fmtFtIn(c.centre, 16)) : r.length.trim() ? inchMark(r.length) : '?'; };
   const covered = (w: Way) => w.dashed.some(h => h.t1 - h.t0 > 0.95);
   const sideOf = new Map<string, Pt>();
-  if (!off('dims')) for (const d of dimensions(flatWays.filter(w => !covered(w) && (!view.flat || Math.abs(w.A.z - w.B.z) < 0.01)).map(w => ({id: w.run.id, a: w.A.p, b: w.B.p, text: lengthOf(w.run)})), place, {size, iso: !view.flat, middle})) { labels.push(...d.prims); sideOf.set(d.d.id, d.off); }
+  if (!off('dims')) for (const d of dimensions(flatWays.filter(w => !covered(w) && (!view.flat || Math.abs(view.depth(w.A.n.at) - view.depth(w.B.n.at)) < 0.01)).map(w => ({id: w.run.id, a: w.a, b: w.b, text: lengthOf(w.run), from: [w.A, w.B].map(s => ['reducer', 'union'].includes(s.n.part.kind) && !s.stack ? 0 : 9) as [number, number]})), place, {size, iso: !view.flat, middle})) { labels.push(...d.prims); sideOf.set(d.d.id, d.off); }
   /** tries spots in growing circles round `at`; draws a pointer when the label ends up away from it */
   const near = (lines: string[], targets: Pt[], from: number, id: string, b: {own?: string[]; stop?: number; balloon?: boolean; bold?: boolean; always?: boolean; here?: boolean} = {}) => {
     const w = Math.max(...lines.map(s => textWidth(s, size, b.bold))), r = b.balloon ? Math.max(size * 0.8, w / 2 + 3.5) : 0, hw = b.balloon ? r : w / 2, hh = b.balloon ? r : lines.length * size * 1.25 / 2;
@@ -369,9 +387,9 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
       const tip: Pt = b.balloon ? add(c, unit(sub(at, c)), r) : [Math.max(c[0] - hw, Math.min(c[0] + hw, at[0])), Math.max(c[1] - hh, Math.min(c[1] + hh, at[1]))];
       let n = gap * 1.2 + (targets.indexOf(at)) * 4 - 6 * dot(unit(sub(c, at)), unit(sub(at, middle)));
       if (best && n >= best.n) continue;
-      n += place.cost({c, hw, hh, angle: 0});
+      n += place.cost({c, hw, hh, angle: 0}, 2.5, best ? best.n - n : Infinity);
       if (best && n >= best.n) continue;
-      if (b.always || gap > from + 10) n += place.lineCost(at, tip, b.own ?? [id]) * 1.5;
+      if (b.always || gap > from + 10) n += place.lineCost(at, tip, b.own ?? [id], best ? (best.n - n) / 1.5 : Infinity) * 1.5;
       if (!best || n < best.n) best = {c, at, tip, n};
     }
     if (!best) return; const {c, at, tip} = best, out: Prim[] = [];
@@ -382,33 +400,34 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
   };
   /** places along a pipe where it can really be seen. Empty when it is hidden in this view */
   const seen = (w: Way, ts: number[]): Pt[] => {
-    if (w.end) return w.A.stack?.find(s => s.front)?.hidden ? [] : [w.A.p];
+    if (w.end) return w.A.stack?.find(s => s.front)?.hidden ? [] : [w.a];
     const open = (t: number) => t > w.A.trim / w.L && t < 1 - w.B.trim / w.L && !w.gaps.some(g => t > g[0] - 2 / w.L && t < g[1] + 2 / w.L), ok = ts.filter(open); if (!ok.length) ok.push(...Array.from({length: 19}, (_, i) => (i + 1) / 20).filter(open));
-    return ok.length ? ok.map(t => mix(w.A.p, w.B.p, t)) : w.dashed.map(h => add(mix(w.A.p, w.B.p, (h.t0 + h.t1) / 2), h.side));
+    return ok.length ? ok.map(t => mix(w.a, w.b, t)) : w.dashed.map(h => add(mix(w.a, w.b, (h.t0 + h.t1) / 2), h.side));
   };
-  if (!off('marks') && worked) for (const w of ways) { const m = worked.pieces.find(p => p.run === w.run.id)?.mark; const at = seen(w, [0.5, 0.34, 0.66, 0.25, 0.75]); if (m && at.length && !direct(w.run)) near([m], at, 13, w.run.id, {balloon: true, always: true, bold: true, stop: w.end ? radius(w.A) - 2 : 0}); }
+  if (!off('marks') && worked) for (const p of worked.pieces) { const mine = new Set(p.runs ?? [p.run]), w = ways.filter(x => mine.has(x.run.id)).sort((a, b) => b.L - a.L).find(x => seen(x, [0.5]).length); if (w && p.mark) near([p.mark], seen(w, [0.5, 0.34, 0.66, 0.25, 0.75]), 13, w.run.id, {balloon: true, always: true, bold: true, stop: w.end ? radius(w.A) - 2 : 0}); }
   if (!off('tags')) for (const s of all) {
     if (s.hidden) continue; const t: string[] = [], p = s.n.part;
     if (p.kind === 'equipment' && p.name.trim()) t.push(...wrap(p.name.trim(), 18));
     if (s.n.tag?.trim()) t.push(...wrap(s.n.tag.trim(), 18));
     if (p.kind === 'reducer') { const z = [...new Set(s.legs.map(l => l.run.size))].sort((a, b) => sizeOf(b) - sizeOf(a)); t.push(`${z.map(inchMark).join(' × ')}${z.length > 1 ? ' ' : ''}${p.shape === 'conc' ? 'CONC' : p.flat ? `ECC ${p.flat === 'top' ? 'FOT' : 'FOB'}` : 'ECC'}`); }
+    if (p.kind === 'outlet' && p.style === 'olet') { const m = header(s), b = s.arms.find(a => !m.includes(a.run)); if (m.length && b) t.push(`${inchMark(m[0].size)} × ${inchMark(b.run.size)} OUTLET`); }
     if (p.kind === 'flange') t.push('CL' + p.cls); if (p.kind === 'valve' && p.ends === 'flanged' && p.cls) t.push('CL' + p.cls);
     if (t.length) near(t, [s.p], radius(s) + 6, s.n.id, {bold: true, stop: radius(s), own: s.stack?.map(x => x.n.id)});
   }
   if (!off('sizes')) for (const w of sizeRuns(ways, w => !w.end && !direct(w.run) && seen(w, [0.5]).length > 0)) {
-    const mixed = new Set(iso.runs.filter(r => r.size === w.run.size).map(r => r.sch)).size > 1, t = inchMark(w.run.size) + (mixed ? ` SCH ${w.run.sch}` : ''), d = sub(w.B.p, w.A.p), g = readAngle(d), n: Pt = [-d[1] / w.L, d[0] / w.L], hw = textWidth(t, size, true) / 2;
+    const mixed = new Set(iso.runs.filter(r => r.size === w.run.size).map(r => r.sch)).size > 1, t = inchMark(w.run.size) + (mixed ? ` SCH ${w.run.sch}` : ''), d = sub(w.b, w.a), g = readAngle(d), n: Pt = [-d[1] / w.L, d[0] / w.L], hw = textWidth(t, size, true) / 2;
     let best: {c: Pt; n: number} | null = null;
     const spotsOn = seen(w, [0.5, 0.35, 0.65, 0.22, 0.78]);
-    for (const m of spotsOn) for (const q of [1, -1]) { const f = len(sub(m, w.A.p)) / w.L, c = add(m, n, q * (size * 0.5 + 6)), b = {c, hw, hh: size * 0.48, angle: g}, dim = sideOf.get(w.run.id), k = place.cost(b) + Math.abs(f - 0.5) * 10 + (dim && dot(dim, n) * q > 0 ? 40 : 0) + (place.boxes.some(x => boxesTouch({...b, hw: hw + size * 0.9, hh: b.hh + size * 0.4}, x)) ? 90 : 0); /* a size beside a length reads as one number */ if (!best || k < best.n) best = {c, n: k}; }
-    if (best && best.n < 130) { const p = {...label(best.c, t, size, g, {bold: true}), id: w.run.id}; labels.push(p); place.boxes.push(textBox(p)); }
+    for (const m of spotsOn) for (const q of [1, -1]) { const f = len(sub(m, w.a)) / w.L, c = add(m, n, q * (size * 0.5 + 6)), b = {c, hw, hh: size * 0.48, angle: g}, dim = sideOf.get(w.run.id), k = place.cost(b) + Math.abs(f - 0.5) * 10 + (dim && dot(dim, n) * q > 0 ? 40 : 0) + (place.boxes.some(x => boxesTouch({...b, hw: hw + size * 0.9, hh: b.hh + size * 0.4}, x)) ? 90 : 0); /* a size beside a length reads as one number */ if (!best || k < best.n) best = {c, n: k}; }
+    if (best && best.n < 200) { const p = {...label(best.c, t, size, g, {bold: true}), id: w.run.id}; labels.push(p); place.boxes.push(textBox(p)); }
     else near([t], spotsOn.slice(0, 3), 8, w.run.id, {bold: true});
   }
-  if (!off('notes')) for (const n of iso.notes) if (n.text.trim()) { const p = view.to(view.note?.(n.at) ?? n.at), on = flatWays.some(w => toSegment(p, w.A.p, w.B.p).far < 12); near(wrap(n.text.trim(), 26), [p], 10, n.id, {here: !on, always: on}); }
+  if (!off('notes')) for (const n of iso.notes) if (n.text.trim()) { const p = view.to(view.note?.(n.at) ?? n.at), on = flatWays.some(w => toSegment(p, w.a, w.b).far < 12); near(wrap(n.text.trim(), 26), [p], 10, n.id, {here: !on, always: on}); }
 
   // ---- highlights, handles, north, grid
   const glow = (id: string, ink: 'select' | 'problem') => {
     const w = flatWays.find(x => x.run.id === id), s = spots.get(id), big = ink === 'select';
-    if (w) line(under, w.A.p, w.B.p, big ? 14 : 9, ink, id); else if (s) under.push({t: 'circle', c: s.p, r: big ? 17 : 21, ink, w: big ? 4 : 2.5, id});
+    if (w) line(under, w.a, w.b, big ? 14 : 9, ink, id); else if (s) under.push({t: 'circle', c: s.p, r: big ? 17 : 21, ink, w: big ? 4 : 2.5, id});
     else for (const p of labels) if (p.t === 'text' && p.id === id) { const q = textBox(p); under.push({t: 'poly', pts: corners({...q, hw: q.hw + 4, hh: q.hh + 4}), close: true, ink, w: 3, id}); }
   };
   if (o.problems) for (const p of worked?.problems ?? []) { const id = p.node ?? p.run; if (id && !under.some(u => u.id === id)) glow(id, 'problem'); }
@@ -450,16 +469,17 @@ function dimensions(dims: Dim[], place: Placer, o: {size: number; iso: boolean; 
       const q = far * base, off: Pt = [s[0] * q, s[1] * q], a = add(d.a, off), b = add(d.b, off);
       let fix = q * 0.5 - 8 * dot(s, unit(sub(mid, o.middle))) - (chain && len(sub(chain.off, off)) < 1 ? 14 : 0);
       if (best && fix - 14 >= best.n) continue;
-      fix += place.lineCost(a, b) + place.lineCost(add(d.a, s, 9), add(a, s, 3)) * 0.7 + place.lineCost(add(d.b, s, 9), add(b, s, 3)) * 0.7;
+      fix += place.lineCost(a, b, undefined, best ? best.n - fix : Infinity); if (best && fix >= best.n) continue;
+      fix += place.lineCost(add(d.a, s, 9), add(a, s, 3)) * 0.7 + place.lineCost(add(d.b, s, 9), add(b, s, 3)) * 0.7;
       if (best && fix >= best.n) continue;
       const nr: Pt = [-u[1], u[0]], tries: [Pt, number][] = [];
       for (const k of [0.5, 0.3, 0.7]) for (const e of [1, -1]) tries.push([add(mix(a, b, k), nr, e * size * 0.72), Math.abs(k - 0.5) * 12 + (dot([nr[0] * e, nr[1] * e], s) > 0 ? 0 : 12)]);
       for (const e of [-1, 1]) tries.push([add(e < 0 ? a : b, u, e * (tw + 8)), 10]);
-      for (const [c, x] of tries) { const n = fix + x + place.cost({c, hw: tw, hh: size * 0.48, angle: g}, 1.5); if (!best || n < best.n) best = {n, off, c}; }
+      for (const [c, x] of tries) { const n: number = fix + x + place.cost({c, hw: tw, hh: size * 0.48, angle: g}, 1.5, best ? best.n - fix - x : Infinity); if (!best || n < best.n) best = {n, off, c}; }
     }
     if (!best) return;
     const {off, c} = best, a = add(d.a, off), b = add(d.b, off), s = unit(off), mine: Prim[] = [], ln = (p: Pt, q: Pt) => mine.push({t: 'line', a: p, b: q, ink: 'dim', w: FINE, id: d.id});
-    ln(add(d.a, s, 9), add(a, s, 3)); ln(add(d.b, s, 9), add(b, s, 3));
+    ln(add(d.a, s, d.from?.[0] ?? 9), add(a, s, 3)); ln(add(d.b, s, d.from?.[1] ?? 9), add(b, s, 3));
     const small = L < 22, tip = (p: Pt, e: number) => { const t: Pt = [u[0] * e, u[1] * e], n: Pt = [-u[1], u[0]], k = add(p, t, -8); mine.push({t: 'poly', pts: [p, add(k, n, 2.6), add(k, n, -2.6)], close: true, fill: 'dim', id: d.id}); };
     if (small) { ln(add(a, u, -14), add(b, u, 14)); tip(a, 1); tip(b, -1); } else { ln(a, b); tip(a, -1); tip(b, 1); }
     const t: TextPrim = {...label(c, d.text, size, g), id: d.id};
