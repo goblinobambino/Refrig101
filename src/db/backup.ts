@@ -2,11 +2,13 @@
  * Backup and restore. One .zip: `data.json` holds only what the person made, `files/<id>` the documents they added.
  * Restore reads and checks the whole file first, then swaps the person's data in one transaction. If anything is wrong, nothing changes.
  */
-import {strFromU8, strToU8, unzipSync, Zip, ZipPassThrough, type UnzipFileInfo} from 'fflate';
-import {all, files, now, one, tx, type Stmt} from './client';
+import {strFromU8, strToU8, Zip, ZipPassThrough} from 'fflate';
+import {all, files, now, one, today, tx, uid, type Stmt} from './client';
+import {clearUnsettled, exclusive, settle, unsettle} from './files';
 import {MIGRATIONS} from './schema';
-import {changed} from './repo';
+import {changed, checkProblem} from './repo';
 import {rebuildIndex} from './search';
+import {openZip, type Entry} from './zip';
 
 const APP = 'refrigeration-field-reference', FORMAT = 1;
 type Row = Record<string, string | number | null>;
@@ -33,11 +35,13 @@ export async function makeBackup(withFiles: boolean, onStep: (s: string) => void
   const read = async (t: string, w: string) => all<Row>(`SELECT * FROM ${t} WHERE ${w} ORDER BY rowid`), data = {} as Data, around = {} as Backup['around'];
   for (const t of TABLES) data[t] = await read(t, MINE[t]); for (const t of ['equipment_type', 'manufacturer'] as const) around[t] = await read(t, AROUND[t]);
   const parts: BlobPart[] = [], missing: string[] = [], head: Backup = {app: APP, format: FORMAT, schema: MIGRATIONS.length, created: now(), withFiles, data, around};
-  let fail: Error | null = null; const zip = new Zip((e, chunk) => { if (e) fail = e; else parts.push(chunk.slice() as unknown as BlobPart); });
-  const put = (name: string, bytes: Uint8Array) => { const f = new ZipPassThrough(name); zip.add(f); f.push(bytes, true); if (fail) throw fail; };
+  let fail: Error | null = null, same: {bytes: Uint8Array; disk: Blob} | null = null;
+  // A stored file goes into the zip unchanged, so the copy on disk is handed on and its bytes can be let go. Otherwise every manual would be in memory at once.
+  const zip = new Zip((e, chunk) => { if (e) fail = e; else parts.push(same && chunk === same.bytes ? same.disk : chunk.slice() as unknown as BlobPart); });
+  const put = (name: string, bytes: Uint8Array, disk?: Blob) => { same = disk ? {bytes, disk} : null; const f = new ZipPassThrough(name); zip.add(f); f.push(bytes, true); if (fail) throw fail; };
   put('data.json', strToU8(JSON.stringify(head)));
   if (withFiles) for (const [i, f] of data.stored_file.entries()) { onStep(`Adding file ${i + 1} of ${data.stored_file.length}`); // one at a time, so a big library does not fill the phone's memory
-    try { const b = new Uint8Array(await (await files.get(String(f.id))).arrayBuffer()); if (b.length !== f.size) throw new Error(); put(`files/${f.id}`, b); } catch (e) { if (fail) throw e; missing.push(String(f.name)); } }
+    try { const disk = await files.get(String(f.id)), b = new Uint8Array(await disk.arrayBuffer()); if (b.length !== f.size) throw new Error(); put(`files/${f.id}`, b, disk); } catch (e) { if (fail) throw e; missing.push(String(f.name)); } }
   zip.end(); if (fail) throw fail;
   return {file: new File(parts, `refrigeration-backup-${head.created.slice(0, 10)}.zip`, {type: 'application/zip'}), counts: count(data), missing};
 }
@@ -52,10 +56,10 @@ export type Opened = {created: string; counts: Counts; withFiles: boolean; /** f
 export async function openBackup(file: Blob): Promise<Opened> {
   const FOREIGN = 'That is not a backup from this app. Choose the .zip file this app made.';
   if (!file.size) no('That file is empty.'); if (file.size > 2e9) no('That file is too big for this phone to open.');
-  const zip = new Uint8Array(await file.arrayBuffer()); if (zip[0] !== 0x50 || zip[1] !== 0x4b) no(FOREIGN);
-  const sizes = new Map<string, number>();
-  const pull = (name: string): Uint8Array | undefined => { try { return unzipSync(zip, {filter: (f: UnzipFileInfo) => { sizes.set(f.name, f.originalSize); return f.name === name && f.originalSize <= 1e9; }})[name]; } catch { return no(BROKEN); } };
-  const raw = pull('data.json'); if (!raw) return no(FOREIGN);
+  const first = new Uint8Array(await file.slice(0, 2).arrayBuffer()); if (first[0] !== 0x50 || first[1] !== 0x4b) no(FOREIGN);
+  let zip: Map<string, Entry>; try { zip = await openZip(file); } catch { return no(BROKEN); }
+  const pull = async (name: string, most: number): Promise<Uint8Array | undefined> => { const e = zip.get(name); if (!e) return undefined; if (e.size > most) no(BROKEN); try { return await e.read(); } catch { return no(BROKEN); } };
+  const raw = await pull('data.json', 5e8); if (!raw) return no(FOREIGN);
   let b: Backup; try { b = JSON.parse(strFromU8(raw)); } catch { return no(BROKEN); }
   if (!b || typeof b !== 'object' || b.app !== APP) no(FOREIGN);
   if (!Number.isInteger(b.format) || !Number.isInteger(b.schema)) no(BROKEN);
@@ -73,18 +77,30 @@ export async function openBackup(file: Blob): Promise<Opened> {
   if (d.stored_file.some(f => !/^[\w-]{1,80}$/.test(String(f.id)))) no(BROKEN);
   if (typeof b.created !== 'string' || Number.isNaN(Date.parse(b.created))) no(BROKEN);
 
+  // A check counts only if the app itself would have accepted it. A day's grace covers a phone in another time zone.
+  const soon = new Date(Date.parse(today()) + 864e5).toISOString().slice(0, 10), latest = now();
+  for (const v of d.verification) { const date = String(v.verified_on); if (checkProblem({status: v.status as 'verified', title: String(v.source_title ?? ''), locator: String(v.locator ?? ''), date: date === soon ? today() : date}) || Number.isNaN(Date.parse(String(v.created_at)))) no(BROKEN); if (String(v.created_at) > latest) v.created_at = latest; }
+
   // every file, against the fingerprint taken when it was added
   let missing = 0; const inside: string[] = [];
   for (const f of d.stored_file) { const name = `files/${f.id}`;
-    if (sizes.has(name)) { const bytes = pull(name); if (!bytes || bytes.length !== f.size || await hex(bytes) !== f.sha256) no(BROKEN); inside.push(String(f.id)); }
+    if (zip.has(name)) { const bytes = await pull(name, Number(f.size)); if (!bytes || bytes.length !== f.size || await hex(bytes) !== f.sha256) no(BROKEN); inside.push(String(f.id)); }
     else { try { if ((await files.get(String(f.id))).size !== f.size) missing++; } catch { missing++; } } }
 
-  const apply: Opened['apply'] = async (onStep = () => {}) => {
-    const stmts = await statements(d, around), had = await all<{id: string}>('SELECT id FROM stored_file'), hadIds = new Set(had.map(x => x.id)); // files first, rows second: a row never points at a file that is not there
-    try { for (const [i, id] of inside.entries()) { onStep(`Copying file ${i + 1} of ${inside.length}`); const x = pull(`files/${id}`)!; if (!hadIds.has(id) || !await same(id, x)) await files.put(id, x.slice().buffer as ArrayBuffer); } onStep('Saving'); await tx(stmts); }
-    catch (e) { await files.dropAllExcept([...hadIds]).catch(() => {}); console.warn('restore', e); throw new BackupProblem(/storage|quota|space/i.test(String(e)) ? 'There is not enough free space on this phone. Nothing was changed.' : 'This backup does not fit together, so it was not used. Nothing on this phone was changed.'); }
-    await files.dropAllExcept(d.stored_file.map(f => String(f.id))).catch(() => {}); changed();
-  };
+  const apply: Opened['apply'] = (onStep = () => {}) => exclusive(async () => { // never while a document is being added: the two would undo each other
+    const fresh: string[] = [], rename = new Map<string, string>();
+    try {
+      const had = (await all<{id: string}>('SELECT id FROM stored_file')).map(x => x.id), old = new Set(had);
+      for (const [i, id] of inside.entries()) { onStep(`Copying file ${i + 1} of ${inside.length}`); const x = (await pull(`files/${id}`, 2e9))!; if (old.has(id) && await same(id, x)) continue; // files first, rows second: a row never points at a file that is not there
+        const at = old.has(id) ? uid() : id; if (at !== id) rename.set(id, at); // never write over a file this phone already has: if the restore fails, it must still be there
+        fresh.push(at); await tx(unsettle([at])); await files.put(at, x.slice().buffer as ArrayBuffer); }
+      const r = (v: string | number | null) => rename.get(String(v)) ?? v, mapped: Data = {...d, stored_file: d.stored_file.map(f => ({...f, id: r(f.id)})), document_revision: d.document_revision.map(x => ({...x, file_id: r(x.file_id)}))};
+      const stmts = await statements(mapped, around), ids = mapped.stored_file.map(f => String(f.id)), going = had.filter(id => !ids.includes(id));
+      onStep('Saving'); await tx([...stmts, ...settle(fresh), ...unsettle(going)]);
+    } catch (e) { await clearUnsettled().catch(() => {}); console.warn('restore', e); const m = String((e as Error)?.message ?? e);
+      throw new BackupProblem(/not saving anything/.test(m) ? m : /storage|quota|space/i.test(m) ? 'There is not enough free space on this phone. Nothing was changed.' : 'This backup does not fit together, so it was not used. Nothing on this phone was changed.'); }
+    await clearUnsettled().catch(() => {}); changed();
+  });
   return {created: b.created, counts: count(d), withFiles: b.withFiles === true, missing, apply};
 }
 async function same(id: string, x: Uint8Array) { try { const f = await files.get(id); return f.size === x.length && await hex(await f.arrayBuffer()) === await hex(x); } catch { return false; } }

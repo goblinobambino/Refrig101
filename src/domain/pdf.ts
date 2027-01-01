@@ -2,12 +2,12 @@
  * Opens a stored document, PDF or picture, one page at a time.
  * Knows nothing about the database or the screens. Everything it needs is in public/pdfjs, so it works with no internet.
  */
-export type ProblemKind = 'password' | 'damaged' | 'missing' | 'too-big' | 'wrong-type' | 'storage' | 'rule' | 'cancelled' | 'unknown';
+export type ProblemKind = 'password' | 'damaged' | 'short' | 'missing' | 'too-big' | 'wrong-type' | 'storage' | 'rule' | 'cancelled' | 'unknown';
 /** An error whose message is written for the person holding the phone. */
 export class FileProblem extends Error { constructor(public kind: ProblemKind, message: string) { super(message); this.name = 'FileProblem'; } }
 export const MIMES = {pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg'} as const;
-/** Above this a phone browser is likely to be shut down part way through. */
-export const MAX_BYTES = 150e6;
+/** A cautious guess, not tested on a real iPhone: a 139 MB scan took over 1 GB of memory in a desktop browser while paging. */
+export const MAX_BYTES = 100e6;
 
 export type Clip = {x: number; y: number; w: number; h: number};
 export type Drawing = {done: Promise<void>; cancel: () => void};
@@ -32,6 +32,7 @@ export function sniff(b: Uint8Array): string | null {
 
 export function plain(e: unknown): FileProblem {
   if (e instanceof FileProblem) return e;
+  if (/is not saving anything/.test(String((e as Error)?.message))) return new FileProblem('storage', (e as Error).message);
   const name = (e as Error)?.name ?? '', msg = String((e as Error)?.message ?? e);
   if (name === 'PasswordException') return new FileProblem('password', 'This PDF is locked with a password, so the app cannot open it. Open it in the app it came from, save or print a copy to PDF without the password, then add that copy.');
   if (name === 'InvalidPDFException' || name === 'FormatError' || /Invalid (PDF|page|root|XRef)|XRefParse|MissingData/i.test(name + msg)) return new FileProblem('damaged', 'This PDF is damaged or did not download completely. Download it again from where you got it, then add the new copy.');
@@ -49,7 +50,7 @@ const load = () => (lib ??= (import('pdfjs-dist/legacy/build/pdf.mjs') as Promis
 
 async function openPdf(file: Blob): Promise<OpenDoc> {
   const L = await load();
-  // The viewer asks for the parts of the file it needs, so a large manual is never read into memory all at once.
+  // The file is handed over in parts as pages are opened, but pdf.js sets aside room for all of it, so the whole size counts against the phone's memory.
   let broke!: (e: unknown) => void; const broken = new Promise<never>((_, no) => { broke = no; }); broken.catch(() => {});
   const range = new (class extends L.PDFDataRangeTransport { requestDataRange(a: number, b: number) { file.slice(a, b).arrayBuffer().then(d => this.onDataRange(a, new Uint8Array(d)), broke); } })(file.size, null);
   const at = (d: string) => browser() ? new URL(`pdfjs/${d}/`, document.baseURI).href : undefined;

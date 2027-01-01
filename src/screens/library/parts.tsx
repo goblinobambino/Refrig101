@@ -20,11 +20,11 @@ export const Facts = ({rows}: {rows: [string, ReactNode][]}) => <dl className="f
 
 /** A save button that shows why it could not save, right where the person is looking. */
 export function useSaving() {
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
-  const save = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); setError(''); try { await f(); } catch (e) { setError((e as Error).message || 'That could not be saved. Try again.'); } finally { setBusy(false); } };
-  return {busy, error, save, setError};
+  const [busy, setBusy] = useState(false), [error, setError] = useState(''), [kind, setKind] = useState('');
+  const save = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); setError(''); setKind(''); try { await f(); } catch (e) { setError((e as Error).message || 'That could not be saved. Try again.'); setKind((e as {kind?: string}).kind ?? ''); } finally { setBusy(false); } };
+  return {busy, error, /** what sort of file problem, if it was one */ kind, save, setError};
 }
-export function Sure({title, children, yes, run}: {title: string; children: ReactNode; yes: string; run: () => Promise<void>}) {
+export function Sure({title, children, yes, plain, run}: {title: string; children: ReactNode; yes: string; /** nothing is lost, so the button is not red */ plain?: boolean; run: () => Promise<void>}) {
   const ui = useUi(), s = useSaving();
-  return <><h2>{title}</h2>{children}<Failed text={s.error} /><Btn danger disabled={s.busy} onClick={() => s.save(run)}>{s.busy ? 'Working…' : yes}</Btn><Btn disabled={s.busy} onClick={ui.close}>Cancel</Btn></>;
+  return <><h2>{title}</h2>{children}<Failed text={s.error} /><Btn danger={!plain} main={plain} disabled={s.busy} onClick={() => s.save(run)}>{s.busy ? 'Working…' : yes}</Btn><Btn disabled={s.busy} onClick={ui.close}>Cancel</Btn></>;
 }

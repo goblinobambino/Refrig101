@@ -1,7 +1,7 @@
 /** Forms for adding and editing makers, models, documents and revisions. */
 import {useEffect, useRef, useState} from 'react';
 import {DOC_TYPES, type DocType} from '../../db/types';
-import {addDocument, addMaker, addModel, addRevision, docRoute, editDocument, listDocuments, listEquipmentTypes, listMakers, listModels, revName, type DocInput, type DocRow, type RevRow} from '../../db/documents';
+import {addDocument, addMaker, addModel, addRevision, docRoute, editDocument, getMaker, listDocuments, listEquipmentTypes, listMakers, listModels, revName, type DocInput, type DocRow, type RevRow, type Saved} from '../../db/documents';
 import {Btn, Callout, Empty, Page, Pick, Seg, Text, useUi} from '../../ui/kit';
 import {fileSize} from '../../ui/format';
 import {go} from '../../ui/router';
@@ -41,19 +41,32 @@ function FilePick({file, pick, disabled}: {file: File | null; pick: (f: File) =>
     {file ? <small><b>{file.name}</b> · {fileSize(file.size)}</small> : <small>From the Files app, your photos or the camera. It is copied into this app and stays on this phone.</small>}</div>;
 }
 function useImport() {
-  const [step, setStep] = useState(''), stop = useRef<AbortController | null>(null), here = useRef(true), s = useSaving();
+  const ui = useUi(), [step, setStep] = useState(''), stop = useRef<AbortController | null>(null), here = useRef(true), again = useRef(() => {}), s = useSaving();
   useEffect(() => { here.current = true; return () => { here.current = false; }; }, []);
-  const run = (f: (o: {onStep: (s: string) => void; signal: AbortSignal}) => Promise<string>) => s.save(async () => { const c = stop.current = new AbortController(); try { const to = await f({onStep: setStep, signal: c.signal}); if (here.current) go(to, true); } finally { setStep(''); } });
-  return {...s, step, run, view: <><Failed text={s.error} />{s.busy && <Callout kind="info" title="Saving. Keep the app open.">{step || 'Starting'}<Btn onClick={() => stop.current?.abort()}>Stop</Btn></Callout>}</>};
+  type Opts = {onStep: (s: string) => void; signal: AbortSignal; allowShort: boolean};
+  /** `add` does the saving, `to` says where to go next and what to say. */
+  const run = (name: string, add: (o: Opts) => Promise<Saved>, to: (r: Saved) => [route: string, say: string], allowShort = false): void => { again.current = () => run(name, add, to, true); void s.save(async () => {
+    const c = stop.current = new AbortController();
+    try {
+      const r = await add({onStep: setStep, signal: c.signal, allowShort}), [route, say] = r.restored ? [docRoute(r.documentId, r.revisionId), 'That file was already listed but had gone missing. It has been put back.'] : to(r);
+      if (r.unread) ui.open(<><h2>Saved, but not every page can be searched</h2><p>The words on {r.unread} {r.unread === 1 ? 'page' : 'pages'} of {name} could not be read, so search will not find them. Check that those pages open. If they are blank, download the file again.</p><Btn main onClick={ui.close}>Close</Btn></>); else ui.toast(say);
+      if (here.current) go(route, true);
+    } catch (e) { // the person may have left this page, and must still hear that it did not save
+      if (!here.current && (e as {kind?: string}).kind !== 'cancelled') ui.open(<><h2>{name} was not saved</h2><p>{(e as Error).message}</p><Btn main onClick={ui.close}>Close</Btn></>); throw e;
+    } finally { setStep(''); } }); };
+  return {...s, step, run, view: <><Failed text={s.error} />{s.kind === 'short' && !s.busy && <Btn onClick={() => again.current()}>Save it anyway</Btn>}{s.busy && <Callout kind="info" title="Saving. Keep the app open.">{step || 'Starting'}<Btn onClick={() => stop.current?.abort()}>Stop</Btn></Callout>}</>};
 }
+/** -1, 0 or 1 when two revision names can be put in order (A and B, 3 and 12), otherwise null. */
+const order = (a: string, b: string) => { const x = a.trim().toUpperCase(), y = b.trim().toUpperCase(); return /^\d+$/.test(x) && /^\d+$/.test(y) ? Math.sign(+x - +y) : /^[A-Z]$/.test(x) && /^[A-Z]$/.test(y) ? Math.sign(x.charCodeAt(0) - y.charCodeAt(0)) : null; };
 const nice = (n: string) => n.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[_]+/g, ' ').trim();
 
 export function AddDocument({maker, model, type}: {maker?: string; model?: string; type?: string}) {
-  const [v, setV] = useState<DocInput>({title: '', type: 'service', maker: maker || null, equipmentType: type || null, models: model ? [model] : [], docNumber: ''}), [file, setFile] = useState<File | null>(null), [rev, setRev] = useState(''), [date, setDate] = useState(''), im = useImport(), ui = useUi();
+  const [v, setV] = useState<DocInput>({title: '', type: 'service', maker: maker || null, equipmentType: type || null, models: model ? [model] : [], docNumber: ''}), [file, setFile] = useState<File | null>(null), [rev, setRev] = useState(''), [date, setDate] = useState(''), im = useImport();
+  useEffect(() => { if (maker) void getMaker(maker).then(m => { if (m?.is_sample) setV(o => o.maker === maker ? {...o, maker: null, models: []} : o); }, () => {}); }, [maker]); // a real manual is never filed under the made-up maker by default
   const set = (p: Partial<DocInput>) => setV(o => ({...o, ...p})), num = v.docNumber.trim().toLowerCase();
   const twin = useLoad(async () => num.length < 3 ? undefined : (await listDocuments({words: num, maker: v.maker ?? undefined})).find(d => d.doc_number.trim().toLowerCase() === num && d.origin === 'user'), [num, v.maker]).data;
   return <Page title="Add a document" up={model ? `#/model/${model}` : maker ? `#/maker/${maker}` : '#/docs'}>
-    <form onSubmit={e => { e.preventDefault(); if (!file) return im.setError('Choose a PDF or picture first.'); im.run(async o => { const r = await addDocument(v, {revision: rev, pubDate: date}, file, o); ui.toast('Document saved on this phone.'); return docRoute(r.documentId); }); }}>
+    <form onSubmit={e => { e.preventDefault(); if (!file) return im.setError('Choose a PDF or picture first.'); im.run(v.title.trim() || file.name, o => addDocument(v, {revision: rev, pubDate: date}, file, o), r => [docRoute(r.documentId), 'Document saved on this phone.']); }}>
       <FilePick file={file} disabled={im.busy} pick={f => { setFile(f); im.setError(''); if (!v.title.trim() && !/^(image|img[_-]?\d*|photo|document|scan)$/i.test(nice(f.name))) set({title: nice(f.name)}); }} />
       <DocFields v={v} set={set} />
       {twin && <Callout kind="confirm" title="You may already have this one">{twin.title} has the same document number. If this file is another revision of it, add it there so the app can warn you about the old one.<LinkBtn to={docRoute(twin.id) + '?add=1'}>Add it as a revision of that document</LinkBtn></Callout>}
@@ -62,15 +75,17 @@ export function AddDocument({maker, model, type}: {maker?: string; model?: strin
       {im.view}<Btn main type="submit" disabled={im.busy}>{im.busy ? 'Saving…' : 'Save document'}</Btn></form></Page>;
 }
 export function AddRevision({doc, revs}: {doc: DocRow; revs: RevRow[]}) {
-  const cur = revs.find(r => r.state === 'current'), [file, setFile] = useState<File | null>(null), [rev, setRev] = useState(''), [date, setDate] = useState(''), [age, setAge] = useState<'new' | 'old'>('new'), im = useImport(), ui = useUi();
-  const older = age === 'old', p = Math.min(date.trim().length, cur?.pub_date.length ?? 0), a = date.trim().slice(0, p), b = cur?.pub_date.slice(0, p) ?? '', odd = p >= 4 && a !== b && (a < b) !== older;
+  const cur = revs.find(r => r.state === 'current'), [file, setFile] = useState<File | null>(null), [rev, setRev] = useState(''), [date, setDate] = useState(''), [age, setAge] = useState<'' | 'new' | 'old'>(''), [sure, setSure] = useState(false), im = useImport(), now = revName(cur?.revision ?? '');
+  const older = age === 'old', p = Math.min(date.trim().length, cur?.pub_date.length ?? 0), a = date.trim().slice(0, p), b = cur?.pub_date.slice(0, p) ?? '', byDate = p >= 4 && a !== b ? (a < b ? -1 : 1) : 0, byName = order(rev, cur?.revision ?? '') ?? 0, way = older ? 1 : -1;
+  const odd = !age ? '' : byDate === way ? `The date you entered is ${older ? 'after' : 'before'} the date of ${now} (${cur!.pub_date}), but you chose ${older ? 'Older' : 'Newer'}.` : byName === way ? `${revName(rev)} normally comes ${older ? 'after' : 'before'} ${now}, but you chose ${older ? 'Older' : 'Newer'}.` : '';
   return <Page title="Add a revision" sub={doc.title} up={docRoute(doc.id)}>
-    <form onSubmit={e => { e.preventDefault(); if (!file) return im.setError('Choose a PDF or picture first.'); im.run(async o => { const r = await addRevision(doc.id, {revision: rev, pubDate: date}, file, older, o); ui.toast(older ? 'Older revision saved. The current one has not changed.' : 'New revision saved. It is now the current one.'); return older ? docRoute(doc.id, r.revisionId) : docRoute(doc.id); }); }}>
+    <form onSubmit={e => { e.preventDefault(); if (!file) return im.setError('Choose a PDF or picture first.'); if (!age) return im.setError(`Say whether this file is newer or older than ${now}.`); if (odd && !sure) return im.setError('Check newer or older, then tick the box to confirm it.');
+      im.run(`${doc.title}, ${revName(rev)}`, o => addRevision(doc.id, {revision: rev, pubDate: date}, file, older, o), r => older ? [docRoute(doc.id, r.revisionId), 'Older revision saved. The current one has not changed.'] : [docRoute(doc.id), 'New revision saved. It is now the current one.']); }}>
       <p>Current on this phone: <b>{revName(cur?.revision ?? '')}</b>{cur?.pub_date && `, ${cur.pub_date}`}</p>
       <FilePick file={file} disabled={im.busy} pick={f => { setFile(f); im.setError(''); }} />
-      <div className="field"><span>Is this file newer or older than {revName(cur?.revision ?? '')}?</span><Seg label="Newer or older" value={age} onPick={setAge} options={[['new', 'Newer'], ['old', 'Older']]} /><small>{older ? 'It is saved as superseded, with a warning on every page. The current revision does not change.' : `It becomes the current revision. ${revName(cur?.revision ?? '')} is kept and marked superseded.`}</small></div>
+      <div className="field"><span>Is this file newer or older than {revName(cur?.revision ?? '')}?</span><Seg label="Newer or older" value={age} onPick={v => { setAge(v); setSure(false); }} options={[['new', 'Newer'], ['old', 'Older']]} /><small>{!age ? 'This decides which one the app treats as current.' : older ? 'It is saved as superseded, with a warning on every page. The current revision does not change.' : `It becomes the current revision. ${revName(cur?.revision ?? '')} is kept and marked superseded.`}</small></div>
       <RevFields rev={rev} date={date} setRev={setRev} setDate={setDate} />
-      {odd && <Callout kind="confirm" title="Check newer or older">{older ? `The date you entered is after ${revName(cur!.revision)} (${cur!.pub_date}), but you chose Older.` : `The date you entered is before ${revName(cur!.revision)} (${cur!.pub_date}), but you chose Newer.`}</Callout>}
+      {odd && <Callout kind="confirm" title="Check newer or older">{odd}<label className="tick"><input type="checkbox" checked={sure} onChange={e => setSure(e.target.checked)} /><span>I checked. {older ? 'It is older.' : 'It is newer, and replaces ' + now + '.'}</span></label></Callout>}
       {im.view}<Btn main type="submit" disabled={im.busy}>{im.busy ? 'Saving…' : 'Save revision'}</Btn></form></Page>;
 }
 export function EditDocument({doc, revs, models}: {doc: DocRow; revs: RevRow[]; models: string[]}) {

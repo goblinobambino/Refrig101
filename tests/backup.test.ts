@@ -40,5 +40,16 @@ test('damaged, foreign and newer files are refused in plain words and change not
     ['pack content', await edit(file, j => { j.data.manufacturer[0].origin = 'pack'; }), /damaged/], ['changed file', await edit(file, (_, z) => { z['files/file-1'][3] ^= 1; }), /damaged/], ['bad file name', await edit(file, j => { j.data.stored_file[0].id = '../x'; }), /damaged/]];
   for (const [name, blob, say] of cases) { await expect(openBackup(blob), name).rejects.toThrow(say); expect(userRows(d.rows), name).toBe(before); }
   // passes the first look but breaks a rule of the database part way through
-  for (const change of [(j: any) => { j.data.verification[0].source_title = ''; }, (j: any) => { j.data.equipment_model[0].manufacturer_id = 'nobody'; }, (j: any) => { j.data.document_revision.push({...j.data.document_revision[0], id: 'z', revision: 'B'}); }]) { const o = await openBackup(await edit(file, change)); await expect(o.apply()).rejects.toThrow(/Nothing on this phone was changed/); expect(userRows(d.rows)).toBe(before); expect([...d.store.keys()].join()).toBe(n); }
+  for (const change of [(j: any) => { j.data.equipment_model[0].manufacturer_id = 'nobody'; }, (j: any) => { j.data.document_revision.push({...j.data.document_revision[0], id: 'z', revision: 'B'}); }]) { const o = await openBackup(await edit(file, change)); await expect(o.apply()).rejects.toThrow(/Nothing on this phone was changed/); expect(userRows(d.rows)).toBe(before); expect([...d.store.keys()].join()).toBe(n); }
+});
+
+test('a check the app would not accept does not come in through a backup', async () => {
+  const {file} = await makeBackup(true); for (const change of [{source_title: '\t'}, {locator: '\u00a0'}, {verified_on: '9999-99-99'}, {verified_on: '2999-01-01'}, {created_at: 'soon'}]) await expect(openBackup(await edit(file, j => Object.assign(j.data.verification[0], change))), JSON.stringify(change)).rejects.toThrow(/damaged/);
+  await (await openBackup(await edit(file, j => { j.data.verification[0].created_at = '9999-01-01'; }))).apply(); await saveCheck('pipe.values', {status: 'outdated'}); expect(d.rows("SELECT status FROM v_block WHERE id='pipe.values'")).toEqual([{status: 'outdated'}]);
+});
+test('a restore that fails leaves the manual already on this phone untouched', async () => {
+  const other = strToU8('%PDF-1.4 something else'), {file} = await makeBackup(true), print = await sha(other);
+  const swap = (j: any, z: Record<string, Uint8Array>) => { z['files/file-1'] = other; Object.assign(j.data.stored_file[0], {size: other.length, sha256: print}); };
+  const bad = await openBackup(await edit(file, (j, z) => { swap(j, z); j.data.equipment_model[0].manufacturer_id = 'nobody'; })); await expect(bad.apply()).rejects.toThrow(/Nothing on this phone was changed/); expect([...d.store.keys()]).toEqual(['file-1']); expect(new Uint8Array(d.store.get('file-1')!)).toEqual(PDF);
+  await (await openBackup(await edit(file, swap))).apply(); const [f] = d.rows('SELECT file_id AS id FROM document_revision WHERE file_id IS NOT NULL'); expect(new Uint8Array(d.store.get(f.id)!)).toEqual(other); expect(d.store.size).toBe(1);
 });

@@ -3,7 +3,8 @@ import {readFileSync, readdirSync} from 'node:fs';
 import sqlite3InitModule from '@sqlite.org/sqlite-wasm';
 import {migrate} from '../src/db/schema';
 import {all, one, run, setDriver, tx, now} from '../src/db/client';
-import {addDocument, addMaker, addModel, addRevision, deleteDocument, deleteMaker, deleteModel, editDocument, getDocument, listDocuments, listModels, listRevisions, listSpecs, makeCurrent, type DocInput} from '../src/db/documents';
+import {addDocument, addMaker, addModel, addRevision, deleteDocument, deleteMaker, deleteModel, deleteRevision, editDocument, rereadWords, getDocument, listDocuments, listModels, listRevisions, listSpecs, makeCurrent, type DocInput} from '../src/db/documents';
+import {clearUnsettled, unsettle} from '../src/db/files';
 import {documents} from '../src/data/pack/documents';
 import {manufacturers, models as packModels} from '../src/data/pack/taxonomy';
 import {search} from '../src/db/search';
@@ -17,11 +18,11 @@ beforeEach(async () => {
   const q = (sql: string, p?: any[]) => db.exec({sql, bind: p?.length ? p : undefined, rowMode: 'object', returnValue: 'resultRows'});
   setDriver({all: async (s, p) => q(s, p), tx: async list => { onTx(); db.transaction(() => { for (const [s, p] of list) { if (failTx && s.includes(failTx)) throw new Error('disk I/O error'); q(s, p); } }); },
     putFile: async (n, d) => { store.set(n, corrupt ? d.slice(0, 10) : structuredClone(d, {transfer: [d]})); if (failPut) throw new Error('The phone is out of storage.'); },
-    getFile: async n => { if (!store.has(n)) throw new DOMException('gone', 'NotFoundError'); return new File([store.get(n)!], n); }, dropFiles: async keep => { for (const k of [...store.keys()]) if (!keep.includes(k)) store.delete(k); }});
+    getFile: async n => { if (!store.has(n)) throw new DOMException('gone', 'NotFoundError'); return new File([store.get(n)!], n); }, removeFiles: async names => { for (const n of names) store.delete(n); }});
   await tx([['INSERT INTO equipment_type(id,name) VALUES(?,?),(?,?)', ['screw', 'Screw compressor', 'valve', 'Valve']], ['INSERT INTO manufacturer(id,name,origin,updated_at) VALUES(?,?,?,?),(?,?,?,?)', ['m1', 'Maker One', 'pack', now(), 'm2', 'Maker Two', 'pack', now()]]]);
 });
 let serial = 0;
-const pdf = (tag = String(++serial)) => new File(['%PDF-1.7 ' + tag], `file ${tag}.pdf`, {type: 'application/pdf'});
+const pdf = (tag = String(++serial)) => new File(['%PDF-1.7 ' + tag + ' %%EOF'], `file ${tag}.pdf`, {type: 'application/pdf'});
 const reader = (pages: string[]) => async (): Promise<OpenDoc> => ({pages: pages.length, size: async () => ({w: 1, h: 1}), draw: () => ({done: Promise.resolve(), cancel: () => {}}), text: async n => pages[n - 1], close: () => {}});
 const open = reader(['alpha compressor', 'coalescing filter']), r = (revision: string, pubDate = '') => ({revision, pubDate});
 const input = (p: Partial<DocInput> = {}): DocInput => ({title: 'Service manual', type: 'service', maker: 'm1', equipmentType: 'screw', models: [], docNumber: 'SM-1', ...p});
@@ -86,6 +87,21 @@ it('a scan with no words is marked no-text and still found by title', async () =
   expect((await found('scan')).doc).toEqual([`#/doc/${id}`]);
 });
 it('one unreadable page does not lose the manual', async () => { const o = await open(); const {documentId: id} = await add({}, 'A', {open: async () => ({...o, text: async (n: number) => { if (n === 1) throw new Error(); return 'coalescing'; }})}); expect((await listRevisions(id))[0]).toMatchObject({pages: 2, text_pages: 1, text_state: 'indexed'}); });
+
+it('pages that could not be read are counted, said so, and can be read again', async () => {
+  const o = await open(), bad = async () => ({...o, text: async (n: number) => { if (n === 1) throw new Error(); return 'coalescing'; }}), a = await add({}, 'A', {open: bad}); expect(a.unread).toBe(1); expect((await listRevisions(a.documentId))[0].unread_pages).toBe(1);
+  await expect(rereadWords(a.revisionId, {open: bad})).rejects.toThrow('still cannot be read'); await rereadWords(a.revisionId, {open}); expect((await listRevisions(a.documentId))[0]).toMatchObject({unread_pages: 0, text_pages: 2}); expect((await found('alpha')).page).toHaveLength(1);
+});
+it('a PDF with its end missing is refused unless the person insists', async () => { const f = new File(['%PDF-1.7 half'], 'h.pdf'); await expect(addDocument(input(), r('A'), f, {open})).rejects.toThrow('end of this PDF is missing'); await empty(); expect((await addDocument(input(), r('A'), f, {open, allowShort: true})).restored).toBe(false); });
+it('a file that has gone missing goes back where it was', async () => {
+  const f = pdf(), a = await addDocument(input(), r('A'), f, {open}), [id] = [...store.keys()]; store.clear(); const b = await addDocument(input({title: 'Again'}), r('A'), f, {open});
+  expect(b).toMatchObject({documentId: a.documentId, revisionId: a.revisionId, restored: true}); expect([...store.keys()]).toEqual([id]); expect(await listDocuments()).toHaveLength(1);
+});
+it('a start clears only files an interrupted import left, never one that merely looks unused', async () => {
+  await add(); store.set('left', new ArrayBuffer(1)); store.set('unknown', new ArrayBuffer(1)); await tx(unsettle(['left', [...store.keys()][0]])); await clearUnsettled(); expect(store.size).toBe(2); expect(store.has('unknown')).toBe(true); expect(await all("SELECT * FROM app_state WHERE key LIKE 'unsettled%'")).toEqual([]);
+});
+it('an old revision can be removed, the current one cannot', async () => { const a = await add(), b = await addRevision(a.documentId, r('B'), pdf(), false, {open}); await expect(deleteRevision(a.documentId, b.revisionId)).rejects.toThrow('current revision'); await deleteRevision(a.documentId, a.revisionId); expect(await states(a.documentId)).toEqual({B: 'current'}); expect(store.size).toBe(1); });
+it('notes about a removed model still say what they were about', async () => { const m = await addModel({maker: 'm1', equipmentType: 'screw', series: '', model: 'X9', note: ''}); await run('INSERT INTO note VALUES(?,?,?,?)', ['n9', 'model:' + m, 'Loud at start', now()]); await deleteModel(m); expect(await one('SELECT ref, body FROM note')).toEqual({ref: '', body: 'About “Maker One X9” (deleted): Loud at start'}); });
 
 it('filters work together', async () => {
   const a = await addModel({maker: 'm1', equipmentType: 'screw', series: '', model: 'X1', note: ''}), v = await addModel({maker: 'm1', equipmentType: 'valve', series: '', model: 'V1', note: ''}), b = await addModel({maker: 'm2', equipmentType: 'screw', series: '', model: 'X1', note: ''});

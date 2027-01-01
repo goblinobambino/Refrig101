@@ -14,7 +14,7 @@ test('migrations bring an empty database up to date, once, and refuse one from a
   expect(d.db.selectValue('PRAGMA integrity_check')).toBe('ok');
 });
 test('a phone on version 1 keeps its data through the update', async () => {
-  const d = await freshDb(); d.exec("DROP TABLE app_state; PRAGMA user_version=1; INSERT INTO note(id,body,updated_at) VALUES('n','keep me','')");
+  const d = await freshDb(); d.exec("DROP TABLE app_state; ALTER TABLE document_revision DROP COLUMN unread_pages; PRAGMA user_version=1; INSERT INTO note(id,body,updated_at) VALUES('n','keep me','')");
   migrate(sql => d.exec(sql), 1); expect(d.rows('SELECT body FROM note')).toEqual([{body: 'keep me'}]); expect(d.rows('SELECT * FROM app_state')).toEqual([]);
 });
 test('content cannot be shipped as verified', async () => {

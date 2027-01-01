@@ -2,7 +2,7 @@ import type {Stmt} from './worker';
 export type {Stmt};
 type P = string | number | null;
 export type OpenState = {persistent: boolean; why?: string; sqlite?: string};
-export interface Driver { all(sql: string, p?: P[]): Promise<any[]>; tx(s: Stmt[]): Promise<void>; putFile(name: string, d: ArrayBuffer): Promise<void>; getFile(name: string): Promise<File>; dropFiles(keep: string[]): Promise<void>; }
+export interface Driver { all(sql: string, p?: P[]): Promise<any[]>; tx(s: Stmt[]): Promise<void>; putFile(name: string, d: ArrayBuffer): Promise<void>; getFile(name: string): Promise<File>; removeFiles(names: string[]): Promise<void>; }
 
 let driver: Driver | null = null;
 /** Tests swap in an in-memory SQLite here. */
@@ -15,7 +15,7 @@ export async function openWorkerDb(): Promise<OpenState> {
   w.onerror = e => { dead = e.message || 'The database could not start.'; for (const [, no] of wait.values()) no(new Error(dead)); wait.clear(); };
   const call = (m: object, t: Transferable[] = []) => new Promise<any>((yes, no) => { if (dead) return no(new Error(dead)); const id = ++n; wait.set(id, [yes, no]); w.postMessage({id, ...m}, t); });
   const state = await call({op: 'open'});
-  setDriver({all: (sql, p) => call({op: 'all', stmt: [sql, p]}), tx: stmts => call({op: 'tx', stmts}), putFile: (name, data) => call({op: 'putFile', name, data}, [data]), getFile: name => call({op: 'getFile', name}), dropFiles: keep => call({op: 'dropFiles', keep})});
+  setDriver({all: (sql, p) => call({op: 'all', stmt: [sql, p]}), tx: stmts => call({op: 'tx', stmts}), putFile: (name, data) => call({op: 'putFile', name, data}, [data]), getFile: name => call({op: 'getFile', name}), removeFiles: names => call({op: 'removeFiles', names})});
   return state;
 }
 // async on purpose: with no database these reject (and get caught) instead of throwing in the middle of a tap
@@ -23,7 +23,7 @@ export const all = async <T = any>(sql: string, p: P[] = []): Promise<T[]> => d(
 export const one = async <T = any>(sql: string, p: P[] = []): Promise<T | undefined> => (await d().all(sql, p))[0];
 export const tx = async (s: Stmt[]) => d().tx(s);
 export const run = async (sql: string, p: P[] = []) => d().tx([[sql, p]]);
-export const files = {put: async (n: string, b: ArrayBuffer) => d().putFile(n, b), get: async (n: string) => d().getFile(n), dropAllExcept: async (k: string[]) => d().dropFiles(k)};
+export const files = {put: async (n: string, b: ArrayBuffer) => d().putFile(n, b), get: async (n: string) => d().getFile(n), remove: async (n: string[]) => d().removeFiles(n)};
 export const now = () => new Date().toISOString();
 export const uid = () => crypto.randomUUID();
 /** Local calendar date, YYYY-MM-DD. */

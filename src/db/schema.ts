@@ -102,6 +102,10 @@ CREATE VIRTUAL TABLE search_index USING fts5(ref UNINDEXED, grp UNINDEXED, route
 -- Which content pack is installed and how far the search index has caught up. Not the person's data, never backed up.
 CREATE TABLE app_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 `,
+/* 3 */ `
+-- Pages whose words could not be read when the file was added. Different from a page that has no words.
+ALTER TABLE document_revision ADD COLUMN unread_pages INTEGER NOT NULL DEFAULT 0;
+`,
 ];
 
 /** Tables that sync or back up. Triggers log every change so a future cloud sync knows what to send. */
