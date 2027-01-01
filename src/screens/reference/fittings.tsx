@@ -3,8 +3,8 @@ import {Callout, Chips, Confirm, Empty, Page, Row, Svg} from '../../ui/kit';
 import {go, useRoute} from '../../ui/router';
 import {set, useSettings} from '../../ui/settings';
 import {draw} from '../../domain/engine';
-import {FAMILIES, FITTINGS, SETS, fittingTitle, rowsFor, sizeNote, tableEntryId, type FamilyId} from '../../data/tables';
-import {MAKEUP, isTee, takeoffs, used} from '../../domain/calculators';
+import {FAMILIES, FITTINGS, SETS, fittingTitle, rowsFor, tableEntryId, type FamilyId} from '../../data/tables';
+import {MAKEUP, cautions, isTee, takeoffs, used} from '../../domain/calculators';
 import {SaveBar, TrackView} from '../shared';
 import {Checked, FittingRow, Gaps, SizeBar, TableWarnings, UnitSeg, Figs, fig, isExact, short, takeoffLabel, takeoffNote, useSize, useStatuses} from './parts';
 
@@ -35,7 +35,7 @@ export function FittingPage({entryId}: {entryId: string}) {
     {!row ? <Empty>No figures are listed for {size}". Pick another size.</Empty> : <>
       {keys.length > 1 && <Chips label="Second size" value={key} options={keys.map(k => [k, k.replace('x', ' × ')])} onPick={setSub} />}
       <TableWarnings tables={[t]} />
-      {sizeNote(t, key) && <Callout kind="warn" title="Measure first"><p>{sizeNote(t, key)}</p></Callout>}
+      {cautions(t, key).length > 0 && <Callout kind="warn" title="Measure first">{cautions(t, key).map(c => <p key={c}>{c}</p>)}</Callout>}
       {isTee(t) && t.fam !== 'buttweld' && <Callout kind="confirm" title="Straight tee only"><p>All three openings are the same size. A reducing tee is a different length, and is not listed here. Measure it.</p></Callout>}
       <UnitSeg />
       <Svg svg={draw.drawFitting(t.drawing, t.dims.map(d => isExact(t.fam, d.key) ? {...d, unit: 'exact'} : d), row, (v, u) => u === 'exact' ? short(v, 'in', true) : short(v, u))} />
