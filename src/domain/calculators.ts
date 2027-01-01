@@ -72,11 +72,23 @@ export function takeoffs(t: Table, rowKey: string): (Takeoff & {port: string})[]
   const row = t.rows[rowKey]; if (!row) return [];
   return (PORTS[t.drawing] ?? []).flatMap(([port, end]): (Takeoff & {port: string})[] => {
     const dim = row[port]; if (dim == null) return [];
-    if (t.drawing.startsWith('thd')) { const e = engagement(rowKey), r = e == null ? null : calc.takeoffThreaded({centreToEnd: dim, engagement: e});
-      return [{port, end, from: 'thd', dim, engagement: e, take: typeof r === 'number' ? r : null, why: e == null ? 'No thread make-up is listed for this size.' : isRefusal(r) ? r.error : undefined}]; }
+    if (t.drawing.startsWith('thd')) return [{port, ...threadedTake(dim, rowKey, end)}];
     return [{port, end, from: t.drawing === 'fl-wn' ? 'flange' : t.drawing.startsWith('sw') ? 'sw' : 'bw', dim, take: dim}];
   });
 }
+/**
+ * Fittings that sit in the line, or close it. The published length is end to end, so a pipe drawing measures to the centre of the fitting and each side takes half.
+ * A cap closes the line, so the run is measured to the outside end of the cap and the whole length comes off. Socket weld unions are not here: their table gives a range, not a length.
+ */
+const LINE: Partial<Record<string, [key: string, share: number]>> = {'bw-conc': ['H', .5], 'bw-ecc': ['H', .5], 'bw-cap': ['E', 1], 'sw-coupling': ['E', .5], 'thd-coupling': ['W', .5], 'thd-reducer': ['L', .5], 'thd-union': ['L', .5]};
+/** `size` is the pipe on the side being worked out: a reducer has a different make-up at each end. */
+export function lineTakeoff(t: Table, rowKey: string, size: string): Takeoff | null {
+  const l = LINE[t.drawing], n = l && t.rows[rowKey]?.[l[0]]; if (!l || n == null) return null; const dim = n * l[1];
+  return t.drawing.startsWith('thd') ? threadedTake(dim, size) : {end: '', from: t.drawing.startsWith('sw') ? 'sw' : 'bw', dim, take: dim};
+}
+/** Any threaded end: centre to end, less the make-up for that pipe size. */
+export function threadedTake(dim: number, size: string, end = ''): Takeoff { const e = engagement(size), r = e == null ? null : calc.takeoffThreaded({centreToEnd: dim, engagement: e});
+  return {end, from: 'thd', dim, engagement: e, take: typeof r === 'number' ? r : null, why: e == null ? 'No thread make-up is listed for this size.' : isRefusal(r) ? r.error : undefined}; }
 export const MAKEUP = 'It depends on make-up: how deep your die is set and how hard the joint is pulled up both change it. Make up one joint, measure it, and compare before you cut.';
 
 // ---- cut length
@@ -97,7 +109,7 @@ const PLAIN = 'plain', OWN = 'own';
 /** A takeoff typed for one pipe size is kept under that size and is not offered at another. */
 const ownKey = (end: 'a' | 'b', size: string) => `t${end}@${size}`;
 const OWN_LABEL: Record<Joint, string> = {thd: 'takeoff, make-up already taken off', sw: 'centre to socket bottom', bw: 'centre to weld face'};
-const GAP_PRESET = SETS.socketweld.gap ? '1/16' : undefined;
+export const GAP_PRESET = SETS.socketweld.gap ? '1/16' : undefined;
 
 function cutLength(joint: Joint): Pick<Calculator, 'fields' | 'run' | 'sized'> {
   const NAMES = {a: 'end A', b: 'end B'};

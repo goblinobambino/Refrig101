@@ -1,0 +1,317 @@
+/**
+ * Works out a pipe drawing: what fitting is at every point, how long to cut every piece, what to order, and where things really are.
+ * Pure. Every figure and every rule for taking off comes from `calculators.ts`, so a drawing and the cut length calculator cannot disagree.
+ *
+ * WHERE A TYPED LENGTH IS MEASURED TO
+ *   elbow, tee, valve     the centre, where the centrelines cross
+ *   reducer               the middle of the reducer: half its length comes off each side
+ *   coupling, union       the middle: half comes off each side
+ *   butt weld joint       the middle of the root gap: half the gap comes off each side
+ *   bolted pair           the middle of the gasket: half its thickness comes off each side
+ *   single flange         the gasket face, raised face included
+ *   cap                   the outside end of the cap
+ *   open end, equipment   the end of the pipe, nothing comes off
+ *
+ * Nothing is ever guessed. A missing length, a blank table cell or a shape no fitting makes gives no cut length, and a reason.
+ */
+import {calc, isRefusal} from '../engine';
+import {FITTINGS, SETS, SIZES, fittingTitle, pipeOf, sizeNote, tableEntryId, type Fitting} from '../../data/tables';
+import {GAP_PRESET, JOINT_OF, MAKEUP, TEE_WARNING, isTee, lineTakeoff, takeoffs, threadedTake, type Takeoff} from '../calculators';
+import type {Fitted, Iso, Item, Joint, Node, Part, Piece, Problem, Run, V3, ValveType, Worked} from './types';
+
+type ValvePart = Extract<Part, {kind: 'valve'}>;
+/** One run as seen from the point it leaves. `dir` is in whole grid steps, pointing away from the point. */
+type Arm = {run: Run; dir: V3; size: string; joint: Joint};
+/** What comes off a run at one end, gaps and make-up included. */
+type End = {take: number | null; why?: string; warnings?: string[]};
+type Found = {fitted: Fitted; ends: Map<string, End>; items: Item[]; problems: Problem[]; /** the drawn angle is not the real one, so positions past here are unknown */ bent?: boolean; /** what is here is not known, so neither are its welds */ undecided?: boolean};
+
+// ---- names
+const JOINT_NAME: Record<Joint, string> = {bw: 'butt weld', sw: 'socket weld', thd: 'threaded'};
+const VALVE_NAME: Record<ValveType, string> = {globe: 'Globe valve', angle: 'Angle valve', ball: 'Ball valve', check: 'Check valve', gate: 'Gate valve', butterfly: 'Butterfly valve', solenoid: 'Solenoid valve', regulator: 'Regulator', expansion: 'Expansion valve', relief: 'Relief valve', strainer: 'Strainer', other: 'Valve or specialty'};
+const low = (s: string) => s.charAt(0).toLowerCase() + s.slice(1), cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const inch = (s: string) => s.split('x').map(n => n + '"').join(' × ');
+const deg = (a: number) => `${+a.toFixed(1)}°`;
+const count = (n: number, one: string, many = one + 's') => `${n} ${n === 1 ? one : many}`;
+/** The words for a fitting, with the joint said out loud where the table name leaves it out. */
+export function fittingName(t: Fitting): string { const j = JOINT_OF(t), n = fittingTitle(t); return j === 'bw' || !j ? n : cap(`${JOINT_NAME[j]} ${low(n)}`); }
+/** What a picked part is called, before anyone knows which pipe it joins. */
+export function partName(p: Part): string {
+  switch (p.kind) {
+    case 'auto': return 'Worked out from the pipe'; case 'open': return 'Open end'; case 'cap': return 'Cap'; case 'joint': return 'Straight joint'; case 'union': return 'Union';
+    case 'reducer': return p.shape === 'ecc' ? `Eccentric reducer${p.flat ? `, flat side ${p.flat === 'top' ? 'up' : 'down'}` : ''}` : 'Concentric reducer';
+    case 'flange': return p.pair ? `Bolted flanges, Class ${p.cls}` : `Flange, Class ${p.cls}`;
+    case 'valve': return `${VALVE_NAME[p.valve]}, ${p.ends === 'flanged' ? `flanged${p.cls ? `, Class ${p.cls}` : ''}` : JOINT_NAME[p.ends]}`;
+    case 'equipment': return p.name.trim() || 'Equipment';
+  }
+}
+/** Exactly what the typed valve length has to be. Show this beside the box, because it is what the cut length relies on. */
+export function valveLengthLabel(p: {valve: ValveType; ends: ValvePart['ends']}): string {
+  const to = {bw: ['weld end to weld end', 'centre to weld end'], sw: ['socket bottom to socket bottom', 'centre to socket bottom'], thd: ['end to end', 'centre to end'], flanged: ['flange face to flange face', 'centre to flange face']}[p.ends];
+  return p.valve === 'angle' ? to[1] : to[0];
+}
+/** What is at a point, in plain trade words, such as 4" 90° elbow, long radius. */
+export const nameOf = (iso: Iso, nodeId: string): string => { const n = iso.nodes.find(x => x.id === nodeId); return n ? decide(iso, n, settings(iso)).fitted.name : ''; };
+
+// ---- what was typed for the whole drawing
+type Typed = {v: number} | {why: string};
+const typed = (s: string | undefined, name: string, zero: 'zero ok' | 'more than zero', empty: string): Typed => {
+  const t = (s ?? '').trim(); if (!t) return {why: empty}; const v = calc.parseLen(t);
+  return v == null ? {why: `Could not read "${t}" as a length for ${name}. Type it again.`} : v < 0 || (v === 0 && zero === 'more than zero') ? {why: `${cap(name)} must be more than zero.`} : {v}; };
+type Given = {bw: Typed; sw: Typed; gasket: Typed; asked: Map<string, string>};
+const settings = (iso: Iso): Given => ({asked: new Map(),
+  bw: typed(iso.gaps.bw, 'the root gap', 'zero ok', 'Enter the root gap for this drawing. Use 0 if there is none.'),
+  sw: typed(iso.gaps.sw.trim() || GAP_PRESET, 'the socket gap', 'zero ok', 'Enter the gap at the bottom of the sockets for this drawing.'),
+  gasket: typed(iso.gaps.gasket, 'the gasket thickness', 'zero ok', 'Enter the gasket thickness for this drawing. It is not in the tables.')});
+
+// ---- taking off
+const lack = (why: string): End => ({take: null, why});
+/** A welded end: the dimension plus the gap for that weld. */
+function welded(a: Arm, dim: number, s: Given): End {
+  const g = a.joint === 'sw' ? s.sw : s.bw; if ('why' in g) { s.asked.set(a.joint, g.why); return lack(g.why); }
+  const r = calc.takeoffSocket({centreToBottom: dim, gap: g.v}); return isRefusal(r) ? lack(r.error) : {take: r}; }
+const ended = (a: Arm, t: Takeoff | null | undefined, none: string, s: Given): End => !t ? lack(none) : t.from === 'thd' ? t.take == null ? lack(t.why ?? none) : {take: t.take} : welded(a, t.dim, s);
+const warned = (e: End, w: (string | null | false | undefined)[]): End => ({...e, warnings: [...(e.warnings ?? []), ...w.filter((x): x is string => !!x)]});
+const more = (e: End, extra: number): End => e.take == null ? e : {...e, take: e.take + extra};
+
+// ---- shapes. Drawn positions are whole numbers, so in line and square are exact.
+const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const turn = (a: V3, b: V3) => { const c = -dot(a, b) / Math.sqrt(dot(a, a) * dot(b, b)); return Math.acos(Math.max(-1, Math.min(1, c))) * 180 / Math.PI; };
+const along = (a: V3, b: V3) => a[0] * b[1] === a[1] * b[0] && a[1] * b[2] === a[2] * b[1] && a[0] * b[2] === a[2] * b[0];
+const inLine = (a: Arm, b: Arm) => along(a.dir, b.dir) && dot(a.dir, b.dir) < 0, onTop = (a: Arm, b: Arm) => along(a.dir, b.dir) && dot(a.dir, b.dir) > 0;
+const square = (a: Arm, b: Arm) => dot(a.dir, b.dir) === 0, is45 = (a: Arm, b: Arm) => Math.abs(turn(a.dir, b.dir) - 45) < 1e-6;
+export const armsAt = (iso: Iso, id: string): Arm[] => iso.runs.flatMap(run => { if (run.a === run.b || (run.a !== id && run.b !== id)) return []; const here = iso.nodes.find(n => n.id === id), there = iso.nodes.find(n => n.id === (run.a === id ? run.b : run.a)); if (!here || !there) return [];
+  const dir = there.at.map((v, i) => v - here.at[i]) as V3; return dot(dir, dir) ? [{run, dir, size: run.size, joint: run.joint}] : []; });
+
+// ---- deciding
+const USUAL: Record<Joint, Record<'90' | '45' | 'tee' | 'coupling' | 'union' | 'reducer', string>> = {
+  bw: {'90': 'bw-90lr', '45': 'bw-45', tee: 'bw-tee', coupling: '', union: '', reducer: ''},
+  sw: {'90': 'sw-90-3000', '45': 'sw-45-3000', tee: 'sw-tee-3000', coupling: 'sw-coupling-3000', union: 'sw-union-3000', reducer: ''},
+  thd: {'90': 'thd-90-f3000', '45': 'thd-45-f3000', tee: 'thd-tee-f3000', coupling: 'thd-coupling-f3000', union: '', reducer: 'thd-reducer-f3000'}};
+const tableById = (id: string) => FITTINGS.find(t => t.id === id);
+const od = (size: string) => pipeOf(size)?.od ?? 0;
+const key = (r: Run) => r.id;
+
+function decide(iso: Iso, node: Node, s: Given): Found {
+  const arms = armsAt(iso, node.id), part = node.part, id = node.id, problems: Problem[] = [], items: Item[] = [], ends = new Map<string, End>();
+  const stop = (text: string) => { problems.push({level: 'stop', text, node: id}); }, look = (text: string) => { problems.push({level: 'check', text, node: id}); };
+  const found = (name: string, x: Partial<Fitted> = {}, y: Partial<Found> = {}): Found => ({fitted: {node: id, name, ...x}, ends, items, problems, ...y});
+  /** Nothing can be taken off here. `name` is given when it is at least known what the thing is. */
+  const refuse = (why: string, name?: string, item?: Omit<Item, 'qty' | 'unit' | 'nodes'>): Found => { stop(why); for (const a of arms) ends.set(a.run.id, lack(why)); if (item) { items.push({...item, qty: 1, unit: 'each', nodes: [id]}); weld(arms); }
+    return found(name ?? 'Not decided', {problem: why}, {undecided: !item}); };
+  const weld = (at: Arm[]) => { for (const a of at) if (a.joint !== 'thd') items.push(weldItem(a.joint === 'bw' ? 'Butt weld' : 'Socket weld', a.size, a.run.weld, [a.run.id], id)); };
+  const use = (t: Fitting, row: string, name = fittingName(t)) => items.push({kind: t.fam === 'flanges' ? 'flange' : 'fitting', name, size: row, qty: 1, unit: 'each', nodes: [id], setId: t.fam, tableId: t.id});
+  const assumed = (t: Fitting, picked?: string) => { if (!picked && t.cls === '3000') s.asked.set(`class:${t.fam}:${id}`, ''); };
+  const none = (t: Fitting, row: string) => `No figure is listed for ${inch(row)} in: ${fittingName(t)}. Measure the fitting, or pick another.`;
+  const size = arms[0]?.size, joint = arms[0]?.joint;
+
+  const strange = arms.find(a => !pipeOf(a.size)); if (strange) return refuse(`Pipe size "${strange.size}" is not in the pipe table.`);
+  if (arms.some((a, i) => arms.some((b, j) => j > i && onTop(a, b)))) return refuse('Two runs leave this point in the same direction, one on top of the other. Remove one.');
+  if (!arms.length) { look('Nothing is connected to this point.'); return found(part.kind === 'auto' ? 'Loose point' : partName(part)); }
+
+  // Ends and equipment: nothing comes off.
+  if (part.kind === 'equipment') { const name = partName(part); look(`${name}: lengths are taken to the end of the pipe here. Nothing is taken off for a weld gap, flange or gasket, and the connection is not in the materials.`); for (const a of arms) ends.set(key(a.run), {take: 0, warnings: [`Cut to the full length at ${name}. Nothing is taken off for how it connects.`]}); return found(name); }
+  if (part.kind === 'open' || (part.kind === 'auto' && arms.length === 1)) {
+    if (arms.length > 1) return refuse('This is marked as an open end, but pipe carries on from it. Change it to worked out from the pipe.');
+    if (part.kind === 'auto') look('Nothing is picked for this end, so it is worked out as plain pipe with nothing taken off.'); ends.set(key(arms[0].run), {take: 0}); return found('Open end'); }
+
+  const sameJoint = arms.every(a => a.joint === joint), mixed = 'One side is ' + [...new Set(arms.map(a => JOINT_NAME[a.joint]))].join(' and the other ') + '. No fitting in the tables joins the two.';
+  const sized = (n: string) => `${[...new Set(arms.map(a => a.size))].sort((a, b) => od(b) - od(a)).map(x => x + '"').join(' × ')} ${low(n)}`;
+
+  if (part.kind === 'cap') {
+    if (arms.length > 1) return refuse('There is a cap here, but pipe carries on from it.', 'Cap');
+    const a = arms[0], name = `${size}" ${joint === 'bw' ? 'cap' : `${JOINT_NAME[joint]} cap`}`, item = {kind: 'fitting' as const, name: joint === 'bw' ? 'Cap' : `${cap(JOINT_NAME[joint])} cap`, size};
+    const t = tableById(part.table ?? (joint === 'bw' ? 'bw-cap' : '')); if (!t || t.drawing !== 'bw-cap' || joint !== 'bw') return refuse(`There is no table for a ${JOINT_NAME[joint]} cap, so nothing can be taken off for it. Mark an open end and measure.`, name, item);
+    const walls = pipeOf(size).walls, w = walls.find(x => x.sch.includes(a.run.sch)), xs = walls.find(x => x.sch.includes('XS'));
+    if (!w || !xs || w.t > xs.t) return refuse(`The cap table covers wall up to XS only. Measure the cap for ${schedule(a.run.sch)}.`, name, {...item, setId: t.fam, tableId: t.id});
+    use(t, size); weld(arms); ends.set(key(a.run), warned(ended(a, lineTakeoff(t, size, size), none(t, size), s), [`${name}: the length is measured to the outside end of the cap.`, sizeNote(t, size)])); return found(name, {setId: t.fam, tableId: t.id, row: size}); }
+
+  // ---- flanges, and valves, which may have flanges of their own
+  const flange = (a: Arm, cls: '150' | '300', picked: string | undefined, own: string | undefined): End & {bad?: string} => {
+    const t = tableById(picked ?? `fl-${{bw: 'wn', sw: 'sw', thd: 'thd'}[a.joint]}-${cls}`), fits: Record<string, Joint[]> = {'fl-wn': ['bw'], 'fl-so': ['bw', 'sw'], 'fl-sw': ['sw'], 'fl-thd': ['thd']};
+    if (!t || !fits[t.drawing]) return {...lack(''), bad: 'The flange picked here is not one that goes on a pipe end. Pick it again.'}; if (t.cls !== cls) return {...lack(''), bad: `The flange picked is Class ${t.cls}, but Class ${cls} is picked here. Pick it again.`};
+    if (!fits[t.drawing].includes(a.joint)) return {...lack(''), bad: `A ${low(fittingTitle(t))} does not go on ${JOINT_NAME[a.joint]} pipe. Pick another flange.`};
+    if (!t.rows[a.size]) return {...lack(''), bad: none(t, a.size)};
+    use(t, a.size); if (t.drawing === 'fl-so') items.push(weldItem('Slip-on flange weld, hub and face', a.size, a.run.weld, [a.run.id], id)); else weld([a]);
+    const said = [sizeNote(t, a.size)]; if ((own ?? '').trim()) { const v = typed(own, 'the measured flange takeoff', 'zero ok', ''); return 'why' in v ? lack(v.why) : warned({take: v.v}, [...said, 'The flange takeoff is the one you measured, gasket face to the end of the pipe.']); }
+    const take = takeoffs(t, a.size).find(x => x.from === 'flange'); if (take) return warned(ended(a, take, '', s), said);
+    return lack(({'fl-so': 'On a slip-on flange the pipe end is set back inside the face by the weld procedure, so the tables have no takeoff.', 'fl-sw': 'The depth of the socket in a socket weld flange is not in the tables, so there is no takeoff.'}[t.drawing] ?? 'The tables give the length of a threaded flange, not how far the pipe goes into it.') + ' Measure from the gasket face to the end of the pipe and type it.'); };
+  const studs = (sz: string, cls: '150' | '300', joints: number, odd?: string) => { const t = SETS.flanges.tables.find(x => x.id === `fl-bolts-${cls}`), r = t?.rows[sz], g = s.gasket, thick = 'v' in g ? calc.fmtFrac(g.v, 32) : null; if ('why' in g) s.asked.set('gasket', g.why);
+    const sl = odd ? null : r?.SL, n = r?.N, d = r?.BD, blank = odd ?? (!r || n == null || d == null ? `No bolting is listed for ${sz}" Class ${cls}.` : sl == null ? `The stud length for ${sz}" Class ${cls} is blank in the table. Measure the joint.` : undefined);
+    items.push({kind: 'bolts', name: `${d == null ? 'Studs' : `Studs, ${calc.fmtFrac(d)}`}${sl == null ? ', length not listed' : ` × ${calc.fmtFrac(sl)}`}, two heavy hex nuts each, Class ${cls}`, size: sz, qty: (n ?? 0) * joints, unit: 'each', incomplete: blank, nodes: [id], setId: 'flanges', tableId: t?.id});
+    items.push({kind: 'gasket', name: `Gasket, Class ${cls}${thick ? `, ${thick} thick` : ''}`, size: sz, qty: joints, unit: 'each', incomplete: thick ? undefined : 'Thickness not entered.', nodes: [id]}); };
+  const straight = (what: string): string | null => arms.length > 2 ? `${what} has two sides, but ${arms.length} runs meet here.` : arms.length === 2 && !inLine(arms[0], arms[1]) ? `${what} sits in a straight line, but the pipe turns here. Put it on a straight run.` : null;
+
+  if (part.kind === 'flange') {
+    const name = sized(partName(part)), bad = part.pair ? arms.length === 1 ? 'A bolted pair needs pipe on both sides. At the end of a line, or against equipment, pick one flange.' : straight('A bolted pair') : arms.length > 1 ? 'One flange needs something to bolt to. Pick a bolted pair.' : null; if (bad) return refuse(bad, name);
+    if (arms.some(a => a.size !== size)) return refuse('The two sides are different sizes. Put the reducer on one side of the flanges.', name);
+    const got = arms.map(a => flange(a, part.cls, part.table, part.take)), no = got.find(g => g.bad)?.bad; if (no) { items.length = 0; return refuse(no, name); }
+    const g = s.gasket; if (part.pair) studs(size, part.cls, 1); else look(`${name}: the studs and gasket for this flange are not in the materials, because what it bolts to is not known.`);
+    arms.forEach((a, i) => { const e = got[i]; ends.set(key(a.run), !part.pair ? warned(e, ['At the flange the length is measured to the gasket face, raised face included. Nothing is taken off for the gasket.']) : e.take == null ? e : 'why' in g ? lack(g.why) : more(e, g.v / 2)); });
+    const why = got.find(e => e.take == null)?.why, t = tableById(items.find(i => i.kind === 'flange')?.tableId ?? ''), gapOnly = why && [...s.asked.values()].includes(why); if (why && !gapOnly) stop(why);
+    return found(name, {setId: t?.fam, tableId: t?.id, row: size, problem: gapOnly ? undefined : why}); }
+
+  if (part.kind === 'valve') {
+    const name = sized(partName(part)), angle = part.valve === 'angle', bad = angle ? arms.length > 2 ? `An angle valve has two sides, but ${arms.length} runs meet here.` : arms.length === 2 && !square(arms[0], arms[1]) ? 'An angle valve turns the line 90°. The pipe here does not.' : null : straight('A valve'); if (bad) return refuse(bad, name);
+    if (arms.some(a => a.size !== size)) return refuse('The two sides of the valve are different sizes. Put a reducer on one side.', name);
+    const wrong = part.ends !== 'flanged' && arms.find(a => a.joint !== part.ends); if (wrong) return refuse(`The valve has ${JOINT_NAME[part.ends as Joint]} ends, but the pipe is ${JOINT_NAME[wrong.joint]}. Change one of them.`, name);
+    if (part.ends === 'flanged' && !part.cls) return refuse('Pick the flange class of the valve, 150 or 300.', name);
+    const label = valveLengthLabel(part), len = typed(part.length, 'the valve length', 'more than zero', `Enter the length of the ${low(VALVE_NAME[part.valve])}: ${label}. Valve lengths are not in the tables.`), half = 'v' in len ? angle ? len.v : len.v / 2 : null;
+    const says = [`${VALVE_NAME[part.valve]}: the typed length is taken as ${label}${angle ? ', the same on both sides' : ''}.`];
+    let got: (End & {bad?: string})[];
+    if (part.ends === 'flanged') { got = arms.map(a => flange(a, part.cls!, part.table, part.take)); const no = got.find(g => g.bad)?.bad; if (no) { items.length = 0; return refuse(no, name); }
+      studs(size, part.cls!, arms.length, part.valve === 'butterfly' ? 'The count and length depend on whether the valve is wafer, lug or flanged. Work them out from the valve drawing.' : undefined); const g = s.gasket;
+      got = got.map(e => e.take == null ? e : half == null ? lack((len as {why: string}).why) : 'why' in g ? lack(g.why) : more(e, half + g.v)); }
+    else { weld(arms); got = arms.map(a => half == null ? lack((len as {why: string}).why) : a.joint === 'thd' ? ended(a, threadedTake(half, a.size), '', s) : welded(a, half, s)); }
+    items.push({kind: 'valve', name: partName(part), size, qty: 1, unit: 'each', nodes: [id]}); arms.forEach((a, i) => ends.set(key(a.run), warned(got[i], got[i].take == null ? [] : says)));
+    if (arms.length === 1) look(`${name}: one side has nothing connected to it.`);
+    const why = 'why' in len ? len.why : got.find(e => e.take == null)?.why, gapOnly = why && [...s.asked.values()].includes(why); if (why && !gapOnly) stop(why); return found(name, {problem: gapOnly ? undefined : why}); }
+
+  // ---- fittings in the line
+  if (arms.length === 1) return refuse(`A ${low(partName(part))} needs pipe on both sides.`, sized(partName(part)));
+  /** One table fitting on every arm. */
+  const fit = (t: Fitting, row: string, picked: string | undefined, take: (a: Arm) => Takeoff | null | undefined, y: Partial<Found> = {}): Found => {
+    const name = `${inch(row)} ${low(fittingName(t))}`, note = sizeNote(t, row), missing = arms.map(a => take(a)).some(x => !x); if (missing) return refuse(none(t, row), name, {kind: 'fitting', name: fittingName(t), size: row, setId: t.fam, tableId: t.id});
+    for (const a of arms) ends.set(key(a.run), warned(ended(a, take(a), none(t, row), s), [note && `${name}: ${note}`, isTee(t) && TEE_WARNING[a.joint]]));
+    const short = arms.map(a => take(a)!).find(x => x.from === 'thd' && x.take == null); if (short) stop(`${name}: ${short.why}`);
+    use(t, row); weld(arms); assumed(t, picked); return found(name, {setId: t.fam, tableId: t.id, row, problem: short?.why}, y); };
+  const port = (t: Fitting, row: string, p: string) => takeoffs(t, row).find(x => x.port === p);
+
+  if (part.kind === 'auto' && arms.length > 2) {
+    const pairs = arms.flatMap((a, i) => arms.slice(i + 1).filter(b => inLine(a, b)).map(b => [a, b] as const));
+    if (arms.length === 4 && pairs.length === 2 && square(pairs[0][0], pairs[1][0])) return refuse('Four runs meet here. That is a cross, and there is no table for a cross. Use two tees, or measure the fitting.', sized('Cross'), {kind: 'fitting', name: sameJoint && joint !== 'bw' ? `${cap(JOINT_NAME[joint])} cross` : 'Cross', size: [...new Set(arms.map(a => a.size))].join('x')});
+    if (arms.length !== 3) return refuse(`${arms.length} runs meet here, and no single fitting does that. Spread them along the line.`);
+    if (!pairs.length) return refuse('Three runs meet here and no two are in line. No fitting in the tables does that.');
+    const [a, b] = pairs[0], branch = arms.find(x => x !== a && x !== b)!; if (!square(a, branch)) return refuse('The branch does not leave at 90°. There is no table for a lateral.');
+    if (!sameJoint) return refuse(mixed); if (a.size !== b.size) return refuse('The pipe changes size straight through the tee. Put a reducer beside the tee.');
+    if (od(branch.size) > od(a.size)) return refuse('The branch is bigger than the run. There is no table for that tee.');
+    const row = a.size === branch.size ? a.size : `${a.size}x${branch.size}`;
+    if (a.size !== branch.size && joint !== 'bw') return refuse(`There is no table for a ${JOINT_NAME[joint]} reducing tee. Use a straight tee and a reducer, or measure the fitting.`, `${inch(row)} ${JOINT_NAME[joint]} reducing tee`, {kind: 'fitting', name: `${cap(JOINT_NAME[joint])} reducing tee`, size: row});
+    const t = tableById(row !== a.size && (!part.table || part.table === 'bw-tee') ? 'bw-redtee' : part.table && !(part.table === 'bw-redtee' && row === a.size) ? part.table : USUAL[joint].tee);
+    if (!t || t.drawing !== (row !== a.size ? 'bw-redtee' : `${joint}-tee`)) return refuse(wrongPick(part.table, `${JOINT_NAME[joint]} tee`));
+    return fit(t, row, part.table, x => port(t, row, joint === 'bw' ? x === branch ? 'M' : 'C' : 'A')); }
+
+  if (arms.length > 2) return refuse(`${partName(part)} has two sides, but ${arms.length} runs meet here.`, partName(part));
+  const [a, b] = arms, big = od(a.size) >= od(b.size) ? a : b, small = big === a ? b : a;
+
+  if (part.kind === 'auto' && !inLine(a, b)) { // the line turns
+    const bend = turn(a.dir, b.dir); if (!sameJoint) return refuse(mixed); if (a.size !== b.size) return refuse('The pipe changes size at this elbow. There is no table for a reducing elbow. Put a reducer on one side.');
+    if (bend > 90 + 1e-9) return refuse(`The pipe turns back on itself by ${deg(bend)}. No elbow here turns more than 90°.`);
+    const t90 = `${joint}-90`, picked = part.table ? tableById(part.table) : undefined, is90 = picked && (picked.drawing === t90 || (joint === 'bw' && /^bw-90/.test(picked.drawing))), is45t = picked?.drawing === `${joint}-45`, exact45 = is45(a, b);
+    if (part.table && !is90 && !is45t) return refuse(picked?.drawing === 'thd-street90' ? 'A street elbow has one male end, and the drawing cannot tell which. Measure it.' : wrongPick(part.table, `${JOINT_NAME[joint]} elbow`));
+    if (square(a, b)) { if (is45t) return refuse('The pipe turns 90° here, but a 45° elbow is picked. Pick again.'); const t = picked ?? tableById(USUAL[joint]['90'])!; return fit(t, size, part.table, () => port(t, size, 'A')); }
+    if (is45t || (exact45 && !picked) || (exact45 && joint !== 'bw')) { if (exact45 && is90) return refuse('The pipe turns 45° here, but a 90° elbow is picked. Pick again.'); const t = picked ?? tableById(USUAL[joint]['45'])!;
+      if (!exact45) look(`The drawing turns ${deg(bend)} here, but a 45° elbow is picked. Cut lengths use the 45. True positions are not worked out past this point.`);
+      return fit(t, size, part.table, () => port(t, size, joint === 'bw' ? 'B' : joint === 'sw' ? 'A' : 'C'), {bent: !exact45}); }
+    const odd = `${size}" ${deg(bend)} elbow`; if (joint !== 'bw') return refuse(`The pipe turns ${deg(bend)} here. ${cap(JOINT_NAME[joint])} elbows come in 90° and 45° only. If it is a rolling offset with 45s, pick the 45° elbow.`, odd);
+    const t = picked ?? tableById('bw-90lr')!, from = port(t, size, 'A'); if (!from) return refuse(none(t, size), odd); const r = calc.oddElbow({angle: bend, radius: from.dim, od: od(size)}); if (isRefusal(r)) return refuse(r.error, odd);
+    look(`${deg(bend)} is the angle as drawn. Check it on the job. If you are using 45s, pick the 45° elbow here.`); const name = `${fittingName(t)}, cut to ${deg(bend)}`, note = sizeNote(t, size);
+    use(t, size, name); weld(arms); for (const x of arms) ends.set(key(x.run), warned(welded(x, r.takeoff, s), [note && `${size}" ${low(name)}: ${note}`, `Takeoff worked out for an elbow cut to ${deg(bend)}. Nothing is allowed for the saw cut or grinding.`])); return found(`${size}" ${low(name)}`, {setId: t.fam, tableId: t.id, row: size}); }
+
+  // the line goes straight through
+  const what = part.kind === 'auto' ? a.size === b.size ? 'joint' : 'reducer' : part.kind, bad = straight(part.kind === 'auto' ? 'This' : `A ${low(partName(part))}`); if (bad) return refuse(bad, sized(partName(part))); if (!sameJoint) return refuse(mixed);
+  if (what === 'reducer') {
+    if (a.size === b.size) return refuse('Both sides of the reducer are the same size. Change the size of the pipe on one side.', partName(part));
+    const row = `${big.size}x${small.size}`, shape = part.kind === 'reducer' ? part.shape : 'conc', given = part.kind === 'reducer' ? part.table : undefined, item = {kind: 'fitting' as const, name: `${cap(JOINT_NAME[joint])} reducer`, size: row};
+    if (joint === 'sw') return refuse('There is no table for socket weld reducers: no source gave a clear length. Measure the fitting.', `${inch(row)} socket weld reducer`, item);
+    if (joint === 'thd' && shape === 'ecc') return refuse('There is no table for threaded eccentric reducers. Measure the fitting.', `${inch(row)} threaded eccentric reducer`, {...item, name: 'Threaded eccentric reducer'});
+    const t = tableById(given ?? (joint === 'bw' ? `bw-${shape}` : USUAL.thd.reducer)); if (!t || t.drawing !== (joint === 'bw' ? `bw-${shape}` : 'thd-reducer')) return refuse(wrongPick(given, `${JOINT_NAME[joint]} reducer`), sized(partName(part)));
+    if (part.kind === 'auto') look('The size changes here, so a concentric reducer is used. Pick eccentric if the drawing calls for it. Both are the same length on butt weld.');
+    if (shape === 'ecc') look(`The pipe centre steps over by ${calc.fmtFrac((od(big.size) - od(small.size)) / 2)} at this eccentric reducer. True positions do not include the step.${part.kind === 'reducer' && !part.flat ? ' Pick flat side up or down.' : ''}`);
+    return fit(t, row, given, x => lineTakeoff(t, row, x.size)); }
+  if (a.size !== b.size) return refuse('The pipe is a different size on each side. Pick a reducer.', partName(part));
+  if (what === 'union') {
+    const p = part as Extract<Part, {kind: 'union'}>, name = `${size}" ${JOINT_NAME[joint]} union`; if (joint === 'bw') return refuse('There is no butt weld union in the tables. Use flanges, or change the pipe here to socket weld or threaded.', name);
+    const t = tableById(p.table ?? USUAL[joint].union); if (p.table && (!t || t.drawing !== `${joint}-union`)) return refuse(wrongPick(p.table, `${JOINT_NAME[joint]} union`), name);
+    const own = (p.length ?? '').trim(), item = {kind: 'fitting' as const, name: t ? fittingName(t) : `${cap(JOINT_NAME[joint])} union`, size, setId: t?.fam, tableId: t?.id};
+    if (!own && t && joint === 'thd') return fit(t, size, p.table, x => lineTakeoff(t, size, x.size)); // the one union table with a single length
+    const r = t?.rows[size], v = typed(own, 'the union length', 'more than zero', `${joint === 'sw' && r?.E != null && r.Emin != null ? `This union can be anywhere from ${calc.fmtFrac(r.Emin)} to ${calc.fmtFrac(r.E)} between socket bottoms` : 'No reliable length is listed for this union'}. Tighten the one you are using, measure it ${joint === 'sw' ? 'socket bottom to socket bottom' : 'end to end'}, and type it.`);
+    if ('why' in v) return refuse(v.why, name, item);
+    items.push({...item, qty: 1, unit: 'each', nodes: [id]}); weld(arms); for (const x of arms) ends.set(key(x.run), warned(joint === 'thd' ? ended(x, threadedTake(v.v / 2, size), '', s) : welded(x, v.v / 2, s), ['The union length is the one you measured.'])); const short = joint === 'thd' ? threadedTake(v.v / 2, size).why : undefined; if (short) stop(short); return found(name, {problem: short, setId: t?.fam, tableId: t?.id, row: t ? size : undefined}); }
+  // a straight joint
+  const picked = part.kind === 'auto' || part.kind === 'joint' ? part.table : undefined;
+  if (joint === 'bw') { if (picked) return refuse(wrongPick(picked, 'straight joint')); const g = s.bw; if ('why' in g) s.asked.set('bw', g.why); for (const x of arms) ends.set(key(x.run), 'why' in g ? lack(g.why) : {take: g.v / 2});
+    const w = [a.run.weld, b.run.weld]; items.push(weldItem('Butt weld', size, w.includes('field') ? 'field' : w[0] === 'shop' && w[1] === 'shop' ? 'shop' : undefined, [a.run.id, b.run.id], id)); return found(`${size}" butt weld joint`); }
+  const t = tableById(picked ?? USUAL[joint].coupling); if (!t || t.drawing !== `${joint}-coupling`) return refuse(wrongPick(picked, `${JOINT_NAME[joint]} coupling`)); return fit(t, size, picked, x => lineTakeoff(t, size, x.size));
+}
+const wrongPick = (picked: string | undefined, want: string) => { const t = picked ? tableById(picked) : undefined; return `The fitting picked here${t ? `, ${low(fittingName(t))},` : ''} does not suit: this has to be a ${want}. Pick it again.`; };
+const weldItem = (name: string, size: string, where: Run['weld'], runs: string[], node: string): Item => ({kind: 'weld', name: `${name}, ${where ?? 'shop or field not picked'}`, size, qty: 1, unit: 'each', runs, nodes: [node]});
+const schedule = (s: string) => /^\d/.test(s) ? `Sch ${s}` : s;
+
+/** The tables that could be picked at this point: same joint, right shape. Empty where the shape leaves no choice. */
+export function tablesFor(iso: Iso, nodeId: string): Fitting[] {
+  const n = iso.nodes.find(x => x.id === nodeId), arms = armsAt(iso, nodeId); if (!n || !arms.length || new Set(arms.map(a => a.joint)).size > 1) return []; const j = arms[0].joint, p = n.part, [a, b] = arms;
+  const of = (...d: string[]) => FITTINGS.filter(t => d.includes(t.drawing)), flanges = (cls?: string) => of(...{bw: ['fl-wn', 'fl-so'], sw: ['fl-sw', 'fl-so'], thd: ['fl-thd']}[j]).filter(t => t.cls === cls);
+  if (p.kind === 'flange') return flanges(p.cls); if (p.kind === 'valve') return p.ends === 'flanged' ? flanges(p.cls) : []; if (p.kind === 'union') return of(`${j}-union`); if (p.kind === 'reducer') return j === 'bw' ? of(`bw-${p.shape}`) : p.shape === 'conc' ? of(`${j}-reducer`) : [];
+  if (p.kind === 'joint') return of(`${j}-coupling`); if (p.kind !== 'auto') return []; if (arms.length === 3) return j === 'bw' || new Set(arms.map(x => x.size)).size > 1 ? [] : of(`${j}-tee`); if (arms.length !== 2) return [];
+  if (inLine(a, b)) return a.size !== b.size || j === 'bw' ? [] : of(`${j}-coupling`); const nineties = j === 'bw' ? of('bw-90lr', 'bw-90sr') : of(`${j}-90`);
+  return square(a, b) ? nineties : is45(a, b) ? j === 'bw' ? [...of('bw-45'), ...nineties] : of(`${j}-45`) : turn(a.dir, b.dir) < 90 ? [...of(`${j}-45`), ...(j === 'bw' ? nineties : [])] : [];
+}
+
+// ---- the whole drawing
+/** A loop may miss by this much, because typed lengths are rounded. */
+export const LOOP_SLACK = 1 / 8;
+
+export function work(iso: Iso): Worked {
+  const s = settings(iso), at = new Map(iso.nodes.map(n => [n.id, n])), found = new Map<string, Found>(), problems: Problem[] = [], fitted = new Map<string, Fitted>();
+  for (const n of iso.nodes) { const f = decide(iso, n, s); found.set(n.id, f); fitted.set(n.id, f.fitted); }
+
+  // ---- cut lengths
+  const lengths = new Map<string, number>(), noLength: string[] = [];
+  const pieces = iso.runs.map((r, i): Piece => {
+    const a = at.get(r.a), b = at.get(r.b), real = !!a && !!b && r.a !== r.b && a.at.some((v, k) => v !== b.at[k]), why: string[] = [], say = (w?: string) => { if (w && !why.includes(w)) why.push(w); };
+    if (!real) { const text = 'This run starts and ends at the same point. Remove it or move one end.'; problems.push({level: 'stop', text, run: r.id}); return {run: r.id, mark: String(i + 1), size: r.size, sch: r.sch, centre: null, takeA: null, takeB: null, cut: null, why: text, warnings: []}; }
+    const typedLen = typed(r.length, 'this run', 'more than zero', 'Enter the centre to centre length of this run.'), centre = 'v' in typedLen ? typedLen.v : null; if ('v' in typedLen) lengths.set(r.id, typedLen.v); else { say(typedLen.why); if (r.length.trim()) problems.push({level: 'stop', text: typedLen.why, run: r.id}); else noLength.push(r.id); }
+    if (!pipeOf(r.size)) say(`Pipe size "${r.size}" is not in the pipe table.`); else if (!pipeOf(r.size).walls.some(w => w.sch.includes(r.sch))) problems.push({level: 'check', text: `${schedule(r.sch)} is not listed for ${r.size}" pipe. Pick the schedule again.`, run: r.id});
+    const A = found.get(r.a)!.ends.get(r.id) ?? lack('Nothing is known about one end of this run.'), B = found.get(r.b)!.ends.get(r.id) ?? lack('Nothing is known about one end of this run.'); if (A.take == null) say(A.why); if (B.take == null) say(B.why);
+    let cut: number | null = null;
+    if (!why.length && centre != null && A.take != null && B.take != null) { const c = calc.cutLength({centreToCentre: centre, takeoffA: A.take, takeoffB: B.take}); if (isRefusal(c)) { say(c.error + (r.joint === 'bw' && 'v' in s.bw && Math.abs(centre - A.take - B.take + s.bw.v) < 1 / 16 ? ' This is about right for two fittings welded straight to each other. Then there is no pipe to cut, and one weld, not two.' : '')); problems.push({level: 'stop', text: c.error, run: r.id}); } else cut = c.cut; }
+    return {run: r.id, mark: String(i + 1), size: r.size, sch: r.sch, centre, takeA: A.take, takeB: B.take, cut, why: why.join(' '), warnings: [...new Set([...(A.warnings ?? []), ...(B.warnings ?? [])])]};
+  });
+
+  // ---- materials
+  const all = [...found.values()], items: Item[] = [], undecided = all.filter(f => f.undecided);
+  const add = (i: Item) => { const o = items.find(x => x.kind === i.kind && x.name === i.name && x.size === i.size && x.tableId === i.tableId && x.incomplete === i.incomplete); if (o) { o.qty += i.qty; o.runs = join(o.runs, i.runs); o.nodes = join(o.nodes, i.nodes); } else items.push({...i, runs: i.runs && [...i.runs], nodes: i.nodes && [...i.nodes]}); };
+  const pipe = new Map<string, Piece[]>(); for (const p of pieces) { const k = `${p.size}|${p.sch}`; pipe.set(k, [...(pipe.get(k) ?? []), p]); }
+  for (const g of pipe.values()) { const none = g.filter(p => p.cut == null).length; add({kind: 'pipe', name: `Pipe, ${schedule(g[0].sch)}`, size: g[0].size, qty: g.reduce((n, p) => n + (p.cut ?? 0), 0), unit: 'in', incomplete: none ? `${none} of ${count(g.length, 'piece')} ${none === 1 ? 'has' : 'have'} no cut length, so this total is short.` : undefined, runs: g.map(p => p.run)}); }
+  for (const f of all) for (const i of f.items) add(i);
+  if (undecided.length) { const w = `What is at ${count(undecided.length, 'point')} is not decided, so its fittings and welds are not counted.`; for (const i of items) if (i.kind === 'weld') i.incomplete = w; items.push({kind: 'other', name: 'Fitting not decided', size: '', qty: undecided.length, unit: 'each', incomplete: w, nodes: undecided.map(f => f.fitted.node)}); }
+  const order = ['pipe', 'fitting', 'flange', 'bolts', 'gasket', 'valve', 'weld', 'other'], rank = (i: Item) => { const n = SIZES.indexOf(i.size.split('x')[0]); return n < 0 ? 999 : n; };
+  items.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || rank(b) - rank(a) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+  // ---- things said once for the whole drawing
+  for (const k of ['bw', 'sw', 'gasket']) { const w = s.asked.get(k); if (w) problems.push({level: 'stop', text: w}); }
+  for (const f of all) problems.push(...f.problems);
+  if (noLength.length) problems.push({level: 'check', text: `${count(noLength.length, 'run has', 'runs have')} no length yet.`, run: noLength[0]});
+  for (const [fam, name] of [['socketweld', 'socket weld'], ['threaded', 'threaded']] as const) { const ids = [...s.asked.keys()].filter(k => k.startsWith(`class:${fam}:`)).map(k => k.slice(`class:${fam}:`.length)); if (ids.length) problems.push({level: 'check', text: `No class is picked for ${count(ids.length, `${name} fitting`)}, so Class 3000 forged steel is used. Check the job spec and pick the class at each one.`, node: ids[0]}); }
+  const usedTables = new Set(items.map(i => i.tableId)); for (const t of FITTINGS) if (usedTables.has(t.id) && t.note?.startsWith('SAFETY')) problems.push({level: 'check', text: `${fittingName(t)}: ${t.note}`, node: items.find(i => i.tableId === t.id)?.nodes?.[0]});
+  if (iso.runs.some(r => r.joint === 'thd')) problems.push({level: 'check', text: `Threaded cut lengths: ${MAKEUP.charAt(0).toLowerCase()}${MAKEUP.slice(1)}`});
+  if (iso.runs.some(r => r.joint === 'sw') && !iso.gaps.sw.trim() && GAP_PRESET) problems.push({level: 'check', text: `No socket gap is typed, so ${GAP_PRESET}" is used. Follow the weld procedure if it differs.`});
+  const spot = new Map<string, string>(); for (const n of iso.nodes) { const k = n.at.join(), o = spot.get(k); if (o) problems.push({level: 'check', text: 'Two points sit on the same spot but are not joined.', node: n.id}); else spot.set(k, n.id); }
+  for (const r of iso.runs) { const a = at.get(r.a), b = at.get(r.b); if (a && b) for (const n of iso.nodes) if (n.id !== r.a && n.id !== r.b && between(n.at, a.at, b.at)) problems.push({level: 'check', text: 'A point sits on the middle of this run but is not joined to it.', node: n.id, run: r.id}); }
+
+  const where = positions(iso, at, lengths, id => !!found.get(id)?.bent); problems.push(...where.problems);
+  const seen = new Set<string>(); return {fitted, pieces, items, place: where.place, problems: problems.filter(p => { const k = `${p.level}|${p.text}|${p.node ?? ''}|${p.run ?? ''}`; return !seen.has(k) && !!seen.add(k); }).sort((a, b) => +(a.level === 'check') - +(b.level === 'check'))};
+}
+const join = (a?: string[], b?: string[]) => a || b ? [...new Set([...(a ?? []), ...(b ?? [])])] : undefined;
+/** Strictly between the two ends, on the line. Exact, because positions are whole numbers. */
+export function between(p: V3, a: V3, b: V3): boolean { const u = b.map((v, i) => v - a[i]) as V3, w = p.map((v, i) => v - a[i]) as V3, d = dot(u, w); return d > 0 && d < dot(u, u) && along(u, w); }
+
+/**
+ * True positions in inches. The drawing gives directions and the typed lengths give distances.
+ * Only one connected group is placed, the one with the most measured runs, and its first point is 0, 0, 0: two groups with nothing measured between them have no known distance apart.
+ */
+function positions(iso: Iso, at: Map<string, Node>, lengths: Map<string, number>, bent: (id: string) => boolean) {
+  const links = new Map<string, {to: string; step: V3; run: string}[]>(iso.nodes.map(n => [n.id, []])), problems: Problem[] = [];
+  for (const r of iso.runs) { const a = at.get(r.a), b = at.get(r.b), l = lengths.get(r.id); if (!a || !b || l == null || bent(r.a) || bent(r.b)) continue; const d = b.at.map((v, i) => v - a.at[i]) as V3, n = Math.sqrt(dot(d, d)); if (!n) continue; const step = d.map(v => v / n * l) as V3;
+    links.get(r.a)!.push({to: r.b, step, run: r.id}); links.get(r.b)!.push({to: r.a, step: step.map(v => -v) as V3, run: r.id}); }
+  let best = new Map<string, V3>(), most = 0; const done = new Set<string>();
+  for (const n of iso.nodes) { if (done.has(n.id) || !links.get(n.id)!.length) continue; const here = new Map<string, V3>([[n.id, [0, 0, 0]]]), walked = new Set<string>(), queue = [n.id];
+    for (let id = queue.shift(); id !== undefined; id = queue.shift()) { done.add(id); const p = here.get(id)!; for (const k of links.get(id)!) { if (walked.has(k.run)) continue; walked.add(k.run); const q = p.map((v, i) => v + k.step[i]) as V3, was = here.get(k.to);
+      if (!was) { here.set(k.to, q); queue.push(k.to); continue; } const miss = Math.hypot(...q.map((v, i) => v - was[i]));
+      if (miss > LOOP_SLACK + 1e-9) problems.push({level: 'stop', text: `This loop does not close. Going round it the two ways misses by ${calc.fmtFtIn(miss)}. Check the lengths and angles in the loop.`, run: k.run, node: k.to}); } }
+    if (walked.size > most) { most = walked.size; best = here; } }
+  return {place: best, problems};
+}
+/** Where a figure in this drawing can be checked. */
+export const tableRef = (f: {setId?: string; tableId?: string}) => f.setId && f.tableId ? `entry:${tableEntryId(f.setId, f.tableId)}` : null;

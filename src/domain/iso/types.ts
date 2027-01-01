@@ -19,11 +19,12 @@ export type Part =
   | {kind: 'auto'; /** table id to use instead of the usual one, such as bw-90sr or thd-90-f3000 */ table?: string}
   | {kind: 'open'} // plain or bevelled end, continues elsewhere
   | {kind: 'cap'; table?: string}
-  | {kind: 'joint'} // straight joint: one butt weld, a coupling on threaded or socket weld
-  | {kind: 'union'; table?: string}
+  | {kind: 'joint'; /** coupling to use on threaded or socket weld */ table?: string} // straight joint: one butt weld, a coupling on threaded or socket weld
+  | {kind: 'union'; table?: string; /** the union in hand, tightened and measured: end to end on threaded, socket bottom to socket bottom on socket weld */ length?: string}
   | {kind: 'reducer'; shape: 'conc' | 'ecc'; table?: string; /** eccentric only */ flat?: 'top' | 'bottom'}
-  | {kind: 'flange'; cls: '150' | '300'; table?: string; /** true for a bolted pair, false for one flange (end of line, or against equipment) */ pair: boolean}
-  | {kind: 'valve'; valve: ValveType; ends: 'bw' | 'sw' | 'thd' | 'flanged'; cls?: '150' | '300'; /** end to end as typed. The app has no valve tables, so this starts empty and is never guessed */ length: string}
+  | {kind: 'flange'; cls: '150' | '300'; table?: string; /** true for a bolted pair, false for one flange (end of line, or against equipment) */ pair: boolean; /** gasket face to the end of the pipe as measured, for slip-on, threaded and socket weld flanges, which have no takeoff in the tables */ take?: string}
+  | {kind: 'valve'; valve: ValveType; ends: 'bw' | 'sw' | 'thd' | 'flanged'; cls?: '150' | '300'; /** as typed: end to end, or centre to end on an angle valve, which has no end to end length. `valveLengthLabel` in engine.ts says exactly what to measure. The app has no valve tables, so this starts empty and is never guessed */ length: string;
+    /** flanged ends only: the flange on the pipe (weld neck if not picked), and its measured takeoff as on a flange */ table?: string; take?: string}
   | {kind: 'equipment'; name: string};
 export type ValveType = 'globe' | 'angle' | 'ball' | 'check' | 'gate' | 'butterfly' | 'solenoid' | 'regulator' | 'expansion' | 'relief' | 'strainer' | 'other';
 
@@ -42,7 +43,7 @@ export type Iso = {
   /** which drawn direction is north: 0 = +y, then clockwise quarter turns. Sets the arrow and the view names only */
   north: 0 | 1 | 2 | 3;
   /** root gap and socket gap as typed for this drawing. Empty means not entered, and butt weld cut lengths then ask for it */
-  gaps: {bw: string; sw: string};
+  gaps: {bw: string; sw: string; /** thickness of the gaskets, typed. Needed at every bolted joint */ gasket?: string};
   title: TitleBlock;
 };
 /** A blank grid for the person's own plan, elevation or detail. */
