@@ -106,12 +106,18 @@ CREATE TABLE app_state(key TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- Pages whose words could not be read when the file was added. Different from a page that has no words.
 ALTER TABLE document_revision ADD COLUMN unread_pages INTEGER NOT NULL DEFAULT 0;
 `,
+/* 4 */ `
+-- The person's own pipe drawings, grouped by job. body is the whole drawing as JSON (see domain/iso/types.ts).
+CREATE TABLE job(id TEXT PRIMARY KEY, name TEXT NOT NULL CHECK(length(trim(name)) > 0), note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE TABLE drawing(id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES job(id) ON DELETE CASCADE, title TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('iso','sketch')), body TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+CREATE INDEX drawing_job ON drawing(job_id, updated_at);
+`,
 ];
 
 /** Tables that sync or back up. Triggers log every change so a future cloud sync knows what to send. */
-export const USER_TABLES = ['verification', 'favourite', 'note', 'setting', 'manufacturer', 'equipment_model', 'stored_file', 'document', 'document_model', 'document_revision', 'document_page'] as const;
+export const USER_TABLES = ['verification', 'favourite', 'note', 'setting', 'manufacturer', 'equipment_model', 'stored_file', 'document', 'document_model', 'document_revision', 'document_page', 'job', 'drawing'] as const;
 const KEY: Record<string, string> = {favourite:'ref', setting:'key'};
-export const LOG_TRIGGERS = (['verification', 'favourite', 'note', 'setting', 'manufacturer', 'equipment_model', 'document', 'document_revision'] as const).flatMap(t => (['INSERT', 'UPDATE', 'DELETE'] as const).map(op => {
+export const LOG_TRIGGERS = (['verification', 'favourite', 'note', 'setting', 'manufacturer', 'equipment_model', 'document', 'document_revision', 'job', 'drawing'] as const).flatMap(t => (['INSERT', 'UPDATE', 'DELETE'] as const).map(op => {
   const r = op === 'DELETE' ? 'OLD' : 'NEW', own = ['manufacturer', 'equipment_model', 'document'].includes(t) ? `WHEN ${r}.origin = 'user' ` : t === 'document_revision' ? `WHEN ${r}.file_id IS NOT NULL ` : '';
   return `CREATE TRIGGER IF NOT EXISTS log_${t}_${op.toLowerCase()} AFTER ${op} ON ${t} ${own}BEGIN INSERT INTO change_log(tbl,row_id,op) VALUES('${t}', ${r}.${KEY[t] ?? 'id'}, '${op.toLowerCase()}'); END;`;
 })).join('\n');

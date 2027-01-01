@@ -34,3 +34,9 @@ Pipe-size pages accept `?size=2`.
 ## Shared pieces the lead provides (import, do not redefine)
 - `src/ui/kit.tsx`, `format.ts`, `settings.ts`, `router.ts`, `app.css`
 - `src/screens/shared.tsx`: `<SaveBar refId title/>` (favourite + note buttons and the note), `<TrackView refId/>` (records recently viewed), `<Verify blockId/>` (status, sources, "I checked this" sheet for one claim)
+
+## Pipe drawings (stage 2 and 3)
+- `src/domain/iso/types.ts` is the contract. `engine.ts` works out fittings, cut lengths, materials and true positions (pure). `edit.ts` holds the changes a person can make (pure, each returns a new drawing). `render.ts` and `ortho.ts` turn a drawing into `Prim[]`; `output.ts` turns `Prim[]` into SVG, PNG and PDF.
+- Takeoffs come only from `domain/calculators.ts`, so a drawing and the cut length calculator can never disagree.
+- An isometric is a schematic. Lengths are what the person typed. Missing length, missing valve length or a blank table cell gives no cut length and a plain reason.
+- Routes: `#/jobs`, `#/job/<id>`, `#/draw/<drawingId>`, `#/draw/<drawingId>/views`, `#/draw/<drawingId>/materials`. Refs: `job:<id>`, `drawing:<id>`.
