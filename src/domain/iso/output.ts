@@ -74,7 +74,7 @@ export function sheets(d: Drawing, worked: Worked | null, o: SheetOpts = {}): Sc
     if (low) { body.push(rule(x0, y, x1, y)); if (lines.length) { body.push(txt(x0 + 8, y + 12, 'NOTES', 7, {bold: true})); lines.forEach((s, j) => body.push(txt(x0 + 8, y + 23 + j * 10, s, NS))); } if (key) body.push(...key.prims.map(p => shift(p, [x0 + colN + 6, y + 2]))); }
     const area = {w: width - 16, h: y - top - 16};
     const make = (text: number): OrthoScene => d.kind === 'sketch' ? renderSketch(d, {text}) : v === 'iso' ? renderIso(d, worked, {text}) : renderOrtho(d, worked, v, {text});
-    const fit = (s: OrthoScene) => { const k = Math.min(area.w / s.box.w, area.h / s.box.h, 1.3), best = s.perInch && SCALES.find(([pt]) => pt / s.perInch! <= k); return best ? {k: best[0] / s.perInch!, name: best[1]} : {k, name: 'Not to scale'}; };
+    const fit = (s: OrthoScene) => { const k = Math.min(area.w / s.box.w, area.h / s.box.h, 1.15), best = s.perInch && SCALES.find(([pt]) => pt / s.perInch! <= k); return best ? {k: best[0] / s.perInch!, name: best[1]} : {k, name: 'Not to scale'}; };
     let s = make(13), f = fit(s), text = 13;
     // A long line shrinks a lot on a small sheet. The words are made bigger so they can still be read on paper.
     for (let j = 0; j < 4 && text * f.k < MINTEXT - 0.05 && text < 60; j++) { text = Math.min(60, MINTEXT / f.k * (j ? 1.06 : 1)); s = make(text); f = fit(s); }
@@ -85,14 +85,14 @@ export function sheets(d: Drawing, worked: Worked | null, o: SheetOpts = {}): Sc
   // ---- lists
   const flow = (() => {
     let y = Infinity, page: Page | null = null; const end = strip - 6;
-    const fresh = (name: string) => { page = {body: [], name, scale: 'None'}; pages.push(page); y = top + 8; };
+    const fresh = (name: string) => { page = {body: [], name, scale: '—'}; pages.push(page); y = top + 8; };
     const head = (t: string, cont: boolean, need: number, name: string) => { if (!page || y + need > end) fresh(name); page!.body.push(txt(x0 + 10, y + 12, t + (cont ? ', continued' : ''), 12, {bold: true})); y += 20; };
     return {
       table(title: string, cols: {h: string; w: number; right?: boolean; bold?: boolean; tick?: boolean}[], rows: string[][], intro = '') {
         const sum = cols.reduce((a, c) => a + c.w, 0), full = width - 20, xs = [x0 + 10]; for (const c of cols) xs.push(xs.at(-1)! + c.w / sum * full);
         const S = 8.5, LH = 10.5, cells = rows.map(r => r.map((s, i) => fold(s, xs[i + 1] - xs[i] - 8, S, cols[i].bold)));
         const bar = () => { const p = page!; p.body.push(rule(xs[0], y, xs.at(-1)!, y, 1)); cols.forEach((c, i) => p.body.push(txt(c.right ? xs[i + 1] - 4 : xs[i] + 4, y + 11, c.h, 8, {bold: true, anchor: c.right ? 'end' : 'start'}))); y += 16; p.body.push(rule(xs[0], y, xs.at(-1)!, y, 1)); };
-        const ih = intro ? fold(intro, full, S) : []; head(title, false, 60 + ih.length * LH, title); for (const s of ih) { page!.body.push(txt(x0 + 10, y + 8, s, S)); y += LH; } if (ih.length) y += 4; bar();
+        const ih = intro ? fold(intro, full, S) : []; { const had = page; head(title, false, 60 + ih.length * LH, title); if (had && had === page) page!.name = 'Lists'; } for (const s of ih) { page!.body.push(txt(x0 + 10, y + 8, s, S)); y += LH; } if (ih.length) y += 4; bar();
         cells.forEach(r => { let from = 0; const most = Math.max(...r.map(c => c.length));
           while (from < most) { // a row taller than what is left moves to the next sheet; one taller than a sheet is carried over
             let n = most - from; const fitsOn = Math.floor((end - y - 6) / LH); if (n > fitsOn) { if (from === 0 && n * LH + 6 < end - top - 60 || fitsOn < 2) { fresh(title); head(title, true, 0, title); bar(); } n = Math.min(n, Math.floor((end - y - 6) / LH)); }
@@ -121,7 +121,7 @@ function notesFor(d: Drawing): string[] {
   if (d.runs.some(r => r.joint === 'bw') || d.gaps.bw.trim()) gaps.push(say('Root gap', d.gaps.bw));
   if (d.runs.some(r => r.joint === 'sw') || d.gaps.sw.trim()) gaps.push(say('Socket gap', d.gaps.sw));
   if (has(p => p.kind === 'flange' || (p.kind === 'valve' && p.ends === 'flanged')) || d.gaps.gasket?.trim()) gaps.push(say('Gasket thickness', d.gaps.gasket));
-  return [...own, ...gaps, 'Dimensions are centre to centre as typed. "?" means not measured yet.'];
+  return [...own, ...gaps, `Dimensions are centre to centre as typed${d.runs.some(r => r.direct) ? ', or worked out where a fitting is welded to a fitting' : ''}. "?" means not measured yet.`];
 }
 
 const inches = (v: number | null) => v === null ? '—' : Math.abs(v) < 12 ? calc.fmtFrac(v, 16) : calc.fmtFtIn(v, 16), sch = (s: string) => /^\d/.test(s) ? `Sch ${s}` : s;
@@ -135,7 +135,7 @@ function lists(iso: Iso, w: Worked, table: Table) {
       `${none ? `${none} of ${w.pieces.length} pieces ${none === 1 ? 'has' : 'have'} no cut length yet. ` : ''}Lengths are rounded to the nearest 1/16".`); }
   const items = [...w.items].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
   if (items.length) table('Material list', [{h: 'Item', w: 5, right: true}, {h: 'Quantity', w: 11, right: true, bold: true}, {h: 'Size', w: 11}, {h: 'Description', w: 42}, {h: 'Marks', w: 12}, {h: 'Notes', w: 24}],
-    items.map((m, i) => [String(i + 1), m.unit === 'in' ? inches(m.qty) : String(m.qty), /\dx\d/.test(m.size) ? m.size.split('x').map(inchMark).join(' × ') : m.size ? inchMark(m.size) : '', m.name, m.kind === 'pipe' ? (m.runs ?? []).map(r => marks.get(r)).filter(Boolean).join(', ') : '', m.incomplete ? `Short. ${m.incomplete}` : '']), 'Pipe is the total of the cut lengths, with nothing added for waste.');
+    items.map((m, i) => [String(i + 1), m.unit === 'in' ? (m.incomplete && !m.qty ? 'Not known' : inches(m.qty)) : String(m.qty), /\dx\d/.test(m.size) ? m.size.split('x').map(inchMark).join(' × ') : m.size ? inchMark(m.size) : '', m.name, m.kind === 'pipe' ? (m.runs ?? []).map(r => marks.get(r)).filter(Boolean).join(', ') : '', m.incomplete ?? '']), 'Pipe is the total of the cut lengths, with nothing added for waste.');
   const open = [...new Map(w.problems.map(p => [p.text + (p.run ?? p.node ?? ''), p])).values()];
   if (open.length) table('Still to settle', [{h: 'Where', w: 22}, {h: 'What', w: 78}], open.map(p => [p.run ? `Pipe ${marks.get(p.run) ?? ''}`.trim() : p.node ? named(p.node) || 'Point' : 'Drawing', p.text]));
 }
@@ -145,21 +145,23 @@ function lists(iso: Iso, w: Worked, table: Table) {
 function legend(iso: Iso, ortho: boolean, width: number): {prims: Prim[]; h: number} | null {
   const list: {name: string; part: Part; joint: Run['joint']; weld?: Run['weld']; broken?: boolean; legs?: 1}[] = [], seen = new Set<string>(), put = (x: (typeof list)[number]) => { if (!seen.has(x.name)) { seen.add(x.name); list.push(x); } };
   const touch = new Map(iso.nodes.map(n => [n.id, iso.runs.filter(r => r.a === n.id || r.b === n.id)]));
-  for (const r of iso.runs) if (r.joint === 'bw') put(r.weld === 'field' ? {name: 'Butt weld, field', part: {kind: 'joint'}, joint: 'bw', weld: 'field'} : {name: r.weld === 'shop' ? 'Butt weld, shop' : 'Butt weld, shop or field not picked', part: {kind: 'joint'}, joint: 'bw'}); else if (r.joint === 'sw') put({name: r.weld === 'field' ? 'Socket weld, field' : 'Socket weld', part: {kind: 'joint'}, joint: 'sw', weld: r.weld}); else put({name: 'Threaded', part: {kind: 'joint'}, joint: 'thd'});
+  const loose = iso.runs.some(r => r.joint === 'bw' && !r.weld);
+  for (const r of iso.runs) if (r.joint === 'bw') put(r.weld === 'field' ? {name: 'Butt weld, field', part: {kind: 'joint'}, joint: 'bw', weld: 'field'} : {name: !loose ? 'Butt weld, shop' : iso.runs.some(x => x.weld === 'shop' && x.joint === 'bw') ? 'Butt weld, shop or not picked' : 'Butt weld, shop or field not picked', part: {kind: 'joint'}, joint: 'bw'}); else if (r.joint === 'sw') put({name: r.weld === 'field' ? 'Socket weld, field' : 'Socket weld', part: {kind: 'joint'}, joint: 'sw', weld: r.weld}); else put({name: 'Threaded', part: {kind: 'joint'}, joint: 'thd'});
   for (const n of iso.nodes) { const p = n.part, j = touch.get(n.id)![0]?.joint ?? 'bw'; if (p.kind === 'valve') put({name: partName({...p, ends: 'bw'}).split(',')[0], part: {...p, ends: 'bw', table: undefined}, joint: 'bw'}); else if (p.kind === 'flange' || p.kind === 'reducer' || p.kind === 'union') put({name: partName(p), part: p, joint: j}); else if (p.kind === 'cap') put({name: partName(p), part: p, joint: j, legs: 1}); }
   if (iso.runs.some(r => r.broken)) put({name: 'Pipe broken, drawn short', part: {kind: 'auto'}, joint: 'bw', broken: true});
-  const prims: Prim[] = [], cols = Math.max(2, Math.floor(width / 148)), cw = width / cols, rh = 25, cells = list.length + (ortho ? 2 : 0); if (!cells) return null;
+  const prims: Prim[] = [], cols = Math.max(2, Math.floor(width / 108)), cw = width / cols, rh = 25, cells = list.length + (ortho ? 3 : 0); if (!cells) return null;
   const words = (i: number, s: string) => { const x = (i % cols) * cw + 50, y = Math.floor(i / cols) * rh + 14, f = fold(s, cw - 54, 7); f.slice(0, 3).forEach((t, j) => prims.push(txt(x, y + 2.5 + (j - (Math.min(3, f.length) - 1) / 2) * 7.6, t, 7))); };
   list.forEach((x, i) => {
     const two = iso.nodes.find(n => n.part.kind === 'reducer') && x.part.kind === 'reducer', run = (id: string, a: string, b: string, size: string): Run => ({id, a, b, size, sch: '', joint: x.joint, length: '', weld: x.weld, broken: x.broken});
-    const nodes: Node[] = [{id: 'a', at: [-1, 0, 0], part: {kind: 'auto'}}, {id: 'm', at: [0, 0, 0], part: x.part}, {id: 'b', at: x.part.kind === 'valve' && (x.part.valve === 'angle') ? [0, 0, 1] : [1, 0, 0], part: {kind: 'auto'}}];
+    const nodes: Node[] = [{id: 'a', at: [-1, 0, 0], part: {kind: 'auto'}}, {id: 'm', at: [0, 0, 0], part: x.part}, {id: 'b', at: x.part.kind === 'valve' && (x.part.valve === 'angle') ? [0, 0, 0.75] : [1, 0, 0], part: {kind: 'auto'}}];
     if (x.broken) nodes.splice(1, 1);
     const mini: Iso = {...iso, north: 0, nodes: x.legs ? nodes.slice(0, 2) : nodes, notes: [], runs: x.broken ? [run('r', 'a', 'b', '2')] : x.legs ? [run('r', 'a', 'm', '2')] : [run('r', 'a', 'm', two ? '4' : '2'), run('s', 'm', 'b', '2')]};
-    const s = renderOrtho(mini, null, 'front', {hide: ['dims', 'marks', 'sizes', 'tags', 'notes', 'north']}), k = Math.min(0.52, 23 / (STEP * 1)), ys = s.prims.filter(p => p.id !== 'title'), lift = x.part.kind === 'valve' && x.part.valve !== 'other' ? 5 : 0;
+    const s = renderOrtho(mini, null, 'front', {hide: ['dims', 'marks', 'sizes', 'tags', 'notes', 'north']}), k = Math.min(0.52, 23 / (STEP * 1)), ys = s.prims.filter(p => p.id !== 'title'), lift = x.part.kind === 'valve' && x.part.valve !== 'other' ? (x.part.valve === 'angle' ? 6 : 5) : 0;
     prims.push(...ys.map(p => ({...shift(p, [(i % cols) * cw + 23, Math.floor(i / cols) * rh + 14 + lift], k * 0.8), id: undefined})));
     words(i, x.name);
   });
   if (ortho) [['Pipe coming at you', true], ['Pipe going away', false]].forEach(([s, dot], j) => { const i = list.length + j, c: Pt = [(i % cols) * cw + 23, Math.floor(i / cols) * rh + 14]; prims.push({t: 'line', a: [c[0] - 19, c[1]], b: [c[0] - 5, c[1]], ink: 'pipe', w: 1.5}, {t: 'circle', c, r: 5, ink: 'pipe', w: 0.9}); if (dot) prims.push({t: 'circle', c, r: 1.7, fill: 'pipe'}); words(i, s as string); });
+  if (ortho) { const i = list.length + 2, x = (i % cols) * cw + 4, y = Math.floor(i / cols) * rh + 14; prims.push({t: 'line', a: [x, y], b: [x + 38, y], ink: 'pipe', w: 1, dash: [4, 2.4]}); words(i, 'Pipe hidden behind another'); }
   return {prims, h: Math.ceil(cells / cols) * rh + 4};
 }
 

@@ -38,6 +38,7 @@ const unit = (p: Pt): Pt => { const l = len(p) || 1; return [p[0] / l, p[1] / l]
 const cross = (p: Pt, q: Pt) => p[0] * q[1] - p[1] * q[0];
 const dot = (p: Pt, q: Pt) => p[0] * q[0] + p[1] * q[1];
 const mix = (p: Pt, q: Pt, t: number): Pt => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+const straight = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2] < -0.999 * Math.hypot(...a) * Math.hypot(...b);
 const v3 = (a: V3, b: V3): V3 => [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
 
 /** A turned rectangle: the space a label takes up. */
@@ -83,6 +84,8 @@ export const inchMark = (s: string) => { const t = s.trim(); return /[\d½¼¾�
 
 // ---------- label placement ----------
 type Solid = {a: Pt; b: Pt; r: number; owner?: string};
+type Dim = {id: string; a: Pt; b: Pt; text: string};
+type Put = {d: Dim; off: Pt; prims: Prim[]; soft: Solid[]; box: Box};
 /** Remembers what is already on the sheet and finds free space for the next label. */
 export class Placer {
   solid: Solid[] = []; soft: Solid[] = []; boxes: Box[] = [];
@@ -97,24 +100,27 @@ export class Placer {
   }
   /** 0 when the space is free. Steel and other words cost far more than thin lines. */
   cost(b: Box, gap = 2.5): number {
-    const g = {...b, hw: b.hw + gap, hh: b.hh + gap}; let n = 0;
-    for (const s of this.solid) if (lineTouches(g, s.a, s.b, s.r)) n += 1000;
+    const g = {...b, hw: b.hw + gap, hh: b.hh + gap}, R = Math.hypot(g.hw, g.hh), [x, y] = b.c; let n = 0;
+    const clear = (s: Solid) => { const m = R + s.r + 1; return s.a[0] > x + m && s.b[0] > x + m || s.a[0] < x - m && s.b[0] < x - m || s.a[1] > y + m && s.b[1] > y + m || s.a[1] < y - m && s.b[1] < y - m; }; // plainly nowhere near
+    for (const s of this.solid) if (!clear(s) && lineTouches(g, s.a, s.b, s.r)) n += 1000;
     for (const o of this.boxes) if (boxesTouch(g, o)) n += 1000;
-    for (const s of this.soft) if (lineTouches(b, s.a, s.b, s.r + 1)) n += 60;
+    for (const s of this.soft) if (!clear(s) && lineTouches(b, s.a, s.b, s.r + 1)) n += 130;
     return n;
   }
   /** What it costs to draw a thin line here. */
-  lineCost(a: Pt, b: Pt, own?: string): number {
-    let n = 0; const d = unit(sub(b, a)), L = len(sub(b, a));
-    for (const o of this.boxes) if (lineTouches(o, a, b, 1)) n += 400;
+  lineCost(a: Pt, b: Pt, own?: string[]): number {
+    let n = 0; const d = unit(sub(b, a)), L = len(sub(b, a)), x0 = Math.min(a[0], b[0]) - 8, x1 = Math.max(a[0], b[0]) + 8, y0 = Math.min(a[1], b[1]) - 8, y1 = Math.max(a[1], b[1]) + 8;
+    const clear = (s: Solid) => s.a[0] + s.r < x0 && s.b[0] + s.r < x0 || s.a[0] - s.r > x1 && s.b[0] - s.r > x1 || s.a[1] + s.r < y0 && s.b[1] + s.r < y0 || s.a[1] - s.r > y1 && s.b[1] - s.r > y1;
+    for (const o of this.boxes) if (Math.abs(o.c[0] - (x0 + x1) / 2) < (x1 - x0) / 2 + o.hw + o.hh && Math.abs(o.c[1] - (y0 + y1) / 2) < (y1 - y0) / 2 + o.hw + o.hh && lineTouches(o, a, b, 2.5)) n += 400;
     for (const s of this.solid) {
-      if (own && s.owner === own) continue;
+      if (own && s.owner && own.includes(s.owner) || clear(s)) continue;
       const e = sub(s.b, s.a), el = len(e);
       if (!el) { if (toSegment(s.a, a, b).far < s.r + 1) n += 40; continue; }
       if (Math.abs(cross(d, e)) / el < 0.1) { const p = dot(sub(s.a, a), d), q = dot(sub(s.b, a), d); if (Math.abs(cross(d, sub(s.a, a))) < s.r + 5 && Math.min(Math.max(p, q), L) - Math.max(Math.min(p, q), 0) > 1) n += 300; }
-      else if (meet(a, b, s.a, s.b)) n += 40;
+      else if (meet(a, b, s.a, s.b)) n += 60;
     }
     for (const s of this.soft) {
+      if (clear(s)) continue;
       const e = sub(s.b, s.a), el = len(e); if (!el) continue;
       if (Math.abs(cross(d, e)) / el < 0.05) { const p = dot(sub(s.a, a), d), q = dot(sub(s.b, a), d); if (Math.abs(cross(d, sub(s.a, a))) < 6 && Math.min(Math.max(p, q), L) - Math.max(Math.min(p, q), 0) > 1) n += 120; }
       else if (meet(a, b, s.a, s.b)) n += 8;
@@ -166,6 +172,8 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
     if (end) { A.through++; B.through++; continue; }
     A.legs.push({run, u: unit(d), d3, len: L, arrives: false}); B.legs.push({run, u: unit([-d[0], -d[1]]), d3: v3(d3, [0, 0, 0]), len: L, arrives: true});
   }
+  /** two fittings welded straight together, with no pipe between */
+  const direct = (r: Run) => !!worked?.direct?.has(r.id);
   const all = [...spots.values()], flatWays = ways.filter(w => !w.end);
   // Pipe seen end on: every point along it lands on one spot.
   for (const w of ways) if (w.end) { const s = [...new Set([...(w.A.stack ?? [w.A]), ...(w.B.stack ?? [w.B])])]; for (const x of s) x.stack = s; }
@@ -239,6 +247,7 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
     let from = t0; const gaps = w.gaps.filter(g => g[1] > t0 && g[0] < t1).sort((a, b) => a[0] - b[0]);
     for (const g of gaps) { if ((g[0] - from) * w.L > 1) line(steel, P(from), P(g[0]), PIPE, 'pipe', id); from = Math.max(from, g[1]); }
     if ((t1 - from) * w.L > 0.5) line(steel, P(from), P(t1), PIPE, 'pipe', id);
+    if (direct(w.run)) { const c = P((t0 + t1) / 2), v = crossAxis(w.A.legs.find(l => l.run === w.run)!), q = (a: number, b: number) => add(add(c, d, a), v, b); if (w.run.weld === 'field') { line(sym, q(-4.6, -5.2), q(4.6, 5.2), 2, 'pipe', id); line(sym, q(-4.6, 5.2), q(4.6, -5.2), 2, 'pipe', id); } else sym.push({t: 'circle', c, r: 4.3, fill: 'pipe', id}); }
     for (const h of w.dashed) line(steel, add(P(Math.max(h.t0, t0)), h.side), add(P(Math.min(h.t1, t1)), h.side), 1.7, 'pipe', id, [7, 4]);
   }
 
@@ -265,6 +274,7 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
     const ring = (p: Pt, r: number, fill: Ink | 'paper') => { sym.push({t: 'circle', c: p, r: r * k, fill, ink: 'pipe', w: SYM * Math.max(0.6, k), id}); };
     /** how the pipe is joined, `at` units out along the leg */
     const mark = (l: Leg, at: number, joint: Joint = l.run.joint) => {
+      if (direct(l.run)) return; // fitting to fitting: its one weld is drawn half way
       const f = fr(l.u, crossAxis(l));
       if (joint === 'thd') ln(f(at, -6.5), f(at, 6.5), 2);
       else if (joint === 'sw') { poly([f(at + 5, -5.5), f(at, -5.5), f(at, 5.5), f(at + 5, 5.5)], undefined, false); if (l.run.weld === 'field') { ln(f(at + 7, -4.5), f(at + 15, 4.5), 1.7); ln(f(at + 7, 4.5), f(at + 15, -4.5), 1.7); } }
@@ -293,11 +303,12 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
       for (const l of legs) mark(l, Math.max(edge, 16));
       const big = [...legs].sort((a, b) => sizeOf(b.run.size) - sizeOf(a.run.size))[0];
       if (big && !s.stack) { const f = fr(big.u, crossAxis(big)), level = Math.abs(big.d3[2]) < 0.5 * Math.hypot(...big.d3), side = !level || len(sub(view.to(AX[0]), view.to([0, 0, 0]))) > STEP / 2, flat = part.shape === 'ecc' && side ? (part.flat === 'bottom' ? -1 : 1) : 0;
-        poly(flat ? [f(12, -9), f(12, 9), f(-12, flat > 0 ? 9 : 0), f(-12, flat > 0 ? 0 : -9)] : [f(12, -9), f(12, 9), f(-12, 4.5), f(-12, -4.5)], 'paper');
+        poly(flat ? [f(12, -9), f(12, 9), f(-12, flat > 0 ? 9 : 3.5), f(-12, flat > 0 ? -3.5 : -9)] : [f(12, -9), f(12, 9), f(-12, 4.5), f(-12, -4.5)], 'paper');
         if (!flat && part.shape === 'ecc') ln(f(12, 0), f(-12, 0), 0.9); }
     } else if (part.kind === 'valve') valve(s, part.valve, part.ends);
-    else if (legs.length + s.through > 1) { // elbow, 45 or tee, from the shape
+    else if (legs.length + s.through > 1 && !(legs.length === 2 && !s.through && straight(legs[0].d3, legs[1].d3))) { // elbow, 45 or tee, from the shape
       if (s.trim && !s.stack) { const [a, b] = legs, pa = add(c, a.u, s.trim), pb = add(c, b.u, s.trim), pts: Pt[] = []; for (let i = 0; i <= 8; i++) { const t = i / 8; pts.push(mix(mix(pa, c, t), mix(c, pb, t), t)); } sym.push({t: 'poly', pts, ink: 'pipe', w: PIPE, id}); }
+      if (!s.trim) sym.push({t: 'circle', c, r: PIPE / 2, fill: 'pipe', id}); // squares off the corner
       for (const l of legs) mark(l, Math.max(edge, l.run.joint === 'bw' ? 13 : 9));
     }
     if (!legs.length && !s.through) ring(c, 3, 'paper');
@@ -344,42 +355,53 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
   // ---- labels, most important first
   const place = new Placer(); place.addPrims(steel); place.addPrims(sym); place.addPrims(skew, true);
   const middle: Pt = (() => { const xs = all.map(s => s.p[0]), ys = all.map(s => s.p[1]); return all.length ? [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2] : [0, 0]; })();
+  const lengthOf = (r: Run) => { const c = worked?.direct?.get(r.id); return c ? (c.centre === null ? '?' : Math.abs(c.centre) < 12 ? calc.fmtFrac(c.centre, 16) : calc.fmtFtIn(c.centre, 16)) : r.length.trim() ? inchMark(r.length) : '?'; };
   const covered = (w: Way) => w.dashed.some(h => h.t1 - h.t0 > 0.95);
-  if (!off('dims')) for (const d of dimensions(flatWays.filter(w => !covered(w) && (!view.flat || Math.abs(w.A.z - w.B.z) < 0.01)).map(w => ({id: w.run.id, a: w.A.p, b: w.B.p, text: w.run.length.trim() ? inchMark(w.run.length) : '?'})), place, {size, iso: !view.flat, middle})) labels.push(d);
+  const sideOf = new Map<string, Pt>();
+  if (!off('dims')) for (const d of dimensions(flatWays.filter(w => !covered(w) && (!view.flat || Math.abs(w.A.z - w.B.z) < 0.01)).map(w => ({id: w.run.id, a: w.A.p, b: w.B.p, text: lengthOf(w.run)})), place, {size, iso: !view.flat, middle})) { labels.push(...d.prims); sideOf.set(d.d.id, d.off); }
   /** tries spots in growing circles round `at`; draws a pointer when the label ends up away from it */
-  const near = (lines: string[], targets: Pt[], from: number, id: string, b: {balloon?: boolean; bold?: boolean; always?: boolean; here?: boolean} = {}) => {
+  const near = (lines: string[], targets: Pt[], from: number, id: string, b: {own?: string[]; stop?: number; balloon?: boolean; bold?: boolean; always?: boolean; here?: boolean} = {}) => {
     const w = Math.max(...lines.map(s => textWidth(s, size, b.bold))), r = b.balloon ? Math.max(size * 0.8, w / 2 + 3.5) : 0, hw = b.balloon ? r : w / 2, hh = b.balloon ? r : lines.length * size * 1.25 / 2;
     let best: {c: Pt; at: Pt; tip: Pt; n: number} | null = null;
     for (const at of targets) for (const gap of b.here ? [0, 8, 16, 28, 44, 64, 90, 120, 160] : [from, from + 8, from + 18, from + 32, from + 50, from + 74, from + 104, from + 150]) for (let g = 0; g < 360; g += 22.5) {
       if (!gap && g) break;
       const q = (g + 292.5) * Math.PI / 180, cx = Math.cos(q), sy = Math.sin(q), c: Pt = gap ? [at[0] + cx * gap + (b.balloon ? cx * r : Math.abs(cx) > 0.3 ? Math.sign(cx) * hw : cx * hw), at[1] + sy * (gap + hh)] : at;
       const tip: Pt = b.balloon ? add(c, unit(sub(at, c)), r) : [Math.max(c[0] - hw, Math.min(c[0] + hw, at[0])), Math.max(c[1] - hh, Math.min(c[1] + hh, at[1]))];
-      let n = place.cost({c, hw, hh, angle: 0}) + gap * 1.2 + (targets.indexOf(at)) * 4 - 6 * dot(unit(sub(c, at)), unit(sub(at, middle)));
+      let n = gap * 1.2 + (targets.indexOf(at)) * 4 - 6 * dot(unit(sub(c, at)), unit(sub(at, middle)));
       if (best && n >= best.n) continue;
-      if (b.always || gap > from + 10) n += place.lineCost(at, tip, b.balloon ? id : undefined) * 1.5;
+      n += place.cost({c, hw, hh, angle: 0});
+      if (best && n >= best.n) continue;
+      if (b.always || gap > from + 10) n += place.lineCost(at, tip, b.own ?? [id]) * 1.5;
       if (!best || n < best.n) best = {c, at, tip, n};
     }
     if (!best) return; const {c, at, tip} = best, out: Prim[] = [];
-    if ((b.always || len(sub(tip, at)) > from + 9) && len(sub(tip, at)) > 4) out.push({t: 'line', a: tip, b: at, ink: 'dim', w: FINE, id});
+    if ((b.always || len(sub(tip, at)) > from + 9) && len(sub(tip, at)) > 4) out.push({t: 'line', a: tip, b: add(at, unit(sub(tip, at)), b.stop ?? 0), ink: 'dim', w: FINE, id});
     place.addPrims(out, true); labels.push(...out);
     if (b.balloon) { labels.push({t: 'circle', c, r, ink: 'dim', w: 1.3, fill: 'paper', id}); place.boxes.push({c, hw: r, hh: r, angle: 0}); }
-    lines.forEach((s, i) => { const p: TextPrim = {...label([c[0], c[1] + (i - (lines.length - 1) / 2) * size * 1.25], s, size, 0, {bold: b.bold}), id}; labels.push(p); if (!b.balloon) place.boxes.push(textBox(p)); });
+    lines.forEach((s, i) => { const p: TextPrim = {...label([c[0], c[1] + (i - (lines.length - 1) / 2) * size * 1.25], s, size, 0, {bold: b.bold, halo: !b.balloon}), id}; labels.push(p); if (!b.balloon) place.boxes.push(textBox(p)); });
   };
-  if (!off('marks') && worked) for (const w of ways) { const m = worked.pieces.find(p => p.run === w.run.id)?.mark; if (m && !covered(w)) near([m], w.end ? [w.A.p] : [0.5, 0.34, 0.66, 0.25, 0.75].map(t => mix(w.A.p, w.B.p, t)), 13, w.run.id, {balloon: true, always: true, bold: true}); }
+  /** places along a pipe where it can really be seen. Empty when it is hidden in this view */
+  const seen = (w: Way, ts: number[]): Pt[] => {
+    if (w.end) return w.A.stack?.find(s => s.front)?.hidden ? [] : [w.A.p];
+    const open = (t: number) => t > w.A.trim / w.L && t < 1 - w.B.trim / w.L && !w.gaps.some(g => t > g[0] - 2 / w.L && t < g[1] + 2 / w.L), ok = ts.filter(open); if (!ok.length) ok.push(...Array.from({length: 19}, (_, i) => (i + 1) / 20).filter(open));
+    return ok.length ? ok.map(t => mix(w.A.p, w.B.p, t)) : w.dashed.map(h => add(mix(w.A.p, w.B.p, (h.t0 + h.t1) / 2), h.side));
+  };
+  if (!off('marks') && worked) for (const w of ways) { const m = worked.pieces.find(p => p.run === w.run.id)?.mark; const at = seen(w, [0.5, 0.34, 0.66, 0.25, 0.75]); if (m && at.length && !direct(w.run)) near([m], at, 13, w.run.id, {balloon: true, always: true, bold: true, stop: w.end ? radius(w.A) - 2 : 0}); }
   if (!off('tags')) for (const s of all) {
     if (s.hidden) continue; const t: string[] = [], p = s.n.part;
     if (p.kind === 'equipment' && p.name.trim()) t.push(...wrap(p.name.trim(), 18));
     if (s.n.tag?.trim()) t.push(...wrap(s.n.tag.trim(), 18));
     if (p.kind === 'reducer') { const z = [...new Set(s.legs.map(l => l.run.size))].sort((a, b) => sizeOf(b) - sizeOf(a)); t.push(`${z.map(inchMark).join(' × ')}${z.length > 1 ? ' ' : ''}${p.shape === 'conc' ? 'CONC' : p.flat ? `ECC ${p.flat === 'top' ? 'FOT' : 'FOB'}` : 'ECC'}`); }
     if (p.kind === 'flange') t.push('CL' + p.cls); if (p.kind === 'valve' && p.ends === 'flanged' && p.cls) t.push('CL' + p.cls);
-    if (t.length) near(t, [s.p], radius(s) + 6, s.n.id, {bold: true});
+    if (t.length) near(t, [s.p], radius(s) + 6, s.n.id, {bold: true, stop: radius(s), own: s.stack?.map(x => x.n.id)});
   }
-  if (!off('sizes')) for (const w of sizeRuns(flatWays)) {
+  if (!off('sizes')) for (const w of sizeRuns(ways, w => !w.end && !direct(w.run) && seen(w, [0.5]).length > 0)) {
     const mixed = new Set(iso.runs.filter(r => r.size === w.run.size).map(r => r.sch)).size > 1, t = inchMark(w.run.size) + (mixed ? ` SCH ${w.run.sch}` : ''), d = sub(w.B.p, w.A.p), g = readAngle(d), n: Pt = [-d[1] / w.L, d[0] / w.L], hw = textWidth(t, size, true) / 2;
     let best: {c: Pt; n: number} | null = null;
-    for (const f of [0.5, 0.35, 0.65, 0.22, 0.78]) for (const q of [1, -1]) { const c = add(mix(w.A.p, w.B.p, f), n, q * (size * 0.5 + 6)), k = place.cost({c, hw, hh: size * 0.48, angle: g}) + Math.abs(f - 0.5) * 10; if (!best || k < best.n) best = {c, n: k}; }
-    if (best && best.n < 200) { const p = {...label(best.c, t, size, g, {bold: true}), id: w.run.id}; labels.push(p); place.boxes.push(textBox(p)); }
-    else near([t], [0.5, 0.3, 0.7].map(f => mix(w.A.p, w.B.p, f)), 8, w.run.id, {bold: true});
+    const spotsOn = seen(w, [0.5, 0.35, 0.65, 0.22, 0.78]);
+    for (const m of spotsOn) for (const q of [1, -1]) { const f = len(sub(m, w.A.p)) / w.L, c = add(m, n, q * (size * 0.5 + 6)), b = {c, hw, hh: size * 0.48, angle: g}, dim = sideOf.get(w.run.id), k = place.cost(b) + Math.abs(f - 0.5) * 10 + (dim && dot(dim, n) * q > 0 ? 40 : 0) + (place.boxes.some(x => boxesTouch({...b, hw: hw + size * 0.9, hh: b.hh + size * 0.4}, x)) ? 90 : 0); /* a size beside a length reads as one number */ if (!best || k < best.n) best = {c, n: k}; }
+    if (best && best.n < 130) { const p = {...label(best.c, t, size, g, {bold: true}), id: w.run.id}; labels.push(p); place.boxes.push(textBox(p)); }
+    else near([t], spotsOn.slice(0, 3), 8, w.run.id, {bold: true});
   }
   if (!off('notes')) for (const n of iso.notes) if (n.text.trim()) { const p = view.to(view.note?.(n.at) ?? n.at), on = flatWays.some(w => toSegment(p, w.A.p, w.B.p).far < 12); near(wrap(n.text.trim(), 26), [p], 10, n.id, {here: !on, always: on}); }
 
@@ -392,7 +414,7 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
   if (o.problems) for (const p of worked?.problems ?? []) { const id = p.node ?? p.run; if (id && !under.some(u => u.id === id)) glow(id, 'problem'); }
   for (const id of chosen) glow(id, 'select');
   const handles: Prim[] = o.handles ? all.map(s => ({t: 'circle', c: s.p, r: 4.5, fill: 'paper', ink: 'select', w: 2, id: s.n.id})) : [];
-  const body = [...skew, ...steel, ...sym, ...labels];
+  const fine = (p: Prim) => p.t === 'line' || p.t === 'poly', body = [...skew, ...labels.filter(fine), ...steel, ...sym, ...labels.filter(p => !fine(p))]; // pointers and extension lines run under the pipe, never over it
   let box = bounds(body);
   if (!off('north') && view.north) { const a = northArrow(view.north, size), room = bounds(a), spot = freeCorner(box, room, place); body.push(...a.map(p => shift(p, spot))); box = bounds(body); }
   const grid = o.grid ? isoGrid(o.grid === true ? {x: box.x - STEP, y: box.y - STEP, w: box.w + 2 * STEP, h: box.h + 2 * STEP} : o.grid) : [];
@@ -400,11 +422,11 @@ export function draft(iso: Iso, worked: Worked | null, view: View, o: RenderOpts
 }
 
 /** One size label for each stretch of the same pipe, on its longest legs, and another for every six pieces. */
-function sizeRuns<T extends {run: Run; L: number}>(ways: T[]): T[] {
+function sizeRuns<T extends {run: Run; L: number}>(ways: T[], ok: (w: T) => boolean): T[] {
   const left = new Set(ways), out: T[] = [];
   for (const w of ways) { if (!left.delete(w)) continue;
     const g = [w]; for (let i = 0; i < g.length; i++) for (const x of left) if (x.run.size === g[i].run.size && x.run.sch === g[i].run.sch && [x.run.a, x.run.b].some(n => n === g[i].run.a || n === g[i].run.b)) { left.delete(x); g.push(x); }
-    out.push(...g.sort((a, b) => b.L - a.L).slice(0, Math.ceil(g.length / 6)));
+    out.push(...g.filter(ok).sort((a, b) => b.L - a.L).slice(0, Math.ceil(g.length / 6)));
   }
   return out;
 }
@@ -414,14 +436,15 @@ export function wrap(s: string, max: number): string[] {
   return out.length ? out : [''];
 }
 
-type Dim = {id: string; a: Pt; b: Pt; text: string};
 /** Dimension lines beside the pipe, extension lines along a sheet axis. Picks the side and distance with the least in the way. */
-function dimensions(dims: Dim[], place: Placer, o: {size: number; iso: boolean; middle: Pt}): Prim[] {
-  const out: Prim[] = [], size = o.size, axes: Pt[] = [[Math.sqrt(3) / 2, 0.5], [Math.sqrt(3) / 2, -0.5], [0, -1]], done: {d: Dim; off: Pt}[] = [];
-  for (const d of dims) {
-    const v = sub(d.b, d.a), u = unit(v), L = len(v); if (!L) continue;
-    const sides: Pt[] = (o.iso ? axes.filter(x => Math.abs(cross(u, x)) > 0.55) : [[-u[1], u[0]] as Pt]).flatMap(x => [x, [-x[0], -x[1]] as Pt]), g = readAngle(v), tw = textWidth(d.text, size) / 2, mid = mix(d.a, d.b, 0.5), base = Math.max(24, size * 1.7);
-    const chain = done.find(x => [x.d.a, x.d.b].some(p => [d.a, d.b].some(q => len(sub(p, q)) < 1)) && Math.abs(cross(unit(sub(x.d.b, x.d.a)), u)) < 0.01);
+function dimensions(dims: Dim[], place: Placer, o: {size: number; iso: boolean; middle: Pt}): Put[] {
+  const size = o.size, axes: Pt[] = [[Math.sqrt(3) / 2, 0.5], [Math.sqrt(3) / 2, -0.5], [0, -1]], done: (Put | null)[] = dims.map(() => null);
+  // Twice round: the second time each one can move to a better place now that it knows where the others went.
+  for (let pass = 0; pass < 2; pass++) dims.forEach((d, i) => {
+    const old = done[i]; if (old) { place.soft = place.soft.filter(x => !old.soft.includes(x)); place.boxes = place.boxes.filter(x => x !== old.box); done[i] = null; }
+    const v = sub(d.b, d.a), u = unit(v), L = len(v); if (!L) return;
+    const sides: Pt[] = (o.iso ? axes.filter(x => Math.abs(cross(u, x)) > 0.55) : [[-u[1], u[0]] as Pt]).flatMap(x => [x, [-x[0], -x[1]] as Pt]), g = d.text === '?' ? 0 : readAngle(v), tw = textWidth(d.text, size) / 2, mid = mix(d.a, d.b, 0.5), base = Math.max(24, size * 1.7);
+    const chain = done.find(x => x && [x.d.a, x.d.b].some(p => [d.a, d.b].some(q => len(sub(p, q)) < 1)) && Math.abs(cross(unit(sub(x.d.b, x.d.a)), u)) < 0.01);
     let best: {n: number; off: Pt; c: Pt} | null = null;
     for (const s of sides) for (const far of [1, 1.45, 1.9, 2.5, 3.2, 4.2, 5.5]) {
       const q = far * base, off: Pt = [s[0] * q, s[1] * q], a = add(d.a, off), b = add(d.b, off);
@@ -430,19 +453,19 @@ function dimensions(dims: Dim[], place: Placer, o: {size: number; iso: boolean; 
       fix += place.lineCost(a, b) + place.lineCost(add(d.a, s, 9), add(a, s, 3)) * 0.7 + place.lineCost(add(d.b, s, 9), add(b, s, 3)) * 0.7;
       if (best && fix >= best.n) continue;
       const nr: Pt = [-u[1], u[0]], tries: [Pt, number][] = [];
-      for (const k of [0.5, 0.3, 0.7]) for (const e of [1, -1]) tries.push([add(mix(a, b, k), nr, e * size * 0.72), Math.abs(k - 0.5) * 12 + (dot([nr[0] * e, nr[1] * e], [0.3, -1]) > 0 ? 0 : 3)]);
+      for (const k of [0.5, 0.3, 0.7]) for (const e of [1, -1]) tries.push([add(mix(a, b, k), nr, e * size * 0.72), Math.abs(k - 0.5) * 12 + (dot([nr[0] * e, nr[1] * e], s) > 0 ? 0 : 12)]);
       for (const e of [-1, 1]) tries.push([add(e < 0 ? a : b, u, e * (tw + 8)), 10]);
       for (const [c, x] of tries) { const n = fix + x + place.cost({c, hw: tw, hh: size * 0.48, angle: g}, 1.5); if (!best || n < best.n) best = {n, off, c}; }
     }
-    if (!best) continue;
+    if (!best) return;
     const {off, c} = best, a = add(d.a, off), b = add(d.b, off), s = unit(off), mine: Prim[] = [], ln = (p: Pt, q: Pt) => mine.push({t: 'line', a: p, b: q, ink: 'dim', w: FINE, id: d.id});
     ln(add(d.a, s, 9), add(a, s, 3)); ln(add(d.b, s, 9), add(b, s, 3));
     const small = L < 22, tip = (p: Pt, e: number) => { const t: Pt = [u[0] * e, u[1] * e], n: Pt = [-u[1], u[0]], k = add(p, t, -8); mine.push({t: 'poly', pts: [p, add(k, n, 2.6), add(k, n, -2.6)], close: true, fill: 'dim', id: d.id}); };
     if (small) { ln(add(a, u, -14), add(b, u, 14)); tip(a, 1); tip(b, -1); } else { ln(a, b); tip(a, -1); tip(b, 1); }
     const t: TextPrim = {...label(c, d.text, size, g), id: d.id};
-    place.addPrims(mine, true); place.boxes.push(textBox(t)); out.push(...mine, t); done.push({d, off});
-  }
-  return out;
+    const n0 = place.soft.length, tb = textBox(t); place.addPrims(mine, true); place.boxes.push(tb); done[i] = {d, off, prims: [...mine, t], soft: place.soft.slice(n0), box: tb};
+  });
+  return done.filter(x => x !== null);
 }
 
 function northArrow(dir: Pt, size: number): Prim[] {
@@ -489,11 +512,12 @@ export function renderSketch(sk: Sketch, o: Pick<RenderOpts, 'selected' | 'grid'
   const size = o.text ?? TEXT, S = (p: [number, number]): Pt => [p[0] * STEP, p[1] * STEP], chosen = new Set(typeof o.selected === 'string' ? [o.selected] : o.selected ?? []), body: Prim[] = [], under: Prim[] = [];
   const style = {pipe: {ink: 'pipe', w: PIPE}, thin: {ink: 'pipe', w: 1.4}, hidden: {ink: 'pipe', w: 1.7, dash: [7, 4]}, centre: {ink: 'pipe', w: 1.1, dash: [16, 4, 4, 4]}} as const;
   for (const l of sk.lines) for (let i = 1; i < l.pts.length; i++) { const s = style[l.style], a = S(l.pts[i - 1]), b = S(l.pts[i]); body.push({t: 'line', a, b, ink: s.ink, w: s.w, id: l.id, ...('dash' in s ? {dash: [...s.dash]} : {})}); if (chosen.has(l.id)) under.push({t: 'line', a, b, ink: 'select', w: 14, id: l.id}); }
+  for (const l of sk.lines) if (l.style === 'pipe') for (const p of l.pts) body.push({t: 'circle', c: S(p), r: PIPE / 2, fill: 'pipe', id: l.id}); // round corners, no notches
   for (const c of sk.circles) { body.push({t: 'circle', c: S(c.at), r: c.r * STEP, ink: 'pipe', w: SYM, id: c.id}); if (chosen.has(c.id)) under.push({t: 'circle', c: S(c.at), r: c.r * STEP, ink: 'select', w: 12, id: c.id}); }
-  const place = new Placer(); for (const p of body) if (p.t === 'circle') { const n = 24, q = Array.from({length: n}, (_, i): Pt => [p.c[0] + p.r * Math.cos(i * 2 * Math.PI / n), p.c[1] + p.r * Math.sin(i * 2 * Math.PI / n)]); place.addPrims([{t: 'poly', pts: q, close: true, ink: 'pipe', w: 2}]); } else place.addPrims([p]);
+  const place = new Placer(); for (const p of body) if (p.t === 'circle' && p.ink) { const n = 24, q = Array.from({length: n}, (_, i): Pt => [p.c[0] + p.r * Math.cos(i * 2 * Math.PI / n), p.c[1] + p.r * Math.sin(i * 2 * Math.PI / n)]); place.addPrims([{t: 'poly', pts: q, close: true, ink: 'pipe', w: 2}]); } else place.addPrims([p]);
   for (const t of sk.texts) wrap(t.text, 40).forEach((s, i) => { if (!s) return; const p: TextPrim = {t: 'text', at: [S(t.at)[0], S(t.at)[1] + i * size * 1.25], s, size, ink: 'text', halo: true, id: t.id}; body.push(p); place.boxes.push(textBox(p)); });
   const m = bounds(body), dims = dimensions(sk.dims.map(d => ({id: d.id, a: S(d.a), b: S(d.b), text: d.text.trim() ? inchMark(d.text) : '?'})), place, {size, iso: false, middle: [m.x + m.w / 2, m.y + m.h / 2]});
-  body.push(...dims); for (const id of chosen) for (const p of body) if (p.t === 'text' && p.id === id) { const q = textBox(p); under.push({t: 'poly', pts: corners({...q, hw: q.hw + 4, hh: q.hh + 4}), close: true, ink: 'select', w: 3, id}); }
+  body.push(...dims.flatMap(x => x.prims)); for (const id of chosen) for (const p of body) if (p.t === 'text' && p.id === id) { const q = textBox(p); under.push({t: 'poly', pts: corners({...q, hw: q.hw + 4, hh: q.hh + 4}), close: true, ink: 'select', w: 3, id}); }
   const box = bounds(body), a = o.grid === true ? {x: box.x - STEP, y: box.y - STEP, w: box.w + 2 * STEP, h: box.h + 2 * STEP} : o.grid, grid: Prim[] = [];
   if (a) { for (let i = Math.ceil(a.x / STEP); i * STEP <= a.x + a.w; i++) grid.push({t: 'line', a: [i * STEP, a.y], b: [i * STEP, a.y + a.h], ink: 'grid', w: 0.6}); for (let i = Math.ceil(a.y / STEP); i * STEP <= a.y + a.h; i++) grid.push({t: 'line', a: [a.x, i * STEP], b: [a.x + a.w, i * STEP], ink: 'grid', w: 0.6}); }
   return {prims: [...grid, ...under, ...body], box: {x: box.x - 16, y: box.y - 16, w: box.w + 32, h: box.h + 32}};

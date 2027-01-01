@@ -41,16 +41,16 @@ export function fittingSample(): Iso {
 /** Lines that cross without joining, 45s in each plane, a rolling offset and a jog seen end on. */
 export function crossSample(): Iso {
   const {iso, node, run, note} = maker('Crossings and offsets'); iso.north = 1;
-  run([0, 0, 0], [6, 0, 0], '4', 'bw', '20\' 0'); run([3, -2, 2], [3, 3, 2], '2', 'bw', '16\' 0'); run([3, 3, 2], [3, 3, -2], '2', 'bw', '12\' 0');
+  run([0, 0, 0], [6, 0, 0], '4', 'bw', '20\' 0'); run([3, -3, 1], [3, 3, 1], '2', 'bw', '16\' 0'); run([3, 3, 1], [3, 3, -2], '2', 'bw', '12\' 0');
   run([6, 0, 0], [7, 1, 0], '4', 'bw', '2\' 1'); run([7, 1, 0], [9, 1, 0], '4', 'bw', '4\' 0'); run([9, 1, 0], [10, 1, 1], '4', 'bw', '1\' 8'); run([10, 1, 1], [12, 1, 1], '4', 'bw', '3\' 0'); run([12, 1, 1], [13, 2, 2], '4', 'bw', '2\' 2'); run([13, 2, 2], [15, 2, 2], '4', 'bw', '4\' 6');
   run([0, 0, 0], [0, 2, 0], '4', 'bw', '4\' 0'); run([0, 2, 0], [0, 3, 1], '4', 'bw', '1\' 5'); run([0, 3, 1], [0, 5, 1], '4', 'bw', '4\' 0');
-  node([3, -2, 2], {kind: 'open'}); node([0, 5, 1], {kind: 'open'}); node([15, 2, 2], {kind: 'flange', cls: '300', pair: false}); note([3, 1, 2], 'Passes over the 4" line');
+  node([3, -3, 1], {kind: 'open'}); node([0, 5, 1], {kind: 'open'}); node([15, 2, 2], {kind: 'flange', cls: '300', pair: false}); note([3, 1, 1], 'Passes over the 4" line');
   return iso;
 }
 /** All measured and square, so the plain views come out to scale. */
 export function scaleSample(): Iso {
   const {iso, node, run} = maker('To scale');
-  run([0, 0, 0], [3, 0, 0], '4', 'bw', '3\' 0'); run([3, 0, 0], [3, 0, 2], '4', 'bw', '2\' 0'); run([3, 0, 2], [3, 3, 2], '4', 'bw', '3\' 0'); node([3, 2, 2]); run([3, 3, 2], [6, 3, 2], '4', 'bw', '5\' 0'); run([6, 3, 2], [6, 3, 0], '4', 'bw', '2\' 0'); run([6, 3, 0], [6, 1, 0], '4', 'bw', '2\' 0');
-  node([0, 0, 0], {kind: 'flange', cls: '300', pair: false}); node([6, 1, 0], {kind: 'cap'}); return iso;
+  run([0, 0, 0], [3, 0, 0], '4', 'bw', '3\' 0'); run([3, 0, 0], [3, 0, 2], '4', 'bw', '2\' 0'); run([3, 0, 2], [3, 3, 2], '4', 'bw', '3\' 0'); run([3, 3, 2], [6, 3, 2], '4', 'bw', '5\' 0'); run([6, 3, 2], [6, 3, 0], '4', 'bw', '2\' 0'); run([6, 3, 0], [6, 1, 0], '4', 'bw', '2\' 0');
+  node([0, 0, 0], {kind: 'flange', cls: '300', pair: false}); run([6, 1, 0], [7, 1, 0], '4', 'bw', '', {direct: true}); run([7, 1, 0], [7, 1, -2], '4', 'bw', '1\' 9'); run([7, 1, -2], [5, 1, -2], '4', 'bw', '1\' 8'); node([5, 1, -2], {kind: 'cap'}); return iso;
 }
 export const SAMPLES = {line: lineSample, valves: valveSample, fittings: fittingSample, crossings: crossSample, scale: scaleSample};
