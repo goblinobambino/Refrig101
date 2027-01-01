@@ -1,9 +1,9 @@
 /** The isometric editor. What a change does lives in domain/iso/edit.ts; what a finger means lives in gesture.ts. This joins them to the screen. */
-import {useCallback, useMemo, useRef, useState} from 'react';
+import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {Row, Seg, useUi} from '../../ui/kit';
 import {getSettings} from '../../ui/settings';
 import {addRun, moveNode, tidy, type Edit} from '../../domain/iso/edit';
-import {work} from '../../domain/iso/engine';
+import {pieceOf, work} from '../../domain/iso/engine';
 import {hit, snap, toScreen, type Plane} from '../../domain/iso/project';
 import {renderIso} from '../../domain/iso/render';
 import type {Iso, V3} from '../../domain/iso/types';
@@ -15,7 +15,7 @@ import {HerePanel, NodePanel, NotePanel, RunPanel, type Picked} from './panels';
 import type {Open} from './session';
 import {GapsSheet, PenSheet, PlaneSheet, ProblemSheet, planeName} from './sheets';
 import {Stage} from './Stage';
-import {fit, fromView, reveal, type Pt, type View} from './view';
+import {fit, fromView, reveal, type Pt, type View, toView} from './view';
 import {direction, trouble} from './words';
 
 type Mode = 'draw' | 'select' | 'move';
@@ -25,7 +25,7 @@ const REACH = 30;
 const pens = new Map<string, Pen>();
 
 export function IsoEditor({o}: {o: Open}) {
-  const iso = o.hist!.now as Iso, ui = useUi(), {q} = useRoute(), asked = q.get('run') ? {kind: 'run' as const, id: q.get('run')!} : q.get('node') ? {kind: 'node' as const, id: q.get('node')!} : null;
+  const iso = o.hist!.now as Iso, ui = useUi(), {q} = useRoute(), asked = q.get('run') ? {kind: 'run' as const, id: q.get('run')!, whole: true} : q.get('node') ? {kind: 'node' as const, id: q.get('node')!} : null;
   const [mode, setMode] = useState<Mode>(iso.runs.length ? 'select' : 'draw'), [pen, setPen_] = useState<Pen>(() => pens.get(o.id) ?? firstPen(iso, getSettings().size, getSettings().sch)), [plane, setPlane] = useState<Plane | undefined>(), [at, setAt] = useState<V3>(() => lastPoint(iso));
   const [sel, setSel] = useState<Picked | null>(asked), [last, setLast] = useState<string | null>(null), [going, setGoing_] = useState<Going | null>(null), live = useRef<Going | null>(null), [view, setView] = useState<View>({k: 1, x: 0, y: 0}), size = useRef<Pt>([0, 0]);
   const setGoing = (g: Going | null) => { live.current = g; setGoing_(g); }; // fingers can be quicker than the screen
@@ -34,13 +34,14 @@ export function IsoEditor({o}: {o: Open}) {
 
   // While a point is being moved the whole drawing follows the finger. Nothing is changed until it is let go.
   const mid = going?.kind === 'move' && !same(going.from, going.to) ? going.to.join() : '', shown = useMemo(() => mid && going?.kind === 'move' ? moveNode(iso, going.id, going.to).iso : iso, [iso, mid]);
-  const picked = sel && sel.kind !== 'here' ? sel.id : going?.kind === 'move' ? going.id : undefined, scene = useMemo(() => renderIso(shown, shown === iso ? worked : work(shown), {selected: picked, problems: true, handles: mode !== 'select'}), [shown, worked, picked, mode === 'select']);
+  const picked = sel?.kind === 'run' && sel.whole ? pieceOf(worked, sel.id)?.runs ?? sel.id : sel && sel.kind !== 'here' ? sel.id : going?.kind === 'move' ? going.id : undefined, scene = useMemo(() => renderIso(shown, shown === iso ? worked : work(shown), {selected: picked, problems: true, handles: mode !== 'select', hide: shown.runs.length ? [] : ['north']}), [shown, worked, picked, mode === 'select']);
 
   // ---- where the drawing sits
   const whole = useCallback(() => { const [w, h] = size.current, r = iso.runs.length ? renderIso(iso, work(iso)).box : null; setView(r ? fit(r, w, h, 30) : {k: 1.2, x: w / 2, y: h * .6}); }, [iso]);
-  const sized = (w: number, h: number) => { const first = !size.current[0], dw = w - size.current[0], dh = h - size.current[1]; size.current = [w, h]; if (!first) return setView(v => ({...v, x: v.x + dw / 2, y: v.y + dh / 2})); whole(); if (asked) show(asked); };
-  const look = (p: V3, panel = false) => setView(v => reveal(v, toScreen(p), size.current[0], size.current[1] - (panel ? Math.min(210, size.current[1] * .5) : 0)));
-  const show = (p: Picked) => { setSel(p); setLast(null); const n = p.kind === 'node' ? iso.nodes.find(x => x.id === p.id)?.at : p.kind === 'run' ? iso.runs.filter(r => r.id === p.id).map(r => middle(iso, r))[0] : undefined; if (n) look(n, true); };
+  const sized = (w: number, h: number) => { const first = !size.current[0], dw = w - size.current[0], dh = h - size.current[1]; size.current = [w, h]; if (!first) return setView(v => ({...v, x: v.x + dw / 2, y: v.y + dh / 2})); whole(); };
+  const look = (p: V3, under = 0) => setView(v => reveal(v, toScreen(p), size.current[0], size.current[1] - under)), show = (p: Picked) => { setSel(p); setLast(null); };
+  // what is picked must not end up behind its own panel
+  useEffect(() => { const p = sel?.kind === 'node' ? iso.nodes.find(x => x.id === sel.id)?.at : sel?.kind === 'run' ? iso.runs.filter(r => r.id === sel.id).map(r => middle(iso, r))[0] : sel?.kind === 'here' ? sel.at : null; if (p && size.current[0]) look(p, document.querySelector<HTMLElement>('.edpanel')?.offsetHeight ?? 0); }, [sel?.kind, sel?.id]);
 
   // ---- changes
   /** Everything the change has to say is shown. A refused change comes back as the same drawing and is not a step. */
@@ -50,8 +51,11 @@ export function IsoEditor({o}: {o: Open}) {
   const here = nodeAt(iso, at) || !iso.runs.length || onPipe(iso, at) ? at : lastPoint(iso), spot = onPipe(iso, at) || sel?.kind === 'start' ? at : here;
 
   const start = (f: Pt, now: Pt) => {
+    ui.toast(''); // a message must not cover what is being drawn
     const p = fromView(view, f), h = hit(iso, p, REACH / view.k);
-    if (mode === 'draw') { const n = h?.kind === 'node' ? iso.nodes.find(x => x.id === h.id)!.at : spot; setSel(x => x?.kind === 'start' ? x : null); setLast(null); return drag({kind: 'line', from: n, to: n, finger: now}, f, now); }
+    // always from the ring, wherever the finger lands: a start that depended on what was under the thumb would put pipe where nobody meant it
+    if (mode === 'draw') { const [x, y] = toView(view, toScreen(spot)), [w, t] = size.current; setLast(null); if (x < 0 || y < 0 || x > w || y > t) { look(spot, 70); return ui.toast('The ring was off the screen. Here it is. Nothing was drawn.'); }
+      setSel(s => s?.kind === 'start' ? s : null); return drag({kind: 'line', from: spot, to: spot, finger: now}, f, now); }
     if (mode === 'move' && h?.kind === 'node') { const n = iso.nodes.find(x => x.id === h.id)!; setSel(null); return drag({kind: 'move', id: n.id, from: n.at, to: n.at, finger: now}, f, now); }
     drag({kind: 'pan', view}, f, now);
   };
@@ -60,7 +64,7 @@ export function IsoEditor({o}: {o: Open}) {
     if (a.do === 'start') return start(a.from, a.at); if (a.do === 'drag') return live.current ? drag(live.current, a.from, a.at) : undefined; if (a.do === 'cancel') return setGoing(null);
     if (a.do === 'drop') { const g = live.current; setGoing(null); if (!g || g.kind === 'pan' || same(g.from, g.to)) return;
       if (g.kind === 'move') { did(moveNode(iso, g.id, g.to)); return; }
-      const e = addRun(iso, nodeAt(iso, g.from)?.id ?? g.from, nodeAt(iso, g.to)?.id ?? g.to, pen); if (did(e)) { setSel(null); setAt(g.to); setLast(e.run ?? null); look(g.to); } return; }
+      const e = addRun(iso, nodeAt(iso, g.from)?.id ?? g.from, nodeAt(iso, g.to)?.id ?? g.to, pen); if (did(e)) { setSel(null); setAt(g.to); setLast(e.run ?? null); look(g.to, 70); } return; }
     if (a.do === 'tap') { const p = fromView(view, a.at), h = hit(iso, p, REACH / view.k); setLast(null);
       if (mode === 'draw') { if (h?.kind === 'node') { setSel(null); return setAt(iso.nodes.find(n => n.id === h.id)!.at); }
         if (h?.kind === 'run') { const to = onRun(iso, iso.runs.find(r => r.id === h.id)!, h.t ?? .5); setSel(null); return to ? setAt(to) : ui.toast('This line is one square long. Use Move to stretch it, then branch from it.'); } }
@@ -71,13 +75,14 @@ export function IsoEditor({o}: {o: Open}) {
   const over = mode === 'draw' ? <g fill="none" stroke="var(--act)" strokeWidth={4 / view.k}>{from && <><line x1={from[0]} y1={from[1]} x2={ring[0]} y2={ring[1]} strokeWidth={7 / view.k} strokeLinecap="round" /><circle cx={from[0]} cy={from[1]} r={r} /></>}<circle cx={ring[0]} cy={ring[1]} r={line ? r * 2.4 : r * 1.3} />{!line && <circle cx={ring[0]} cy={ring[1]} r={3.500 / view.k} fill="var(--act)" stroke="none" />}</g> : sel?.kind === 'here' ? <circle cx={toScreen(sel.at)[0]} cy={toScreen(sel.at)[1]} r={r} fill="none" stroke="var(--act)" strokeWidth={4 / view.k} /> : null;
   const moving = going && going.kind !== 'pan' ? going : null, length = last && iso.runs.find(x => x.id === last);
 
-  const panel = going ? null : sel?.kind === 'run' && iso.runs.some(x => x.id === sel.id) ? <RunPanel iso={iso} id={sel.id} t={sel.t} worked={worked} set={o.set} did={did} pick={p => p ? show(p) : setSel(null)} />
+  const gaps = () => ui.open(<GapsSheet iso={iso} set={o.set} />);
+  const panel = going ? null : sel?.kind === 'run' && iso.runs.some(x => x.id === sel.id) ? <RunPanel iso={iso} id={sel.id} t={sel.t} whole={sel.whole} worked={worked} set={o.set} did={did} pick={p => p ? show(p) : setSel(null)} gaps={gaps} />
     : sel?.kind === 'node' && iso.nodes.some(x => x.id === sel.id) ? <NodePanel iso={iso} id={sel.id} worked={worked} set={o.set} did={did} pick={p => p ? show(p) : setSel(null)} draw={p => { setAt(p); setMode('draw'); setSel(null); }} />
     : sel?.kind === 'note' && iso.notes.some(x => x.id === sel.id) ? <NotePanel iso={iso} id={sel.id} set={o.set} close={() => setSel(null)} /> : sel?.kind === 'here' ? <HerePanel iso={iso} at={sel.at} set={o.set} close={() => setSel(null)} start={() => { setAt(sel.at); setMode('draw'); setSel({kind: 'start', id: ''}); }} />
-    : length && !length.length.trim() && mode === 'draw' ? <RunPanel iso={iso} id={length.id} worked={worked} set={o.set} did={did} pick={p => { setLast(null); if (p) show(p); }} brief /> : null;
-  const problems = () => ui.open(<ProblemSheet iso={iso} t={t} worked={worked} pick={show} gaps={() => ui.open(<GapsSheet iso={iso} set={o.set} />)} />);
-  const menu = <><Row onClick={() => { ui.close(); go(`#/draw/${o.id}/views`); }} title="Plan, front and side views" /><Row onClick={() => { ui.close(); go(`#/draw/${o.id}/materials`); }} title="Cut list and materials" /><Row onClick={() => ui.open(<GapsSheet iso={iso} set={o.set} />)} title="Weld gaps and gaskets" sub={iso.gaps.bw.trim() ? `Root gap ${iso.gaps.bw}` : 'Not entered yet'} />
-    <Row onClick={() => { ui.close(); o.set({...iso, north: (iso.north + 1) % 4 as Iso['north']}); ui.toast('North arrow turned a quarter.'); }} title="Turn the north arrow" sub="A quarter turn. The pipe stays where it is" /><Row onClick={() => { const n = tidy(iso); ui.close(); if (n === iso || JSON.stringify(n) === JSON.stringify(iso)) return ui.toast('Nothing to tidy.'); o.set(n); stepped(); ui.toast('Tidied. Undo puts it back.'); }} title="Tidy up" sub="Joins points on the same spot and removes loose ones" /></>;
+    : length && !length.length.trim() && mode === 'draw' ? <RunPanel iso={iso} id={length.id} worked={worked} set={o.set} did={did} pick={p => { setLast(null); if (p) show(p); }} gaps={gaps} brief /> : null;
+  const problems = () => ui.open(<ProblemSheet iso={iso} t={t} worked={worked} pick={show} gaps={gaps} />);
+  const menu = <><Row onClick={() => { ui.close(); go(`#/draw/${o.id}/views`); }} title="Plan, front and side views" /><Row onClick={() => { ui.close(); go(`#/draw/${o.id}/materials`); }} title="Cut list and materials" /><Row onClick={gaps} title="Weld gaps and gaskets" sub={iso.gaps.bw.trim() ? `Root gap ${iso.gaps.bw}` : 'Not entered yet'} />
+    <Row onClick={() => { ui.close(); o.set({...iso, north: (iso.north + 1) % 4 as Iso['north']}); ui.toast('North arrow turned a quarter.'); }} title="Turn the north arrow" sub="A quarter turn. The pipe stays where it is" /><Row onClick={() => { const n = tidy(iso); ui.close(); if (n === iso || JSON.stringify(n) === JSON.stringify(iso)) return ui.toast('Nothing to tidy.'); o.set(n); stepped(); ui.toast('Tidied. Undo puts it back.'); }} title="Tidy up" sub="Takes out points that no pipe is joined to" /></>;
 
   return <Frame o={o} menu={menu}
     top={<div className="ed-row"><Tool grow label={`New pipe: ${penText(pen)}. Change`} onClick={() => ui.open(<PenSheet title="New pipe is drawn as" pen={pen} done={setPen} />)}>{penText(pen)}</Tool><Tool on={!!plane} label={`45 degree lines: ${plane ? planeName(plane, iso.north) : 'off'}. Change`} onClick={() => ui.open(<PlaneSheet plane={plane} north={iso.north} done={p => { setPlane(p); if (p && mode === 'select') setMode('draw'); }} />)}>45°</Tool></div>}
@@ -86,6 +91,7 @@ export function IsoEditor({o}: {o: Open}) {
     <Stage scene={scene} grid={ISO_GRID} view={view} setView={setView} onSize={sized} onAct={act} label={`Isometric, ${iso.runs.length} ${iso.runs.length === 1 ? 'run' : 'runs'} of pipe. ${t.short}. The problem list and the materials page say what is on it.`} over={over}>
       <div className="fit"><Tool label="Show the whole drawing" onClick={whole}><Glyph n="fit" /></Tool></div>
       {mode === 'draw' && !iso.runs.length && !going && <p className="hint">Drag one finger anywhere. The pipe starts at the ring. Two fingers move the page.</p>}
+      {mode === 'draw' && iso.runs.length === 1 && !going && !plane && <p className="hint">The next pipe starts at the ring. Tap a point or a pipe to move the ring.</p>}
       {plane && mode !== 'select' && !going && iso.runs.length > 0 && !panel && <p className="hint">45°: {planeName(plane, iso.north)}</p>}
       {moving && <Bubble at={moving.finger} size={size.current} from={toScreen(moving.from)} to={toScreen(moving.to)} title={same(moving.from, moving.to) ? moving.kind === 'move' ? 'Not moved' : 'Keep going' : direction(less(moving.to, moving.from), iso.north)} sub={steps(less(moving.to, moving.from))} />}{panel}</Stage></Frame>;
 }

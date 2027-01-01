@@ -3,17 +3,18 @@ import {useState} from 'react';
 import {Btn, Callout, useUi} from '../../ui/kit';
 import {fileSize} from '../../ui/format';
 import {work} from '../../domain/iso/engine';
+import {fileName, sheets, toPdf, toPng} from '../../domain/iso/output';
 import {Failed} from '../library/parts';
 import type {Open} from './session';
 import {trouble} from './words';
 
-const backup = () => import('../../db/backup'), output = () => import('../../domain/iso/output');
+const backup = () => import('../../db/backup');
 export function ExportSheet({o}: {o: Open}) {
   const ui = useUi(), d = o.hist!.now, iso = d.kind === 'iso' ? d : null, [busy, setBusy] = useState(false), [err, setErr] = useState(''), [file, setFile] = useState<File | null>(null), worked = iso ? work(iso) : null, t = iso && trouble(iso, worked!);
   const make = async (what: 'all' | 'drawing' | 'picture') => { setBusy(true); setErr(''); try {
-    const x = await output(), pages = x.sheets(d, worked, iso ? {views: what === 'all' ? ['iso', 'plan', 'front', 'side'] : ['iso'], lists: what === 'all'} : {}), title = {...d.title, drawing: d.title.drawing || o.row!.title};
+    const pages = sheets(d, worked, iso ? {views: what === 'all' ? ['iso', 'plan', 'front', 'side'] : ['iso'], lists: what === 'all'} : {}), title = {...d.title, drawing: d.title.drawing || o.row!.title};
     await backup(); // so that handing over needs no wait after the tap
-    setFile(what === 'picture' ? new File([await x.toPng(pages[0])], x.fileName(title, 'png'), {type: 'image/png'}) : new File([x.toPdf(pages, title.drawing) as BlobPart], x.fileName(title, 'pdf'), {type: 'application/pdf'}));
+    setFile(what === 'picture' ? new File([await toPng(pages[0])], fileName(title, 'png'), {type: 'image/png'}) : new File([toPdf(pages, title.drawing) as BlobPart], fileName(title, 'pdf'), {type: 'application/pdf'}));
   } catch (e) { console.error(e); setErr('The file could not be made. The drawing is safe. Try again, or try the other kind of file.'); } finally { setBusy(false); } };
   const send = async () => { const r = await (await backup()).handOver(file!); if (r !== 'cancelled') { ui.close(); ui.toast(r === 'shared' ? 'Handed over.' : 'Downloaded.'); } };
   if (file) return <><h2>Ready to send</h2><p><b>{file.name}</b><br />{fileSize(file.size)}</p><Btn main onClick={() => void send()}>Save or share it</Btn><Btn onClick={() => setFile(null)}>Make a different file</Btn></>;

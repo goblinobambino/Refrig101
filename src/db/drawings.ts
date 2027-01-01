@@ -55,9 +55,8 @@ export function saver(id: string, onState: (s: 'saving' | 'saved' | 'failed') =>
 
 // ---- undo steps of the drawing last worked on, so they are still there after the phone has closed the app
 const KEY = 'drawing-undo', MOST = 3_000_000;
-export const keepSteps = async (id: string, body: string, steps: string) => { await tx([steps.length > MOST ? ['DELETE FROM app_state WHERE key=?', [KEY]] : stateStmt(KEY, JSON.stringify({id, body, steps}))]); };
-/** Only when the stored drawing is still the one those steps lead to. */
-export async function keptSteps(id: string, body: string): Promise<string | null> {
+export const keepSteps = async (id: string, steps: string) => { await tx([steps.length > MOST ? ['DELETE FROM app_state WHERE key=?', [KEY]] : stateStmt(KEY, JSON.stringify({id, steps}))]); };
+export async function keptSteps(id: string): Promise<string | null> {
   const r = await one<{value: string}>('SELECT value FROM app_state WHERE key=?', [KEY]); if (!r) return null;
-  try { const k = JSON.parse(r.value); return k.id === id && k.body === body && typeof k.steps === 'string' ? k.steps : null; } catch { return null; }
+  try { const k = JSON.parse(r.value); return k.id === id && typeof k.steps === 'string' ? k.steps : null; } catch { return null; }
 }

@@ -14,7 +14,7 @@ import {begin, change, pack, redo, STEPS, undo, unpack} from '../src/screens/dra
 import {idle, SLOP, touch, type Act, type Touch} from '../src/screens/drawing/gesture';
 import {fit, fromView, pinch, reveal, toView, zoomAt} from '../src/screens/drawing/view';
 import {firstPen, onLevel, onRun, reverseFlow, shapeAt} from '../src/screens/drawing/iso';
-import {direction, trouble} from '../src/screens/drawing/words';
+import {direction, measureTo, runName, trouble} from '../src/screens/drawing/words';
 import {listText} from '../src/screens/drawing/listText';
 import * as S from '../src/screens/drawing/sketch';
 
@@ -54,7 +54,12 @@ describe('the isometric', () => {
   test('the shape decides what can go there', () => { const d = U(); expect(d.nodes.map(n => shapeAt(d, n.id))).toEqual(['end', 'bend', 'bend', 'end']); const e = insertPart(d, d.runs[1].id, {kind: 'valve', valve: 'globe', ends: 'bw', length: ''}); expect(shapeAt(e.iso, e.node!)).toBe('straight'); });
   test('turning the flow round changes nothing that is measured', () => { const e = insertPart(setRun(U(), 'r1', {length: '24'}), U().runs[1].id, {kind: 'valve', valve: 'check', ends: 'bw', length: '10'}), f = reverseFlow(e.iso, e.node!); expect(f).not.toEqual(e.iso); expect(reverseFlow(f, e.node!)).toEqual(e.iso); expect(work(f).pieces.map(p => [p.run, p.centre, p.cut])).toEqual(work(e.iso).pieces.map(p => [p.run, p.centre, p.cut])); });
   test('new pipe carries on with the last pipe', () => { expect(firstPen(newIso(), '2', '80')).toEqual({size: '2', sch: '80', joint: 'bw'}); expect(firstPen(U(), '2', '80')).toEqual(P); });
-  test('the copied list never leaves a blank unexplained', () => { const d = setRun(U(), U().runs[1].id, {length: '60'}), w = work(d), s = listText({title: 'L-1', job: 'Plant', iso: d, worked: w, trouble: trouble(d, w).short}, v => `${v}"`); expect(s).toContain('1. 4" Sch 40: NO CUT LENGTH\n   Enter the centre to centre length'); expect(s).toContain('Not finished: 2 lengths missing'); expect(s).not.toMatch(/null|undefined|NaN/); });
+  test('a pipe through a branch outlet is measured in parts, and each part hears only about its own end', () => {
+    let d = addRun(newIso(), [0, 0, 0], [6, 0, 0], P).iso; d = addRun(d, [2, 0, 0], [2, 0, 3], P).iso; const at = (x: number) => d.nodes.find(n => n.at[0] === x && !n.at[2])!.id;
+    d = setNode(d, at(2), {part: {kind: 'outlet', style: 'olet', take: '4'}}); d = setNode(d, at(6), {part: {kind: 'cap'}}); const w = work(d), g = w.pieces.find(p => p.runs && p.runs.length > 1)!;
+    expect(g.runs!.map(r => runName(w, r))).toEqual([`Run ${g.mark}, part 1 of 2`, `Run ${g.mark}, part 2 of 2`]); const said = g.runs!.map(r => measureTo(d, w, r)); expect(said.filter(s => s.length)).toHaveLength(1); expect(said.flat()[0]).toMatch(/outside end of the cap/);
+  });
+  test('the copied list never leaves a blank unexplained', () => { const d = setRun(U(), U().runs[1].id, {length: '60'}), w = work(d), s = listText({title: 'L-1', job: 'Plant', iso: d, worked: w, trouble: trouble(d, w).short}, v => `${v}"`); expect(s).toContain('Piece 1: 4" Sch 40, NO CUT LENGTH\n   Enter the centre to centre length'); expect(s).toContain('Still open: 2 lengths missing'); expect(s).not.toMatch(/null|undefined|NaN/); });
 });
 describe('the sketch', () => {
   test('a nearly straight line comes out straight', () => { expect(S.end([0, 0], [6.2, .9])).toEqual([6, 0]); expect(S.end([0, 0], [.6, -5.1])).toEqual([0, -5]); expect(S.end([0, 0], [4, 3])).toEqual([4, 3]); });
@@ -81,7 +86,7 @@ describe('stored on the phone', () => {
     void s.save(n(0)); void s.save(n(1)); void s.save(n(2)); free(); await turn(); free(); await turn(); expect(wrote.map(w => JSON.parse(w).north)).toEqual([0, 2]); expect(said.at(-1)).toBe('saved'); expect(s.pending()).toBe(false);
     fail = true; void s.save(n(3)); free(); await turn(); expect(said.at(-1)).toBe('failed'); expect(s.pending()).toBe(true); fail = false; void s.retry(); free(); await turn(); expect(JSON.parse(wrote.at(-1)!).north).toBe(3); expect(said.at(-1)).toBe('saved');
   });
-  test('undo steps come back only for the drawing they belong to', async () => { await keepSteps('a', 'body', 'steps'); expect(await keptSteps('a', 'body')).toBe('steps'); expect(await keptSteps('a', 'other')).toBeNull(); expect(await keptSteps('b', 'body')).toBeNull(); });
+  test('undo steps come back only for the drawing they belong to', async () => { await keepSteps('a', 'steps'); expect(await keptSteps('a')).toBe('steps'); expect(await keptSteps('b')).toBeNull(); await keepSteps('a', 'x'.repeat(3_000_001)); expect(await keptSteps('a')).toBeNull(); });
 
   const open = async (f: File, edit: (j: any) => void = () => {}) => { const z = unzipSync(new Uint8Array(await f.arrayBuffer())), j = JSON.parse(strFromU8(z['data.json'])); edit(j); z['data.json'] = strToU8(JSON.stringify(j)); return openBackup(new Blob([zipSync(z) as BlobPart])); };
   test('a backup carries jobs and drawings to another phone', async () => {

@@ -62,7 +62,7 @@ export const Pick = ({label, value, options, onChange, none}: {label: string; va
 const FR = ['1/16','1/8','3/16','1/4','5/16','3/8','7/16','1/2','9/16','5/8','11/16','3/4','13/16','7/8','15/16'];
 const BARE = /^-?(\d+\.?\d*|\.\d+)$/;
 /** Glove keypad. len = feet, inches, fractions or mm. num = signed decimal. */
-function Keypad({label, kind, value, unit, metric, done}: {label: string; kind: 'len' | 'num'; value: string; unit: string; /** a bare length is mm, not inches */ metric: boolean; done: (v: string) => void}) {
+function Keypad({label, note, kind, value, unit, metric, done}: {label: string; /** what to measure to, read before typing */ note?: string; kind: 'len' | 'num'; value: string; unit: string; /** a bare length is mm, not inches */ metric: boolean; done: (v: string) => void}) {
   const ui = useUi(), [t, setT] = useState(value), fresh = useRef(true), signed = useRef(false), L = kind === 'len';
   // With the app set to mm, 500 means 500 mm. The unit is stored with the number, so changing the setting later cannot change what was typed.
   const full = (x: string) => L && metric && BARE.test(x.trim()) ? `${x.trim()} mm` : x.trim();
@@ -75,12 +75,12 @@ function Keypad({label, kind, value, unit, metric, done}: {label: string; kind: 
     switch (k) { case '⌫': return t.slice(0, -1); case 'C': return ''; case 'mm': return /mm$/.test(t) ? t.replace(/\s*mm$/, '') : t + ' mm'; case 'in': return /"$/.test(t) ? t : t.replace(/\s*mm$/, '') + '"'; case "' ft": return t.includes("'") ? t : t + "' "; case '– in': return t + '-'; default: return start + k; } }); };
   const end = () => { if (t.trim() !== '' && !ok) return ui.toast('That is not a complete number yet.'); ui.close(); done(full(t)); };
   const keys = L ? ['7','8','9',"' ft",'4','5','6','– in','1','2','3','⌫','0','.','/','C'] : ['7','8','9','⌫','4','5','6','C','1','2','3','±','0','.'];
-  return <><h2>{label}</h2><div className="lcd" aria-live="polite">{t || '\u00a0'}<small>{t.trim() === '' ? 'Enter a value' : !ok ? 'Not a complete number yet' : L ? `${calc.fmtFtIn(v!, 16)} · ${dec(v!)} · ${mm(v!)}` : unit}</small></div>
+  return <><h2>{label}</h2>{note && <p className="small">{note}</p>}<div className="lcd" aria-live="polite">{t || '\u00a0'}<small>{t.trim() === '' ? 'Enter a value' : !ok ? 'Not a complete number yet' : L ? `${calc.fmtFtIn(v!, 16)} · ${dec(v!)} · ${mm(v!)}` : unit}</small></div>
     <div className="pad">{keys.map(k => <button key={k} data-k={k} onClick={() => hit(k)}>{k}</button>)}{!L && <button className="ok" data-k="ok" onClick={end}>Done</button>}</div>
     {L && <><div className="pad frs">{FR.map(k => <button key={k} data-k={k} onClick={() => hit(k)}>{k}</button>)}</div><div className="pad"><button className="sm" onClick={ui.close}>Cancel</button><button className="sm" data-k={metric ? 'in' : 'mm'} onClick={() => hit(metric ? 'in' : 'mm')}>{metric ? 'inches' : 'mm'}</button><button className="ok" data-k="ok" onClick={end}>Done</button></div></>}</>;
 }
 /** The same keypad for a length, opened from something other than a NumField. */
-export function useLengthPad() { const ui = useUi(); return (label: string, value: string, done: (v: string) => void) => { const metric = getSettings().units === 'mm'; ui.open(<Keypad label={label} kind="len" metric={metric} value={metric && BARE.test(value) ? value + '"' : value} unit="" done={done} />); }; }
+export function useLengthPad() { const ui = useUi(); return (label: string, value: string, done: (v: string) => void, note?: string) => { const metric = getSettings().units === 'mm'; ui.open(<Keypad label={label} note={note} kind="len" metric={metric} value={metric && BARE.test(value) ? value + '"' : value} unit="" done={done} />); }; }
 /** A big button showing a value; tapping opens the keypad. `value` is the text as typed; `show` is how to display it. */
 export function NumField({label, kind, value, unit = '', placeholder = 'Tap to enter', show, side, inches, onChange}: {label: string; /** a bare number is inches here even in mm mode */ inches?: boolean; kind: 'len' | 'num'; value: string; unit?: string; placeholder?: string; show?: string; side?: string; onChange: (v: string) => void}) {
   const ui = useUi(), metric = kind === 'len' && !inches && getSettings().units === 'mm';

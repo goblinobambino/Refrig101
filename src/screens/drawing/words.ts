@@ -1,4 +1,5 @@
 /** Plain words for directions and for what is still wrong. Pure. */
+import {armsAt, pieceOf} from '../../domain/iso/engine';
 import type {Iso, Problem, V3, Worked} from '../../domain/iso/types';
 /** North, then clockwise seen from above. */
 const ROUND = ['North', 'East', 'South', 'West'];
@@ -8,12 +9,20 @@ export function direction([x, y, z]: V3, north: Iso['north']): string {
   const s = w.join(', ').toLowerCase(); return s && s[0].toUpperCase() + s.slice(1);
 }
 const n = (v: number, one: string, more: string) => `${v} ${v === 1 ? one : more}`;
-export const unmeasured = (iso: Iso) => iso.runs.filter(r => !r.length.trim());
+export const unmeasured = (iso: Iso) => iso.runs.filter(r => !r.length.trim() && !r.direct); // fitting to fitting is worked out, not measured
+/** "Run 2", or "Run 2, part 1 of 3" where one pipe passes branch outlets and is measured in parts. Null where there is no pipe to cut. */
+export function runName(w: Worked, id: string): string | null { const p = pieceOf(w, id), i = p?.runs?.indexOf(id) ?? -1; return p ? `Run ${p.mark}${p.runs && p.runs.length > 1 && i >= 0 ? `, part ${i + 1} of ${p.runs.length}` : ''}` : null; }
+/** Where the length of this run has to be measured to, when an end is not a plain corner. For reading before the length is typed. */
+export function measureTo(iso: Iso, w: Worked, id: string): string[] {
+  const p = pieceOf(w, id), r = iso.runs.find(x => x.id === id); if (!p || !r) return []; const all = p.warnings.filter(t => /the length is (measured|taken) to/i.test(t)); if (!p.runs || p.runs.length < 2) return all;
+  const names = [r.a, r.b].filter(n => armsAt(iso, n).filter(a => p.runs!.includes(a.run.id)).length < 2).map(n => (w.fitted.get(n)?.name ?? '').toLowerCase()), kinds = ['reducer', 'coupling', 'straight joint', 'union', 'flange', 'cap']; // one pipe in several parts: only what is at the ends of this part
+  return all.filter(t => kinds.some(k => t.toLowerCase().includes(k) && names.some(n => n.includes(k))));
+}
 export type Trouble = {problems: Problem[]; missing: number; short: string};
 /** The one line that is always on screen. Missing lengths are counted apart, because they are the usual thing to go and measure. */
 export function trouble(iso: Iso, w: Worked): Trouble {
-  const missing = unmeasured(iso), rest = w.problems.filter(p => !/no length yet\.$/.test(p.text)), mark = (id: string) => w.pieces.find(p => p.run === id)?.mark ?? '';
-  const problems: Problem[] = [...missing.map((r): Problem => ({level: 'stop', text: `Run ${mark(r.id)} has no length.`, run: r.id})), ...rest];
+  const missing = unmeasured(iso), rest = w.problems.filter(p => !/no length yet\.$/.test(p.text));
+  const problems: Problem[] = [...missing.map((r): Problem => ({level: 'stop', text: `${runName(w, r.id) ?? 'This run'} has no length.`, run: r.id})), ...rest];
   const short = [missing.length && n(missing.length, 'length missing', 'lengths missing'), rest.length && (missing.length ? `${rest.length} more` : n(rest.length, 'thing to check', 'things to check'))].filter(Boolean).join(', ');
   return {problems, missing: missing.length, short: short || (iso.runs.length ? 'No problems found' : 'Nothing drawn yet')};
 }
