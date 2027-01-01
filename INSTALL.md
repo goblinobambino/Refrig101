@@ -21,3 +21,9 @@ Turn on airplane mode with Wi-Fi off, restart the phone, and open the app from t
 
 ## Keep your work safe
 Your notes, manuals and checks live only on the phone. Deleting the icon deletes them. Use **Settings > Backup** and save the file to Files or iCloud Drive.
+
+## Getting updates
+When a new version is published, open the app with signal and go to **Settings > Check for a new version**. Your notes, favourites, manuals and checks stay.
+
+## Using the zip instead
+You only need the zip as a spare copy, or to host it somewhere other than GitHub. The `app` folder is the whole app. Any free host for plain web pages works: upload everything inside `app`, then start at step 2 with the address it gives you. Opening the files straight from the zip will not work, because an iPhone only installs an app from a web address.
