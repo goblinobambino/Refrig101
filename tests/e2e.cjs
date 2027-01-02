@@ -36,7 +36,7 @@ const stop = s => { s.closeAllConnections(); return new Promise(r => s.close(r))
   await pg.goBack(); ok(await has(pg, /Showing 2" pipe size/), 'Back returns to the results'); await pg.fill('input[type=search]', 'coalescing'); ok(await has(pg, /Inside documents[\s\S]*Page 2/), 'finds a word inside a PDF, with its page'); await pg.click('main a.row'); await pg.waitForSelector('.viewer canvas'); await pg.waitForTimeout(700);
   ok(await pg.evaluate(() => [...document.querySelectorAll('.viewer canvas')].some(c => c.width > 50 && new Set(c.getContext('2d').getImageData(0, 0, c.width, c.height / 3 | 0).data).size > 3)), 'the PDF page is drawn offline'); ok(/of 3/.test(await text(pg)) && /2/.test(await pg.innerText('.viewer .bar .page')), 'opened at that page');
   await pg.evaluate(() => { location.hash = '#/search?q=door'; }); ok(await has(pg, /Your notes[\s\S]*Header by door/), 'search finds the note');
-  await go(pg, '#/e/high-head-pressure'); ok(await has(pg, /Sample text/) && await has(pg, /Possible cause/) && await has(pg, /Engineering explanation/), 'entry shows sample banner and what kind of claim each part is');
+  await go(pg, '#/e/high-head-pressure'); ok(!await has(pg, /Sample text/) && await has(pg, /Possible cause/) && await has(pg, /Engineering explanation/) && await has(pg, /Stated as fact|Where this comes from|Source/), 'a topic shows its sources and what kind of claim each part is');
 
   // ---- backup out, wipe, back in
   await go(pg, '#/settings'); await pg.click('text=Make a backup'); await pg.waitForSelector('text=Save or share it'); const [dl] = await Promise.all([pg.waitForEvent('download'), pg.click('text=Save or share it')]), zip = path.join(dir, 'b.zip'); await dl.saveAs(zip);
@@ -66,7 +66,7 @@ const stop = s => { s.closeAllConnections(); return new Promise(r => s.close(r))
   await pg.keyboard.press('Escape'); ok(await ask(), 'so does Escape'); await pg.click('text=Keep editing'); await go(pg, '#/calc'); ok(await ask(), 'so does moving to another page'); await pg.click('text=Keep editing'); ok(await typedNow() === 'half a note', 'the text is still there on the other page');
   await pg.keyboard.press('Escape'); await pg.click('.ask button:has-text("Discard")'); ok(await pg.locator('.sheet').count() === 0, 'Discard closes it'); await go(pg, '#/pipe?size=2'); await pg.click(noteBtn); await pg.mouse.click(195, 5); await pg.waitForTimeout(100); ok(await pg.locator('.sheet').count() === 0, 'an untouched sheet closes with one tap');
   await go(pg, '#/e/100%'); ok(await has(pg, /Not found/), 'a cut-off link says not found instead of going blank');
-  await go(pg, '#/e/high-head-pressure'); ok(!/Stated as fact/.test(await text(pg)), 'sample text is never called a fact'); await go(pg, '#/'); ok(await has(pg, /\d+ sample (topic|problem)s?/), 'Home calls samples samples');
+  await go(pg, '#/'); ok(!await has(pg, /\d+ sample (topic|problem)s?/), 'Home has no sample topics left');
 
   // ---- a missing file is put back
   const names = () => pg.evaluate(() => caches.keys()), drop = f => pg.evaluate(async f => { for (const k of await caches.keys()) if (k.includes('/field/')) await (await caches.open(k)).delete(f); }, f), press = b => pg.click(`#offline ~ button:has-text("${b}"), button:has-text("${b}")`);

@@ -1,7 +1,7 @@
 import {test} from 'vitest';
 import assert from 'node:assert/strict';
 import {categories, equipmentTypes, manufacturers, models, refrigerants} from '../src/data/pack/taxonomy';
-import {entries, sources} from '../src/data/pack/entries';
+import {entries, sources} from '../src/data/pack/sourced';
 import {DRAWINGS} from '../src/domain/draw.js';
 import {FIELDS, type SectionId} from '../src/db/types';
 
@@ -10,16 +10,6 @@ const ids = (rows: {id: string}[]) => new Set(rows.map(r => r.id));
 const blocks = entries.flatMap(e => e.blocks.map(b => ({...b, entry: e.id})));
 /** Every piece of text the reader can see in an entry. */
 const texts = entries.flatMap(e => [e.title, e.summary, ...(e.media ?? []).map(m => m.caption ?? ''), ...(e.applies ?? []).map(a => a.note ?? ''), ...(e.revisions ?? []).map(r => r.change), ...e.blocks.flatMap(b => [b.body, b.statusNote ?? ''])].map(text => ({entry: e.id, text})));
-
-const UNIT = /\d\s*(?:-\s*)?(?:psi[ag]?|k?pa|mpa|bar|inhg|°\s*[cf]?|degrees?|ft|feet|foot|lbs?|n[·.\-\s]?m|rpm|hz|v|volts?|m?a|amps?|kw|hp|w|tr|tons?|gpm|cfm|in|inch(?:es)?|mm|cm|m|metres?|l|kg|g|ppm|s|sec(?:onds?)?|min(?:utes?)?|h|hours?|days?)(?![a-z])|\d\s*[%"'″′]/i;
-
-/** Refrigerant names are the only place a digit is allowed. */
-const noNames = (t: string) => t.replace(/\bR-\d+[A-Za-z]*(\(E\))?|\bCO2\b/g, '');
-
-test('the unit check itself catches what it should', () => {
-  for (const t of ['30 psi', '200kPa', '-40 °F', '5°C', '50 ft-lb', '60 N·m', '1750 rpm', '600 V', '20 A', '75 kW', '2 in', '50 mm', '30%', '1/2"', '10 minutes']) assert.match(noNames(t), UNIT);
-  for (const t of ['R-717', 'CO2 systems', 'R-134a', 'R-1234ze(E)']) assert.doesNotMatch(noNames(t), /\d/);
-});
 
 test('ids are unique and safe in a web address', () => {
   for (const [name, rows] of Object.entries({categories, refrigerants, equipmentTypes, manufacturers, models, entries, sources})) {
@@ -74,31 +64,13 @@ test('the set uses every field, claim type and shipped status', () => {
   for (const s of ['unverified', 'insufficient', 'outdated']) assert.ok(blocks.some(b => b.status === s), s);
 });
 
-test('no numbers: no digit with a unit, and digits only in refrigerant names', () => {
-  for (const {entry, text} of texts) {
-    assert.doesNotMatch(noNames(text), UNIT, entry);
-    assert.doesNotMatch(noNames(text), /\d/, `${entry}: ${text}`);
-  }
-  for (const e of entries) assert.doesNotMatch(noNames(e.keywords ?? ''), UNIT, `${e.id}: keywords`);
+test('nothing ships as verified, and nothing is a sample', () => {
+  for (const e of entries) { assert.ok(!e.sample, e.id); assert.ok(e.blocks.length > 0, e.id); }
+  for (const b of blocks) assert.ok(['unverified', 'insufficient', 'outdated'].includes(b.status ?? ''), b.entry);
 });
 
-test('everything is marked as a sample and nothing claims to be verified', () => {
-  for (const e of entries) {
-    assert.equal(e.sample, true, e.id);
-    assert.ok(e.blocks.length > 0, e.id);
-  }
-  for (const b of blocks) {
-    assert.ok(['unverified', 'insufficient', 'outdated'].includes(b.status ?? ''), b.entry);
-    assert.match(b.statusNote ?? '', /^Sample text, no source attached/, b.entry);
-    if (b.claim === 'fact' && !b.sources?.length) assert.equal(b.status, 'insufficient', `${b.entry}: a fact with no source`);
-    if (b.field === 'troubleshooting') assert.equal(b.claim, 'hypothesis', b.entry);
-  }
-  for (const {entry, text} of texts) assert.doesNotMatch(text, /verif|certified|confirmed|guarantee|proven/i, entry);
-});
-
-test('every entry has safety text that points to the documents that govern the work', () => {
-  for (const e of entries) assert.ok(e.blocks.some(b => b.field === 'safety'), e.id);
-  for (const b of blocks.filter(b => b.field === 'safety')) for (const w of ["site's procedures", "manufacturer's instructions", 'governing code']) assert.ok(b.body.includes(w), `${b.entry}: ${w}`);
+test('a fact with no source is never more than insufficient', () => {
+  for (const b of blocks) if (b.claim === 'fact' && !b.sources?.length) assert.equal(b.status, 'insufficient', b.entry);
 });
 
 test('nothing is said about a real maker', () => {

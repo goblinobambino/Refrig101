@@ -5,8 +5,7 @@
 import type {Pack, PackBlock, PackEntry, PackSource} from '../../db/types';
 import {hash} from '../../db/client';
 import {categories, equipmentTypes, manufacturers, models, refrigerants} from './taxonomy';
-import {entries as samples, sources as sampleSources} from './entries';
-import {entries as sourced, sources as sourcedSources} from './sourced';
+import {entries as written, sources as writtenSources} from './sourced';
 import {documents} from './documents';
 import {CALCS} from '../../domain/calculators';
 import {FAMILIES, FITTINGS, PIPE, R717, SETS, SIZES, fittingTitle, tableEntryId, type FamilyId, type Table, type TableSource} from '../tables';
@@ -67,8 +66,6 @@ const checks: BuiltPack['entries'][number] = {id: 'checks', kind: 'tool', title:
 const renames: Record<string, string> = {};
 
 const builtIn = [pipe, threads, ...fittings, supports, ...expansion, r717, ...calcs, checks];
-/** A sourced topic takes the place of the sample with the same id. */
-const written = [...sourced, ...samples.filter(s => !sourced.some(e => e.id === s.id))], writtenSources = [...sampleSources, ...sourcedSources];
 const body = {renames, categories, refrigerants, equipmentTypes, manufacturers, models, documents, entries: [...builtIn, ...written] as BuiltPack['entries'],
   sources: [...toSources('pipe', PIPE.sources), ...toSources('r717', R717.sources), ...Object.entries(SETS).flatMap(([id, s]) => toSources(id, s.sources)), ...writtenSources]};
 /** The version is a fingerprint of the content itself, so any change to it is installed the next time the app opens. */

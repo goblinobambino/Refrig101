@@ -42,7 +42,9 @@ export default {
   "SAFETY, malleable iron and brass: a Minnesota state guide, not Canadian code, bars brass parts on ammonia, requires steel-to-steel union seats, allows no malleable iron under Class 300, calls the rest not recommended, and bars it all from low-temperature refrigerated ammonia. Confirm against CSA B52, ASME B31.5 and the job spec before using any.",
   "Check that threaded joints are allowed at your size, pressure and temperature in CSA B52, ASME B31.5 and the job spec. This app has not read the B52 or B31.5 limits, so it does not give one.",
   "A public review draft of IIAR 2, a US ammonia standard, bars threaded refrigerant joints over 2 in. Check the edition and the rule that apply to your job.",
-  "Fitting lengths have a tolerance, and makers differ. Measure the fitting in your hand when the cut is tight."
+  "Fitting lengths have a tolerance, and makers differ. Measure the fitting in your hand when the cut is tight.",
+  "Fitting registration. BC: the design of fittings must be registered with a provincial safety manager, who may exempt some (B.C. Reg. 104/2004, section 84). Alberta: fittings on a refrigeration plant need a registered design (CRN) or must be part of a certified component or factory assembled system (ABSA form AB-275, item 8). Check the fitting's CRN for your province before you install it.",
+  "Alberta: building, repairing or altering threaded refrigerant piping has to be done by a company holding an ABSA certificate of authorization, the same as welded piping (ABSA AB-538)."
  ],
  "tables": [
   {"id": "thd-90-f3000",

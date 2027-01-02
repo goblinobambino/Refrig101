@@ -37,7 +37,8 @@ export default {
  "confirm": [
   "Bottom gap (about 1/16 in): confirm in the WPS and in the B31.5 edition named in the job spec. Only broken-up figure text from the 2006 B31.5 was found.",
   "Confirm B31.5, CSA B52 and the job spec allow socket weld in your size and service, and which class to use.",
-  "Dimensions come from supplier copies of B16.11 and MSS SP-83, read through web-search extracts, not from the standards themselves. Measure one fitting from each batch before cutting a run."
+  "Dimensions come from supplier copies of B16.11 and MSS SP-83, read through web-search extracts, not from the standards themselves. Measure one fitting from each batch before cutting a run.",
+  "Fitting registration. BC: the design of fittings must be registered with a provincial safety manager, who may exempt some (B.C. Reg. 104/2004, section 84). Alberta: fittings on a refrigeration plant need a registered design (CRN) or must be part of a certified component or factory assembled system (ABSA form AB-275, item 8). Check the fitting's CRN for your province before you install it."
  ],
  "tables": [
   {"id": "sw-90-3000",

@@ -33,7 +33,8 @@ export default {
   "Whether threaded, slip-on or socket weld flanges are allowed on the line: job spec, CSA B52 and ASME B31.5.",
   "Bolting steel to a cast iron valve or pump: these tables do not cover cast iron flanges (ASME B16.1). Check facing, gasket and bolting with the manufacturer.",
   "Wrench size: check the nut in your hand. One bolt chart (Engineering ToolBox) lists 1-3/4 in for a 1-1/8 in heavy hex bolt head; the two heavy hex nut tables used here both say 1-13/16 in.",
-  "All dimensions against the edition of ASME B16.5 named in the job spec. The standard itself was not available to check against."
+  "All dimensions against the edition of ASME B16.5 named in the job spec. The standard itself was not available to check against.",
+  "Fitting registration. BC: the design of fittings must be registered with a provincial safety manager, who may exempt some (B.C. Reg. 104/2004, section 84). Alberta: fittings on a refrigeration plant need a registered design (CRN) or must be part of a certified component or factory assembled system (ABSA form AB-275, item 8). Check the fitting's CRN for your province before you install it."
  ],
  "tables": [
   {"id": "fl-wn-150",

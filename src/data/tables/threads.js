@@ -16,7 +16,8 @@ export default {
  "confirm": [
   "Thread make-up is an average, not a promise. Check one made-up joint against EN before cutting to the 1/16.",
   "Check that threaded joints are allowed at your size, pressure and service in CSA B52, ASME B31.5 and the job spec. This app has not read those limits.",
-  "Bonomi, a valve maker, recommends 1.5 to 2.5 wrench turns up to 2 in, fewer than the 3 turns in EN. Fewer turns means less make-up and a longer assembly than worked out here."
+  "Bonomi, a valve maker, recommends 1.5 to 2.5 wrench turns up to 2 in, fewer than the 3 turns in EN. Fewer turns means less make-up and a longer assembly than worked out here.",
+  "Alberta: building, repairing or altering threaded refrigerant piping has to be done by a company holding an ABSA certificate of authorization, the same as welded piping (ABSA AB-538)."
  ],
  "tables": [
   {"id": "npt",

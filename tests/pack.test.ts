@@ -45,7 +45,7 @@ test('a revision the person added to a pack document stays current', async () =>
   await installPack(copy()); expect(d.rows("SELECT id FROM document_revision WHERE document_id=? AND state='current'", [doc.id])).toEqual([{id: 'u-r'}]);
 });
 test('a check survives a new pack and lapses only when that claim changed', async () => {
-  const other = pack.entries.find(e => e.sample)!; await saveCheck('pipe.values', good); await saveCheck(`${other.id}.${other.blocks[0].field}`, good); await saveCheck('table-buttweld-bw-90lr.values', good); await saveCheck('table-buttweld-bw-45.values', good);
+  const other = pack.entries.find(e => e.kind === 'topic')!; await saveCheck('pipe.values', good); await saveCheck(`${other.id}.${other.blocks[0].field}`, good); await saveCheck('table-buttweld-bw-90lr.values', good); await saveCheck('table-buttweld-bw-45.values', good);
   await installPack(copy(p => { of(p, other.id).blocks[0].body += ' Changed.'; const t = of(p, 'table-buttweld-bw-45').blocks[0]; t.data = t.data!.replace(/\d(?=\D*$)/, '9'); of(p, 'pipe').blocks[0].statusNote = 'Reworded.'; }));
   const s = async (id: string) => { const {b} = (await block(id))!; return [b.status, b.check_lapsed]; };
   expect(await s('pipe.values')).toEqual(['verified', 0]); expect(await s('table-buttweld-bw-90lr')).toEqual(['verified', 0]); expect(await s('table-buttweld-bw-45')).toEqual(['unverified', 1]); expect((await s(`${other.id}.${other.blocks[0].field}`))[1]).toBe(1);

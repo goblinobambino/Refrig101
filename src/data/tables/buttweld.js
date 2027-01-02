@@ -32,7 +32,8 @@ export default {
   "Centre-to-end sizes against the maker's sheet or a tape on the actual fitting before cutting, above all 3/4 elbows and tee outlets on NPS 14 and larger runs.",
   "Fitting wall thickness, material grade and low-temperature impact rating for ammonia service against ASME B31.5, CSA B52 and the job spec. These tables give lengths only.",
   "Which way an eccentric reducer goes (flat side up or down) against the job drawings.",
-  "Root gap for each weld against the welding procedure. These figures are to the end of the fitting and include no gap."
+  "Root gap for each weld against the welding procedure. These figures are to the end of the fitting and include no gap.",
+  "Fitting registration. BC: the design of fittings must be registered with a provincial safety manager, who may exempt some (B.C. Reg. 104/2004, section 84). Alberta: fittings on a refrigeration plant need a registered design (CRN) or must be part of a certified component or factory assembled system (ABSA form AB-275, item 8). Check the fitting's CRN for your province before you install it."
  ],
  "tables": [
   {"id": "bw-90lr",
