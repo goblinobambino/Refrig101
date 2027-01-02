@@ -52,20 +52,26 @@ export function toSegment(p: Pt, a: Pt, b: Pt): {far: number; t: number} {
 }
 
 export type Hit = {kind: 'node' | 'run' | 'note'; id: string; /** run only: how far along it from a to b, 0 to 1 */ t?: number};
-/** What is under a finger at `point`, within `reach` screen units. Points win over pipe, pipe over notes. Of two equally close, the one in front wins. */
-export function hit(iso: Iso, point: Pt, reach: number): Hit | null {
+/**
+ * What is under a finger at `point`, within `reach` screen units. Points win over pipe, pipe over notes. Of two equally close, the one in front wins.
+ * A run wins over the points when the tap is nearer its middle third than either of its ends, so a short run can still be picked with the whole drawing on the screen.
+ * With `only` nothing but points is looked for, for moving them.
+ */
+export function hit(iso: Iso, point: Pt, reach: number, only?: 'node'): Hit | null {
   let best: Hit | null = null, far = reach, near = -Infinity;
   const take = (h: Hit, f: number, d: number) => { if (f <= reach && (!best || f < far - 0.5 || (f <= far + 0.5 && d > near))) { best = h; far = f; near = d; } };
   const point_ = (kind: 'node' | 'note', list: {id: string; at: V3}[]) => { for (const n of list) { const s = toScreen(n.at); take({kind, id: n.id}, Math.hypot(s[0] - point[0], s[1] - point[1]), depth(n.at)); } };
   point_('node', iso.nodes);
-  if (best) return best;
-  const at = new Map(iso.nodes.map(n => [n.id, n.at]));
+  if (only) return best;
+  const node = best as Hit | null, close = node ? far : Infinity, at = new Map(iso.nodes.map(n => [n.id, n.at])), off = (p: Pt) => Math.hypot(p[0] - point[0], p[1] - point[1]);
+  best = null; far = reach; near = -Infinity;
   for (const r of iso.runs) {
     const a = at.get(r.a), b = at.get(r.b); if (!a || !b) continue;
-    const s = toSegment(point, toScreen(a), toScreen(b));
+    const A = toScreen(a), B = toScreen(b), s = toSegment(point, A, B);
+    if (node) { const third = (t: number): Pt => [A[0] + (B[0] - A[0]) * t, A[1] + (B[1] - A[1]) * t], mid = toSegment(point, third(1 / 3), third(2 / 3)).far; if (mid >= Math.min(off(A), off(B), close)) continue; }
     take({kind: 'run', id: r.id, t: s.t}, s.far, depth(a) + (depth(b) - depth(a)) * s.t);
   }
-  if (best) return best;
+  if (best ?? node) return best ?? node;
   point_('note', iso.notes);
   return best;
 }

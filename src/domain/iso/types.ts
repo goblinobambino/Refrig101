@@ -63,7 +63,7 @@ export type Piece = {run: string; /** every run this one pipe goes through, in o
 /** Two fittings welded straight to each other. `centre` is both takeoffs and one root gap, or null with the reason in `why`. */
 export type Direct = {run: string; size: string; centre: number | null; why: string; warnings: string[]};
 export type Item = {kind: 'pipe' | 'fitting' | 'flange' | 'bolts' | 'gasket' | 'valve' | 'weld' | 'other'; name: string; size: string; qty: number; unit: 'each' | 'in'; /** total is short because something is missing */ incomplete?: string; runs?: string[]; nodes?: string[]; setId?: string; tableId?: string};
-export type Problem = {level: 'stop' | 'check'; text: string; node?: string; run?: string};
+export type Problem = {level: 'stop' | 'check'; text: string; node?: string; run?: string; /** two runs that cross without being joined. `run` is the second of them */ runs?: [string, string]; /** the place on the drawing when there is no point there. Not always on the grid */ at?: V3};
 export type Worked = {fitted: Map<string, Fitted>; /** one for every pipe to cut: a run, or several runs in line through branch outlets. Runs in `direct` are not here */ pieces: Piece[];
   /** by run, fitting to fitting. A run marked `direct` that cannot be made that way stays in `pieces`, with no cut length and the reason */ direct: Map<string, Direct>; items: Item[]; problems: Problem[];
   /** true positions in inches, for nodes reached only through measured runs */ place: Map<string, V3>};

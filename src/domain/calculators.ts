@@ -103,15 +103,25 @@ export function cautions(t: Table, row: string, port?: string): string[] {
 /**
  * The one rule for a cut length, for the calculators and the drawings. Centre to centre less both takeoffs, and then whether the pipe can really go in.
  * Pipe goes inside a socket or a thread, so a short piece can have the right sum and still not go together: the fittings meet first.
- * `into` is how far it goes in at each end (a socket depth less the gap), null when that is not known.
+ * `into` is how far it goes in at each end (a socket depth less the gap): null when that is not known, undefined where there is no fitting.
+ * No source gives a smallest space for welding or for a wrench, so none is named. The space there is gets stated, and the person judges it.
  */
-export function cutFor(centre: number, takeA: number, takeB: number, into: (number | null | undefined)[], size: string): {cut: number; warning?: string} | Refusal {
-  const known = into.reduce<number>((n, v) => n + (v ?? 0), 0), up = (v: number) => { const x = Math.ceil(v * 16 - 1e-6) / 16; return x < 12 ? calc.fmtFrac(x) : calc.fmtFtIn(x); };
-  const r = calc.cutLength({centreToCentre: centre, takeoffA: takeA, takeoffB: takeB}), least = ` The smallest centre to centre that fits is ${up(takeA + takeB + known)}.`; if (isRefusal(r)) return known > 0 && centre > 0 ? {error: r.error + least} : r; const {cut} = r;
-  if (cut < known - 1e-6) return {error: `The fittings meet before this pipe is all the way in. It would be ${calc.fmtFrac(cut)} long and has to go ${up(known)} into the fittings.${least}`};
-  const blind = into.filter(v => v === null).length, usual = table('socketweld', 'sw-coupling-3000')?.rows[size]?.J ?? 0;
-  return blind && cut < known + blind * usual ? {warning: 'This pipe is very short, and the depth of a socket here is not in the tables. Check that the fittings do not meet before it is all the way in.', cut} : {cut};
+export function cutFor(centre: number, takeA: number, takeB: number, into: (number | null | undefined)[], size: string, joint: Joint): {cut: number; warning?: string} | Refusal {
+  const known = into.reduce<number>((n, v) => n + (v ?? 0), 0), touch = takeA + takeB + known, near = Math.round(touch * 16) / 16, x = near < 12 ? calc.fmtFrac(near) : calc.fmtFtIn(near), blind = into.filter(v => v === null).length, two = into.every(v => v !== undefined);
+  const room = `Make sure there is room ${joint === 'thd' ? 'for a wrench' : 'to weld'}.`, deeper = joint === 'sw' ? ' The socket depth in the table is a minimum, so the real fitting can be deeper' : '';
+  const limit = (blind ? `It has to be longer than ${x} centre to centre, and more again for the socket whose depth is not in the tables.` : two ? `The fittings touch at ${x} centre to centre, so it has to be longer than that.` : `The end of the pipe is level with the face of the fitting at ${x}, so it has to be longer than that.`) + (deeper && `${deeper}.`);
+  const r = calc.cutLength({centreToCentre: centre, takeoffA: takeA, takeoffB: takeB}); if (isRefusal(r)) return known > 0 && centre > 0 ? {error: `${r.error} ${limit}`} : r; const {cut} = r;
+  if (!known && !blind) return {cut}; if (known > 0 && centre <= Math.max(touch, near) + 1e-6) return {error: limit};
+  const space = centre - touch, tiny = space < 1 / 32, say = tiny ? '1/32"' : calc.fmtFrac(Math.floor(space * 32 + 1e-6) / 32, 32), usual = table('socketweld', 'sw-coupling-3000')?.rows[size]?.J ?? 0; // rounded down, so it never says there is more than there is
+  if (blind) return space < blind * usual ? {cut, warning: 'This pipe is very short, and the depth of a socket here is not in the tables. Check that the fittings do not meet before it is all the way in.'}
+    : two && space < blind * usual + 1 - 1e-9 ? {cut, warning: `The depth of a socket here is not in the tables, so the space between the fitting faces is not known. It is less than ${say}. ${room}`} : {cut};
+  return two && space < 1 - 1e-9 ? {cut, warning: `${tiny ? 'Less than' : 'Only'} ${say} between the fitting faces. ${room}${deeper && `${deeper} and leave less.`}`} : {cut};
 }
+/** A gap or gasket over this is more likely to be millimetres typed without the mm. Only a reason to ask, not a limit on anything. */
+const ASK_MM = {'root gap': 1 / 4, 'gasket thickness': 1 / 4, 'socket gap': 1 / 8};
+/** The question to ask about a typed gap, or null. Not asked when the unit was typed. */
+export function askMm(what: keyof typeof ASK_MM, typed: string | undefined): string | null {
+  const t = (typed ?? '').trim(), v = t && !/m$/i.test(t) ? calc.parseLen(t) : null; return v != null && v > ASK_MM[what] + 1e-9 ? `The ${what} is typed as ${t}. That is ${Number.isInteger(v * 64) ? calc.fmtFrac(v, 64).replace('"', '') : +v.toFixed(3)} in. Did you mean mm?` : null; }
 export const MAKEUP = 'It depends on make-up: how deep your die is set and how hard the joint is pulled up both change it. Make up one joint, measure it, and compare before you cut.';
 
 // ---- cut length
@@ -152,9 +162,9 @@ function cutLength(joint: Joint): Pick<Calculator, 'fields' | 'run' | 'sized'> {
       const uses: Used[] = [], add = (u: Used) => { if (!uses.some(x => x.block === u.block)) uses.push(u); };
       let flange = false; const warnings: string[] = [], warn = (w: string | null) => { if (w && !warnings.includes(w)) warnings.push(w); };
       // Fittings are checked before the gap is asked for, so a choice left over from another size is reported first.
-      const end = (k: 'a' | 'b') => {
+      const end = (k: 'a' | 'b'): {dim: number; plain: boolean; own: boolean; thread?: number; into: number | null | undefined} => {
         const p = picks[k];
-        if (p === PLAIN) return {dim: 0, plain: true, own: false, into: 0};
+        if (p === PLAIN) return {dim: 0, plain: true, own: false, into: undefined};
         if (p === OWN) return {dim: length(t, ownKey(k, size), `the takeoff at ${NAMES[k]}`) ?? wait(`Enter the ${OWN_LABEL[joint]} at ${NAMES[k]}, for ${size}" pipe.`), plain: false, own: true, into: joint === 'thd' ? engagement(size) ?? 0 : joint === 'sw' ? null : 0};
         const c = endChoices(joint, size).find(e => e.id === p);
         if (!c) { const n = choiceName(p); return refuse(n ? `${n} at ${NAMES[k]} has no figure for ${size}" pipe. Pick the fitting again.` : `The fitting at ${NAMES[k]} is not known for ${size}" pipe. Pick it again.`); }
@@ -164,9 +174,9 @@ function cutLength(joint: Joint): Pick<Calculator, 'fields' | 'run' | 'sized'> {
       };
       const A = end('a'), B = end('b');
       const gap = joint === 'thd' || !welds ? 0 : length(t, 'gap', 'the gap', joint === 'sw' ? GAP_PRESET : undefined) ?? wait('Enter the gap. Use 0 if there is none.');
-      if (gap < 0) refuse('The gap cannot be negative.');
+      if (gap < 0) refuse('The gap cannot be negative.'); if (joint !== 'thd' && welds) warn(askMm(joint === 'sw' ? 'socket gap' : 'root gap', t.gap));
       const net = (e: ReturnType<typeof end>, k: 'a' | 'b') => { if (e.plain) return 0; if (joint === 'thd') return e.own ? e.dim : e.thread!; if (e.dim <= 0) refuse(`The ${OWN_LABEL[joint]} at ${NAMES[k]} must be more than zero.`); return ok(calc.takeoffSocket({centreToBottom: e.dim, gap})); };
-      const takeA = net(A, 'a'), takeB = net(B, 'b'), r = ok(cutFor(cc, takeA, takeB, [A, B].map(e => joint === 'sw' && e.into ? e.into - gap : e.into), size)) as {cut: number; warning?: string}; warn(r.warning ?? null);
+      const takeA = net(A, 'a'), takeB = net(B, 'b'), r = ok(cutFor(cc, takeA, takeB, [A, B].map(e => joint === 'sw' && e.into ? Math.max(0, e.into - gap) : e.into), size, joint)) as {cut: number; warning?: string}; warn(r.warning ?? null);
       const why = (e: ReturnType<typeof end>) => e.plain ? 'plain end' : e.own ? (joint === 'thd' ? 'as you typed it' : 'as you typed it, plus the gap') : joint === 'thd' ? 'centre to end less thread make-up' : 'table figure plus the gap';
       return {main: {label: 'Cut length', v: r.cut, as: 'in'}, uses, warnings,
         rows: [{label: 'Exact', v: r.cut, as: 'exact'}, {label: 'Taken off at end A', v: takeA, as: 'dim', note: why(A)}, {label: 'Taken off at end B', v: takeB, as: 'dim', note: why(B)}, ...(gap && welds ? [{label: welds === 2 ? 'Gaps, both ends together' : 'Gap', v: gap * welds, as: 'dim' as const, note: 'already included above'}] : [])],

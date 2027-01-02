@@ -4,10 +4,10 @@
  * Nothing here calculates a length. It prints what `engine.ts` worked out, or says why there is none.
  */
 import {calc} from '../engine';
-import {nameOf, partName} from './engine';
+import {nameOf, partName, valveLengthLabel} from './engine';
 import type {Drawing, Ink, Iso, Item, Node, Part, Prim, Run, Scene, TitleBlock, Worked} from './types';
 import {STEP, type Pt} from './project';
-import {inchMark, renderIso, renderSketch, shift, textBox, textWidth} from './render';
+import {inchMark, NOT_PICKED, NOT_SHOWN, renderIso, renderSketch, settled, shift, TEXT, textBox, textWidth, type Hide, type RenderOpts, upAndDown} from './render';
 import {renderOrtho, type OrthoScene, type OrthoView} from './ortho';
 
 export const FOOTER = 'Check all dimensions and materials against the job spec before cutting';
@@ -38,9 +38,11 @@ export function toSvg(scene: Scene, o: {title?: string; paper?: boolean} = {}): 
 // ---------- sheets ----------
 export type PageSize = 'letter' | 'tabloid';
 export type SheetView = 'iso' | OrthoView;
-export type SheetOpts = {page?: PageSize; views?: SheetView[]; /** cut list, material list and what is still open */ lists?: boolean};
+export type SheetOpts = {/** leave out to let the drawing decide: letter when it can be read on letter, otherwise tabloid */ page?: PageSize; views?: SheetView[]; /** cut list, material list and what is still open */ lists?: boolean};
 const PAGES: Record<PageSize, [number, number]> = {letter: [792, 612], tabloid: [1224, 792]};
-const MARGIN = 24, CELL = 25, MINTEXT = 7.5;
+const MARGIN = 24, CELL = 25;
+/** What can be read on paper held at arm's length: words in points, aimed for and at the least, and how big the smallest symbol is against its size on the screen (a valve is then 8 points long) */
+const WORDS = 7.5, LEAST = 7, SYMBOL = 0.3;
 /** points of paper to one real inch */
 const SCALES: [number, string][] = [[72, 'Full size'], [36, '6" = 1\'-0"'], [18, '3" = 1\'-0"'], [9, '1-1/2" = 1\'-0"'], [6, '1" = 1\'-0"'], [4.5, '3/4" = 1\'-0"'], [3, '1/2" = 1\'-0"'], [2.25, '3/8" = 1\'-0"'], [1.5, '1/4" = 1\'-0"'], [1.125, '3/16" = 1\'-0"'], [0.75, '1/8" = 1\'-0"'], [0.5625, '3/32" = 1\'-0"'], [0.375, '1/16" = 1\'-0"'], [0.1875, '1/32" = 1\'-0"'], [0.09375, '1/64" = 1\'-0"']];
 
@@ -55,33 +57,52 @@ export function fold(s: string, width: number, size: number, bold = false): stri
   return out;
 }
 function oneLine(s: string, width: number, size: number, bold: boolean): {s: string; size: number} {
-  s = s.replace(/\s+/g, ' ').trim(); while (size > 6 && textWidth(s, size, bold) > width) size -= 0.5;
+  s = s.replace(/\s+/g, ' ').trim(); while (size > LEAST && textWidth(s, size, bold) > width) size -= 0.5;
   if (textWidth(s, size, bold) > width) { while (s && textWidth(s + '...', size, bold) > width) s = s.slice(0, -1); s += '...'; }
   return {s, size};
 }
 
+export type Sheets = {pages: Scene[]; page: PageSize; /** false when some words or symbols are small even on this paper */ clear: boolean; /** one or two sentences for the person, saying which paper this is for and why */ why: string};
+const PAPER: Record<PageSize, string> = {letter: '8-1/2 × 11', tabloid: '11 × 17'};
+function* decide(d: Drawing, worked: Worked | null, o: SheetOpts): Generator<void, Sheets> {
+  if (o.page) { const s = yield* build(d, worked, o, o.page, false); return {...s!, page: o.page, why: `This is set up for ${PAPER[o.page]} paper.${s!.clear ? '' : o.page === 'letter' ? ' Parts of it are too small to read easily. Use 11 × 17 paper.' : SPLIT}`}; }
+  const small = yield* build(d, worked, o, 'letter', true); if (small) return {...small, page: 'letter', why: `This is set up for ${PAPER.letter} paper.`};
+  const big = yield* build(d, worked, o, 'tabloid', false); return {...big!, page: 'tabloid', why: `This is set up for ${PAPER.tabloid} paper, because the drawing would be too small to read on ${PAPER.letter}. Print it full size.${big!.clear ? '' : SPLIT}`};
+}
+const SPLIT = ' Parts of it are still small. Zoom in on the screen, or split the line into two drawings.';
 /** Finished sheets for printing or sending: one for each view, then the lists. */
-export function sheets(d: Drawing, worked: Worked | null, o: SheetOpts = {}): Scene[] {
-  const [W, Ht] = PAGES[o.page ?? 'letter'], x0 = MARGIN, x1 = W - MARGIN, top = MARGIN, bottom = Ht - 32, strip = bottom - 2 * CELL, pages: Page[] = [], width = x1 - x0;
+export function sheets(d: Drawing, worked: Worked | null, o: SheetOpts = {}): Scene[] { const g = decide(d, worked, o); for (;;) { const r = g.next(); if (r.done) return r.value.pages; } }
+/** The same sheets, with the paper they came out for. Lets go of the screen between steps, so that a long drawing does not freeze the phone. */
+export async function makeSheets(d: Drawing, worked: Worked | null, o: SheetOpts = {}, pause: () => Promise<unknown> = () => new Promise(r => setTimeout(r))): Promise<Sheets> { const g = decide(d, worked, o); for (;;) { const r = g.next(); if (r.done) return r.value; await pause(); } }
+
+/** With `fussy`, gives up as soon as one view cannot be read at this size of paper. */
+function* build(d: Drawing, worked: Worked | null, o: SheetOpts, paper: PageSize, fussy: boolean): Generator<void, {pages: Scene[]; clear: boolean} | null> {
+  const [W, Ht] = PAGES[paper], x0 = MARGIN, x1 = W - MARGIN, top = MARGIN, bottom = Ht - 32, strip = bottom - 2 * CELL, pages: Page[] = [], width = x1 - x0;
   const notes = notesFor(d), NS = 8, colN = width * 0.4, folded = notes.flatMap(s => fold(s, colN - 16, NS));
   // ---- drawing sheets
   const views: SheetView[] = d.kind === 'sketch' ? ['iso'] : o.views ?? ['iso'];
-  let overflow = false;
-  views.forEach((v, i) => {
+  let overflow = false, clear = true;
+  for (const [i, v] of views.entries()) {
     const body: Prim[] = [], key = d.kind === 'iso' ? legend(d, v !== 'iso', width - colN - 12) : null;
     const room = Math.floor((0.3 * Ht) / 10), lines = i ? [] : folded.slice(0, room); if (!i && folded.length > room) { overflow = true; lines[room - 1] = 'More on the notes sheet.'; }
     const low = lines.length || key?.h ? Math.max(lines.length ? lines.length * 10 + 20 : 0, key?.h ?? 0) : 0, y = strip - low;
     if (low) { body.push(rule(x0, y, x1, y)); if (lines.length) { body.push(txt(x0 + 8, y + 12, 'NOTES', 7, {bold: true})); lines.forEach((s, j) => body.push(txt(x0 + 8, y + 23 + j * 10, s, NS))); } if (key) body.push(...key.prims.map(p => shift(p, [x0 + colN + 6, y + 2]))); }
     const area = {w: width - 16, h: y - top - 16};
-    const make = (text: number): OrthoScene => d.kind === 'sketch' ? renderSketch(d, {text}) : v === 'iso' ? renderIso(d, worked, {text}) : renderOrtho(d, worked, v, {text});
+    const make = (text: number, hide?: Hide[], more: RenderOpts = {}): OrthoScene => d.kind === 'sketch' ? renderSketch(d, {text}) : v === 'iso' ? renderIso(d, worked, {text, hide, ...more}) : renderOrtho(d, worked, v, {text, hide, ...more});
     const fit = (s: OrthoScene) => { const k = Math.min(area.w / s.box.w, area.h / s.box.h, 1.15), best = s.perInch && SCALES.find(([pt]) => pt / s.perInch! <= k); return best ? {k: best[0] / s.perInch!, name: best[1]} : {k, name: 'Not to scale'}; };
-    let s = make(13), f = fit(s), text = 13;
-    // A long line shrinks a lot on a small sheet. The words are made bigger so they can still be read on paper.
-    for (let j = 0; j < 4 && text * f.k < MINTEXT - 0.05 && text < 60; j++) { text = Math.min(60, MINTEXT / f.k * (j ? 1.06 : 1)); s = make(text); f = fit(s); }
+    // A long line shrinks a lot on a small sheet. Words and symbols are drawn bigger to make up for it, so they still read on paper. The first guess comes from the bare pipe, which is quick to draw.
+    const few = d.kind === 'iso' ? Math.max(1, Math.round(d.runs.length * 0.05)) : 0, full = (s: OrthoScene) => (s.tight ?? 0) > few, asked = {patience: few};
+    let text = Math.max(TEXT, WORDS * 1.12 / fit(make(TEXT, ['dims', 'marks', 'sizes', 'tags', 'notes', 'north'])).k), s = make(text, undefined, asked), f = fit(s);
+    for (let j = 0; j < 4 && !full(s) && (text * f.k < WORDS - 0.05 || text > TEXT && text * f.k > WORDS * 1.3); j++) { yield; const next = Math.max(TEXT, WORDS / f.k * 1.04), t = make(next, undefined, asked), g = fit(t); if (next > text && next * g.k < text * f.k + 0.1) break; text = next; s = t; f = g; }
+    if (full(s) || fussy && (s.tight || (s.far ?? 0) > few * 2) || text * f.k < LEAST || (s.least ?? 1) * f.k < SYMBOL) { if (fussy) return null; clear = false; }
+    // More words than the paper has room for. Words on top of each other could be misread however far you zoom in, so they are made smaller until each one stands clear, and `why` says so.
+    while (full(s) || s.tight && text * f.k > 6) { yield; text *= 0.85; const last = text * f.k < 3; s = make(text, undefined, {...(last ? {} : asked), arrow: WORDS / f.k}); f = fit(s); if (last) break; }
+    if (text * f.k < LEAST) clear = false;
     const by: Pt = [x0 + 8 + (area.w - s.box.w * f.k) / 2 - s.box.x * f.k, top + 8 + (area.h - s.box.h * f.k) / 2 - s.box.y * f.k];
     body.push(...s.prims.map(p => shift(p, by, f.k)));
     pages.push({body, scale: f.name, name: v === 'iso' ? (d.kind === 'sketch' ? {plan: 'Plan', front: 'Front view', side: 'Side view', detail: 'Detail'}[d.view] : 'Isometric') : {plan: 'Plan', front: 'Front view', side: 'Side view'}[v]});
-  });
+    yield;
+  }
   // ---- lists
   const flow = (() => {
     let y = Infinity, page: Page | null = null; const end = strip - 6;
@@ -106,13 +127,13 @@ export function sheets(d: Drawing, worked: Worked | null, o: SheetOpts = {}): Sc
   if (o.lists && d.kind === 'iso' && worked) lists(d, worked, flow.table);
   if (overflow) flow.table('Notes', [{h: 'Note', w: 1}], notes.map(s => [s]));
   // ---- border, title block, sheet numbers
-  return pages.map((p, i) => ({box: {x: 0, y: 0, w: W, h: Ht}, prims: [...p.body, rect(x0, top, width, bottom - top, 1.6), ...titleBlock(d.title, p, i + 1, pages.length, [x0, strip, width]), txt(W / 2, Ht - 19, FOOTER, 8, {bold: true, anchor: 'middle'})]}));
+  return {clear, pages: pages.map((p, i) => ({box: {x: 0, y: 0, w: W, h: Ht}, prims: [...p.body, rect(x0, top, width, bottom - top, 1.6), ...titleBlock(d.title, p, i + 1, pages.length, [x0, strip, width]), txt(W / 2, Ht - 19, FOOTER, 8, {bold: true, anchor: 'middle'})]}))};
 }
 
 function titleBlock(t: TitleBlock, p: Page, no: number, of: number, [x, y, w]: [number, number, number]): Prim[] {
   const rows: [string, string, number][][] = [[['JOB', t.job, 30], ['DRAWING', t.drawing, 32], ['LINE', t.line, 19], ['SERVICE', t.service, 19]], [['THIS SHEET', p.name, 20], ['DRAWN BY', t.by, 20], ['DATE', t.date, 15], ['REV', t.rev, 8], ['SCALE', p.scale, 24], ['SHEET', `${no} of ${of}`, 13]]];
   const out: Prim[] = [rule(x, y, x + w, y, 1.6), rule(x, y + CELL, x + w, y + CELL)];
-  rows.forEach((r, j) => { let cx = x; const sum = r.reduce((a, c) => a + c[2], 0); r.forEach(([k, v, s], i) => { const cw = s / sum * w, f = oneLine(v, cw - 10, 10, true); if (i) out.push(rule(cx, y + j * CELL, cx, y + (j + 1) * CELL)); out.push(txt(cx + 5, y + j * CELL + 8, k, 6)); if (f.s) out.push(txt(cx + 5, y + j * CELL + 20, f.s, f.size, {bold: true})); cx += cw; }); });
+  rows.forEach((r, j) => { let cx = x; const sum = r.reduce((a, c) => a + c[2], 0); r.forEach(([k, v, s], i) => { const cw = s / sum * w, f = oneLine(v, cw - 10, 10, true); if (i) out.push(rule(cx, y + j * CELL, cx, y + (j + 1) * CELL)); out.push(txt(cx + 5, y + j * CELL + 8.5, k, 7)); if (f.s) out.push(txt(cx + 5, y + j * CELL + 20.5, f.s, f.size, {bold: true})); cx += cw; }); });
   return out;
 }
 function notesFor(d: Drawing): string[] {
@@ -121,9 +142,21 @@ function notesFor(d: Drawing): string[] {
   if (d.runs.some(r => r.joint === 'bw') || d.gaps.bw.trim()) gaps.push(say('Root gap', d.gaps.bw));
   if (d.runs.some(r => r.joint === 'sw') || d.gaps.sw.trim()) gaps.push(say('Socket gap', d.gaps.sw));
   if (has(p => p.kind === 'flange' || (p.kind === 'valve' && p.ends === 'flanged')) || d.gaps.gasket?.trim()) gaps.push(say('Gasket thickness', d.gaps.gasket));
-  return [...own, ...gaps, `Dimensions are centre to centre as typed${d.runs.some(r => r.direct) ? ', or worked out where a fitting is welded to a fitting' : ''}. "?" means not measured yet.`];
+  return [...own, ...gaps, `Dimensions are centre to centre as typed${d.runs.some(r => r.direct) ? ', or worked out where a fitting is welded to a fitting' : ''}. "?" means not measured yet.`, ...ends(d)];
 }
 
+/** Where a length stops when there is no corner to measure to. One line for each kind on this drawing. */
+function ends(d: Iso): string[] {
+  const out = new Set<string>();
+  for (const {id, part: p} of settled(d).nodes) { const rs = d.runs.filter(r => r.a === id || r.b === id); if (p.kind === 'joint') { if (rs.length && rs.every(r => r.joint !== 'bw')) out.add('coupling'); } else out.add(p.kind === 'flange' ? (p.pair ? 'pair' : 'single') : p.kind); }
+  return Object.entries(STOPS).filter(([k]) => out.has(k)).map(([, s]) => s);
+}
+const STOPS: Record<string, string> = {reducer: 'At a reducer the length goes to the middle of the fitting.', coupling: 'At a coupling the length goes to the middle of the fitting.', union: 'At a union the length goes to the middle of the fitting.',
+  pair: 'At bolted flanges the length goes to the middle of the gasket.', single: 'At a single flange the length goes to the gasket face.', cap: 'At a cap the length goes to its outside end.'};
+
+const mm = (v: number) => `${Math.round(v * 25.4)} mm`;
+/** As typed, with the unit, then the same in the other unit: 14" (356 mm), 350 mm (13-3/4"). */
+const both = (typed: string) => { const t = inchMark(typed), v = calc.parseLen(typed); return v == null ? t : `${t} (${/m$/i.test(t) ? inches(v) : mm(v)})`; };
 const inches = (v: number | null) => v === null ? '—' : Math.abs(v) < 12 ? calc.fmtFrac(v, 16) : calc.fmtFtIn(v, 16), sch = (s: string) => /^\d/.test(s) ? `Sch ${s}` : s;
 /** The two end points of one pipe drawn as several runs in order. */
 function tips(line: Run[]): [string?, string?] { const f = line[0], l = line.at(-1)!; if (!f) return []; if (f === l) return [f.a, f.b]; const n = line[1], m = line.at(-2)!; return [f.a === n.a || f.a === n.b ? f.b : f.a, l.a === m.a || l.a === m.b ? l.b : l.a]; }
@@ -133,23 +166,26 @@ function lists(iso: Iso, w: Worked, table: Table) {
   const runs = new Map(iso.runs.map(r => [r.id, r])), named = (id?: string) => id ? w.fitted.get(id)?.name || nameOf(iso, id) : '', marks = new Map(w.pieces.flatMap(p => (p.runs ?? [p.run]).map(r => [r, p.mark] as const)));
   if (w.pieces.length) { const none = w.pieces.filter(p => p.cut === null).length;
     table('Cut list', [{h: 'Mark', w: 5, bold: true}, {h: 'Pipe', w: 10}, {h: 'Centre to centre', w: 11, right: true}, {h: 'Take off, end A', w: 17}, {h: 'Take off, end B', w: 17}, {h: 'Cut length', w: 11, right: true, bold: true}, {h: 'Cut', w: 4, tick: true}, {h: 'Notes', w: 25}],
-      w.pieces.map(p => { const r = runs.get(p.run), line = (p.runs ?? [p.run]).map(x => runs.get(x)!).filter(Boolean), [from, to] = tips(line), end = (v: number | null, id?: string) => `${inches(v)}\n${named(id)}`; return [p.mark, `${inchMark(p.size)} ${sch(p.sch)}`, line.length > 1 ? (p.centre === null ? 'Not measured' : `${inches(p.centre)}\n${line.length} lengths added`) : r?.length.trim() ? inchMark(r.length) : 'Not measured', end(p.takeA, from), end(p.takeB, to), inches(p.cut), '', [...(p.cut === null ? [p.why || 'Not worked out'] : []), ...p.warnings].join('\n')]; }),
-      `${none ? `${none} of ${w.pieces.length} pieces ${none === 1 ? 'has' : 'have'} no cut length yet. ` : ''}Lengths are rounded to the nearest 1/16".`); }
+      w.pieces.map(p => { const r = runs.get(p.run), line = (p.runs ?? [p.run]).map(x => runs.get(x)!).filter(Boolean), [from, to] = tips(line), end = (v: number | null, id?: string) => `${inches(v)}\n${named(id)}`; return [p.mark, `${inchMark(p.size)} ${sch(p.sch)}`, line.length > 1 ? (p.centre === null ? 'Not measured' : `${inches(p.centre)}\n${mm(p.centre)}\n${line.length} lengths added`) : r?.length.trim() ? both(r.length).replace(/ \((.*)\)$/, '\n$1') : 'Not measured', end(p.takeA, from), end(p.takeB, to), p.cut === null ? '—' : `${inches(p.cut)}\n${mm(p.cut)}`, '', [...(p.cut === null ? [p.why || 'Not worked out'] : []), ...p.warnings].join('\n')]; }),
+      `${none ? `${none} of ${w.pieces.length} pieces ${none === 1 ? 'has' : 'have'} no cut length yet. ` : ''}Lengths are rounded to the nearest 1/16" and the nearest millimetre.`); }
+  /** the lengths typed for these valves and unions, because the cut lengths rely on them */
+  const typedAt = (m: Item): string[] => [...new Set((m.nodes ?? []).map(id => iso.nodes.find(n => n.id === id)?.part).map(p => p && (m.kind === 'valve' && p.kind === 'valve' || m.kind === 'fitting' && p.kind === 'union') && p.length?.trim() ? `${both(p.length)}${p.kind === 'valve' ? `, ${valveLengthLabel(p)}` : ''}` : '').filter(Boolean))];
   const items = [...w.items].sort((a, b) => KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind));
   if (items.length) table('Material list', [{h: 'Item', w: 5, right: true}, {h: 'Quantity', w: 11, right: true, bold: true}, {h: 'Size', w: 11}, {h: 'Description', w: 42}, {h: 'Marks', w: 12}, {h: 'Notes', w: 24}],
-    items.map((m, i) => [String(i + 1), m.unit === 'in' ? (m.incomplete && !m.qty ? 'Not known' : inches(m.qty)) : String(m.qty), /\dx\d/.test(m.size) ? m.size.split('x').map(inchMark).join(' × ') : m.size ? inchMark(m.size) : '', m.name, m.kind === 'pipe' ? [...new Set((m.runs ?? []).map(r => marks.get(r)).filter(Boolean))].join(', ') : '', m.incomplete ?? '']), 'Pipe is the total of the cut lengths, with nothing added for waste.');
+    items.map((m, i) => [String(i + 1), m.unit === 'in' ? (m.incomplete && !m.qty ? 'Not known' : inches(m.qty)) : String(m.qty), /\dx\d/.test(m.size) ? m.size.split('x').map(inchMark).join(' × ') : m.size ? inchMark(m.size) : '', m.name, m.kind === 'pipe' ? [...new Set((m.runs ?? []).map(r => marks.get(r)).filter(Boolean))].join(', ') : '', [m.incomplete, ...typedAt(m)].filter(Boolean).join('\n')]), 'Pipe is the total of the cut lengths, with nothing added for waste.');
   const open = [...new Map(w.problems.map(p => [p.text + (p.run ?? p.node ?? ''), p])).values()];
   if (open.length) table('Still to settle', [{h: 'Where', w: 22}, {h: 'What', w: 78}], open.map(p => [p.run ? `Pipe ${marks.get(p.run) ?? ''}`.trim() : p.node ? named(p.node) || 'Point' : 'Drawing', p.text]));
 }
 
 // ---------- key to symbols ----------
 /** Only the symbols this drawing uses. Makers and shops draw some valves differently, so every sheet says what its own mean. */
-function legend(iso: Iso, ortho: boolean, width: number): {prims: Prim[]; h: number} | null {
+function legend(given: Iso, ortho: boolean, width: number): {prims: Prim[]; h: number} | null {
+  const iso = settled(given);
   const list: {name: string; part: Part; joint: Run['joint']; weld?: Run['weld']; broken?: boolean; legs?: 1; branch?: true}[] = [], seen = new Set<string>(), put = (x: (typeof list)[number]) => { if (!seen.has(x.name)) { seen.add(x.name); list.push(x); } };
   const touch = new Map(iso.nodes.map(n => [n.id, iso.runs.filter(r => r.a === n.id || r.b === n.id)]));
   const loose = iso.runs.some(r => r.joint === 'bw' && !r.weld);
   for (const r of iso.runs) if (r.joint === 'bw') put(r.weld === 'field' ? {name: 'Butt weld, field', part: {kind: 'joint'}, joint: 'bw', weld: 'field'} : {name: !loose ? 'Butt weld, shop' : iso.runs.some(x => x.weld === 'shop' && x.joint === 'bw') ? 'Butt weld, shop or not picked' : 'Butt weld, shop or field not picked', part: {kind: 'joint'}, joint: 'bw'}); else if (r.joint === 'sw') put({name: r.weld === 'field' ? 'Socket weld, field' : 'Socket weld', part: {kind: 'joint'}, joint: 'sw', weld: r.weld}); else put({name: 'Threaded', part: {kind: 'joint'}, joint: 'thd'});
-  for (const n of iso.nodes) { const p = n.part, j = touch.get(n.id)![0]?.joint ?? 'bw'; if (p.kind === 'valve') put({name: partName({...p, ends: 'bw'}).split(',')[0], part: {...p, ends: 'bw', table: undefined}, joint: 'bw'}); else if (p.kind === 'flange' || p.kind === 'reducer' || p.kind === 'union') put({name: partName(p), part: p, joint: j}); else if (p.kind === 'outlet') { const all = touch.get(n.id)!, small = [...all].sort((a, b) => (calc.parseLen(a.size) ?? 0) - (calc.parseLen(b.size) ?? 0))[0]; put({name: partName(p), part: p, joint: small?.joint ?? 'bw', branch: true}); } else if (p.kind === 'cap') put({name: partName(p), part: p, joint: j, legs: 1}); }
+  for (const n of iso.nodes) { const p = n.part, j = touch.get(n.id)![0]?.joint ?? 'bw'; if (p.kind === 'valve') put({name: partName({...p, ends: 'bw'}).split(',')[0], part: {...p, ends: 'bw', table: undefined}, joint: 'bw'}); else if (p.kind === 'flange' || p.kind === 'reducer' || p.kind === 'union') { const r = touch.get(n.id)![0], end = (id?: string) => iso.nodes.find(x => x.id === id)?.at ?? [0, 0, 0], a = end(r?.a), b = end(r?.b), lost = p.kind === 'reducer' && p.shape === 'ecc' && (!p.flat ? NOT_PICKED : upAndDown([b[0] - a[0], b[1] - a[1], b[2] - a[2]]) ? NOT_SHOWN : ''); put(lost ? {name: lost, part: {kind: 'reducer', shape: 'ecc'}, joint: j} : {name: partName(p), part: p, joint: j}); } else if (p.kind === 'outlet') { const all = touch.get(n.id)!, small = [...all].sort((a, b) => (calc.parseLen(a.size) ?? 0) - (calc.parseLen(b.size) ?? 0))[0]; put({name: partName(p), part: p, joint: small?.joint ?? 'bw', branch: true}); } else if (p.kind === 'cap') put({name: partName(p), part: p, joint: j, legs: 1}); }
   if (iso.runs.some(r => r.broken)) put({name: 'Pipe broken, drawn short', part: {kind: 'auto'}, joint: 'bw', broken: true});
   const prims: Prim[] = [], cols = Math.max(2, Math.floor(width / 108)), cw = width / cols, rh = 25, cells = list.length + (ortho ? 3 : 0); if (!cells) return null;
   const words = (i: number, s: string) => { const x = (i % cols) * cw + 50, y = Math.floor(i / cols) * rh + 14, f = fold(s, cw - 54, 7); f.slice(0, 3).forEach((t, j) => prims.push(txt(x, y + 2.5 + (j - (Math.min(3, f.length) - 1) / 2) * 7.6, t, 7))); };

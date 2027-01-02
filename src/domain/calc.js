@@ -41,14 +41,16 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const VULGAR = { '½': '1/2', '¼': '1/4', '¾': '3/4', '⅛': '1/8', '⅜': '3/8', '⅝': '5/8', '⅞': '7/8' };
 
+/** The fractions on a tape. Anything else, such as 1/23, is a slip of the thumb. */
+const TAPE = ['2', '4', '8', '16', '32', '64'];
 /** "12" "12.5" "3/8" "1-3/8" "1 3/8" -> number, else null. No sign. */
 function parseMixed(s) {
   let m;
   if (/^(\d+\.?\d*|\.\d+)$/.test(s)) return parseFloat(s);
-  if ((m = /^(\d+)\s*\/\s*(\d+)$/.exec(s))) return +m[2] ? +m[1] / +m[2] : null;
+  // A fraction has to be under 1: 11/2 is 1/2 or 1-1/2 with a slip in it, never 5-1/2.
+  if ((m = /^(\d+)\s*\/\s*(\d+)$/.exec(s))) return TAPE.includes(m[2]) && +m[1] < +m[2] ? +m[1] / +m[2] : null;
   if ((m = /^(\d+)(?:\s*-\s*|\s+)(\d+)\s*\/\s*(\d+)$/.exec(s))) {
-    // "1-11/8" is a typo, not a length: after a whole number the fraction must be under 1.
-    return +m[3] && +m[2] < +m[3] ? +m[1] + +m[2] / +m[3] : null;
+    return TAPE.includes(m[3]) && +m[2] < +m[3] ? +m[1] + +m[2] / +m[3] : null;
   }
   return null;
 }
@@ -60,7 +62,8 @@ export function parseLen(str) {
   let s = str.trim().toLowerCase()
     .replace(/[½¼¾⅛⅜⅝⅞]/g, (c) => ` ${VULGAR[c]}`)
     .replace(/[‐‑‒–—−]/g, '-').replace(/⁄/g, '/')
-    .replace(/[’‘′`]/g, "'").replace(/[”“″]/g, '"').replace(/''/g, '"')
+    .replace(/[’‘′`]/g, "'").replace(/[”“″]/g, '"')
+    .replace(/^([^']*'[^']*[^'\s])''$/, '$1"')   // two strokes are inches only after a feet mark: 3'' alone may be 3' tapped twice
     .replace(/\s+/g, ' ').trim();
   let sign = 1;
   if (s.startsWith('-')) { sign = -1; s = s.slice(1).trim(); }
@@ -74,6 +77,7 @@ export function parseLen(str) {
   let feet = 0;
   const q = s.indexOf("'");
   if (q >= 0) {
+    if (s.slice(0, q).includes('/')) return null;   // 1/23' 6 is 1/2 and 3' 6 run together
     feet = parseMixed(s.slice(0, q).trim());
     if (feet === null) return null;
     s = s.slice(q + 1).trim();
@@ -82,7 +86,7 @@ export function parseLen(str) {
   }
   if (s.endsWith('"')) s = s.slice(0, -1).trim();
   const inches = parseMixed(s);
-  return inches === null ? null : done(feet * 12 + inches);
+  return inches === null || (q >= 0 && inches >= 12) ? null : done(feet * 12 + inches);   // 3'66 is 3'6 tapped twice
 }
 
 /** Nearest 1/den, whole count so carries (15.99 -> 16) happen before anything is printed. Halves round up in size. */

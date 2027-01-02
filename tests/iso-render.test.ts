@@ -1,10 +1,11 @@
 import {describe, expect, it} from 'vitest';
 import type {Iso, Prim, Scene, Sketch, TitleBlock, V3} from '../src/domain/iso/types';
 import {AXES, depth, DIAGONALS, hit, snap, STEP, toScreen, type Plane} from '../src/domain/iso/project';
-import {boxesTouch, lineTouches, Placer, readAngle, renderIso, renderSketch, textBox, textWidth} from '../src/domain/iso/render';
+import {boxesTouch, lineTouches, NOT_PICKED, NOT_SHOWN, Placer, readAngle, renderIso, renderSketch, textBox, textWidth} from '../src/domain/iso/render';
 import {renderOrtho} from '../src/domain/iso/ortho';
-import {fileName, FOOTER, sheets, toPdf, toSvg, winAnsi, withDpi} from '../src/domain/iso/output';
+import {fileName, FOOTER, makeSheets, sheets, toPdf, toSvg, winAnsi, withDpi} from '../src/domain/iso/output';
 import {work} from '../src/domain/iso/engine';
+import {moveNode} from '../src/domain/iso/edit';
 import {crossSample, lineSample, maker, SAMPLES, scaleSample} from './iso-render-samples';
 
 const texts = (s: Scene) => s.prims.filter((p): p is Extract<Prim, {t: 'text'}> => p.t === 'text'), says = (s: Scene) => texts(s).map(t => t.s);
@@ -30,6 +31,16 @@ describe('projection', () => {
     expect(hit(two, toScreen([0, 0, 0]), 10)).toMatchObject({kind: 'run', id: 'r2'});
   });
 });
+describe('tapping', () => {
+  const at = (v: V3, dx = 0, dy = 0): [number, number] => { const p = toScreen(v); return [p[0] + dx, p[1] + dy]; };
+  it('picks a short run when the tap is nearer its middle than its ends, and its ends near the ends', () => {
+    const {iso, run} = maker('short'); run([0, 0, 0], [1, 0, 0]); run([1, 0, 0], [1, 3, 0]); const reach = 80; // the whole drawing on the screen: a finger covers more than the run
+    for (const k of [0.3, 0.5, 0.7]) expect(hit(iso, at([k, 0, 0], 2, 3), reach)).toMatchObject({kind: 'run', id: 'r1'});
+    expect(hit(iso, at([0, 0, 0], -2, 1), reach)).toMatchObject({kind: 'node', id: 'n1'}); expect(hit(iso, at([1, 0, 0], 3, 2), reach)).toMatchObject({kind: 'node', id: 'n2'});
+  });
+  it('finds only points when asked, for moving them', () => { const {iso, run} = maker('m'); run([0, 0, 0], [1, 0, 0]); expect(hit(iso, at([0.4, 0, 0]), 40, 'node')).toMatchObject({kind: 'node', id: 'n1'}); expect(hit(iso, at([9, 0, 0]), 40, 'node')).toBeNull(); });
+  it('does not let a run take a tap meant for another point', () => { const {iso, run, node} = maker('o'); run([0, 0, 0], [4, 0, 0]); node([2, 1, 0], {kind: 'open'}); expect(hit(iso, at([2, 1, 0], 1, 1), 60)).toMatchObject({kind: 'node', id: 'n3'}); });
+});
 
 /** Words must be clear of steel and of each other. A label's own pointer may touch its circle, nothing else. */
 function clashes(s: Scene): string[] {
@@ -38,7 +49,7 @@ function clashes(s: Scene): string[] {
     for (const p of s.prims) {
       if (p.t === 'line' && p.ink === 'pipe' && lineTouches(A, p.a, p.b, p.w / 2)) out.push(`"${a.s}" on pipe`);
       if (p.t === 'circle' && p.ink !== 'dim' && p.r > 2 && lineTouches(A, p.c, p.c, p.r)) out.push(`"${a.s}" on a symbol`);
-      if (p.t === 'poly' && p.ink === 'pipe') for (let j = 1; j < p.pts.length; j++) if (lineTouches(A, p.pts[j - 1], p.pts[j], 1)) { out.push(`"${a.s}" on a symbol`); break; }
+      if (p.t === 'poly' && p.ink === 'pipe') for (let j = 1; j < p.pts.length; j++) if (lineTouches(A, p.pts[j - 1], p.pts[j], (p.w ?? 1) / 2)) { out.push(`"${a.s}" on a symbol`); break; }
     } });
   return out;
 }
@@ -82,6 +93,54 @@ describe('isometric', () => {
   it('survives an empty drawing and a single point', () => { const {iso, node} = maker('e'); for (const f of [() => renderIso(iso, work(iso)), () => renderOrtho(iso, work(iso), 'plan')]) expect(Number.isFinite(f().box.w)).toBe(true); node([0, 0, 0]); expect(Number.isFinite(renderIso(iso, work(iso)).box.w)).toBe(true); });
 });
 
+describe('eccentric reducers', () => {
+  const ecc = (to: V3, flat?: 'top' | 'bottom') => { const {iso, run, node} = maker('e'); iso.gaps.bw = '1/8'; run([0, 0, 0], to, '4', 'bw', '3\' 0'); node(to, {kind: 'reducer', shape: 'ecc', ...(flat ? {flat} : {})}); run(to, to.map(v => v * 2) as V3, '2', 'bw', '2\' 0'); return iso; };
+  const body = (s: Scene) => s.prims.filter((p): p is Extract<Prim, {t: 'poly'}> => p.t === 'poly' && p.id === 'n2' && p.fill === 'paper')[0].pts, side = (p: [number, number][], i: number) => Math.hypot(p[i][0] - p[(i + 1) % 4][0], p[i][1] - p[(i + 1) % 4][1]);
+  it('never draws a flat side nobody picked, on screen, in the views, in the PDF or in the key', () => {
+    const iso = ecc([3, 0, 0]), w = work(iso); for (const s of [renderIso(iso, w), renderOrtho(iso, w, 'plan'), renderOrtho(iso, w, 'front')]) { expect(says(s)).toContain(NOT_PICKED); expect(says(s).join()).not.toMatch(/FOT|FOB/); const p = body(s); expect(side(p, 0)).toBeCloseTo(side(p, 2)); expect(side(p, 1)).toBeCloseTo(side(p, 3)); }
+    expect(says(renderOrtho(iso, w, 'side'))).toContain(NOT_PICKED); const sheet = sheets(iso, w)[0], key = sheet.prims.filter(p => p.t === 'text' && !p.id).map(p => p.t === 'text' && p.s).join(' '); expect(key).toContain(NOT_PICKED); expect(says(sheet)).toContain(NOT_PICKED); expect(key).not.toContain('flat side up');
+  });
+  it('draws the picked side flat, also on a slope, and says so when up or down means nothing', () => {
+    for (const flat of ['top', 'bottom'] as const) for (const to of [[3, 0, 0], [0, 3, 0], [0, 3, 3], [3, 0, 3], [3, 3, 3]] as V3[]) { const iso = ecc(to, flat), s = renderIso(iso, null), p = body(s), c = toScreen(to); expect(says(s).join()).toContain(flat === 'top' ? 'FOT' : 'FOB');
+      // the two corners on the flat side lie the same way from the pipe as up (or down) does, square to the pipe
+      const L = Math.hypot(...to), z = to[2] / L, up = toScreen([-z * to[0] / L, -z * to[1] / L, 1 - z * z]), u = toScreen(to), turn = (q: number[]) => Math.sign(u[0] * q[1] - u[1] * q[0]), off = p.map(q => Math.abs((q[0] - c[0]) * u[1] - (q[1] - c[1]) * u[0]) / Math.hypot(...u)), big = Math.max(...off);
+      expect(off.filter(x => x > big - 0.01)).toHaveLength(3); const small = off.findIndex(x => x < big - 0.01); expect(turn([p[small][0] - c[0], p[small][1] - c[1]]) * turn(up), `${to} ${flat}`).toBe(flat === 'top' ? -1 : 1); }
+    const up = ecc([0, 0, 3], 'top'), s = sheets(up, work(up), {views: ['iso', 'front']}); for (const p of s) { expect(says(p)).toContain(NOT_SHOWN); expect(says(p).join(' ')).not.toMatch(/FOT|flat side up/); }
+  });
+  it('shows the weld and the reducer the engine counts where nothing was picked', () => {
+    const {iso, run} = maker('a'); run([0, 0, 0], [3, 0, 0]); run([3, 0, 0], [6, 0, 0]); run([6, 0, 0], [9, 0, 0], '2'); const s = renderIso(iso, work(iso)); expect(s.prims.filter(p => p.id === 'n2' && p.t === 'circle')).toHaveLength(1); expect(says(s)).toContain('4" × 2" CONC');
+  });
+});
+
+/** A line that turns in every direction, with valves and flanges along it. */
+function longLine(n: number): Iso {
+  const {iso, run, node} = maker('Long'); iso.gaps = {bw: '1/8', sw: '', gasket: '1/16'}; let p: V3 = [0, 0, 0];
+  for (let i = 0; i < n; i++) { const d = ([[2, 0, 0], [2, 0, 0], [0, 2, 0], [0, 0, 2], [0, 2, 0], [2, 0, 0], [0, 0, -2], [2, 0, 0]] as V3[])[i % 8], q = p.map((v, j) => v + d[j]) as V3; run(p, q, '4', 'bw', '4\' 3-1/2'); if (i % 8 === 1) node(p, {kind: 'valve', valve: 'globe', ends: 'flanged', cls: '300', length: '14'}, `HV-${i}`); p = q; }
+  return iso;
+}
+describe('long lines', () => {
+  const north = (s: Scene) => { const l = s.prims.find(p => p.id === 'north' && p.t === 'line') as Extract<Prim, {t: 'line'}>, h = s.prims.find(p => p.id === 'north' && p.t === 'poly') as Extract<Prim, {t: 'poly'}>; return Math.hypot(h.pts[0][0] - l.a[0], h.pts[0][1] - l.a[1]); };
+  it('keeps words, symbols and the north arrow readable on paper at 15, 30 and 60 pieces', async () => {
+    for (const n of [15, 30, 60]) { const iso = longLine(n), s = await makeSheets(iso, work(iso), {}, async () => {}), p = s.pages[0], own = texts(p).filter(t => t.id && t.id !== 'north' && t.s !== 'S');
+      expect(Math.min(...own.map(t => t.size)), `${n}`).toBeGreaterThanOrEqual(7); expect(north(p)).toBeGreaterThan(18); expect(Math.min(...texts(p).map(t => t.size))).toBeGreaterThanOrEqual(7); expect(clashes({...p, prims: p.prims.filter(q => q.id)})).toEqual([]);
+      const dots = p.prims.filter((q): q is Extract<Prim, {t: 'circle'}> => q.t === 'circle' && !!q.id && q.fill === 'pipe' && q.r > 1); expect(Math.min(...dots.map(q => q.r)) * 2).toBeGreaterThan(2.4); expect(s.clear).toBe(true); }
+  });
+  it('goes to bigger paper by itself and says why, but never against what was asked', async () => {
+    const at = async (n: number, page?: 'letter') => { const iso = longLine(n); return makeSheets(iso, work(iso), {page}); };
+    expect(await at(10)).toMatchObject({page: 'letter', clear: true, why: 'This is set up for 8-1/2 × 11 paper.'}); const big = await at(100); expect(big.page).toBe('tabloid'); expect(big.pages[0].box).toMatchObject({w: 1224, h: 792}); expect(big.why).toContain('11 × 17'); expect(big.why).toContain('too small to read');
+    const held = await at(100, 'letter'); expect(held.page).toBe('letter'); expect(held.clear).toBe(false); expect(held.why).toContain('Use 11 × 17'); const iso = longLine(100); expect(sheets(iso, work(iso))[0]).toEqual(big.pages[0]);
+  });
+  it('lets go of the screen between steps and is quick at 300 pieces', async () => {
+    const iso = longLine(300), w = work(iso); let n = 0, last = performance.now(), worst = 0; const t = last; const s = await makeSheets(iso, w, {views: ['iso', 'plan', 'front', 'side'], lists: true}, async () => { const x = performance.now(); worst = Math.max(worst, x - last); last = x; n++; });
+    expect(s.pages.length).toBeGreaterThan(4); expect(n).toBeGreaterThanOrEqual(4); expect(performance.now() - t).toBeLessThan(6000); expect(worst).toBeLessThan(2000); // about 1.5 s and 0.3 s on the machine it was written on
+  }, 20000);
+  it('moves a point without moving the other labels, without overlaps, and quickly', () => {
+    const iso = longLine(100), first = renderIso(iso, work(iso)); expect(clashes(first)).toEqual([]); expect(renderIso(iso, work(iso), {hold: first}).prims).toEqual(first.prims);
+    let last = first; const times: number[] = []; for (const z of [1, 2, 3]) { const m = moveNode(iso, 'n51', iso.nodes[50].at.map((v, i) => i === 2 ? v + z : v) as V3).iso, w = work(m), t = performance.now(); last = renderIso(m, w, {hold: last}); times.push(performance.now() - t); expect(clashes(last)).toEqual([]); }
+    const where = (s: Scene) => new Map(texts(s).filter(t => t.id === 'r5' || t.id === 'r90').map(t => [t.id + t.s, t.at])); expect(where(last)).toEqual(where(first)); expect(Math.min(...times)).toBeLessThan(50);
+  });
+});
+
 describe('plan, front and side', () => {
   it('is to scale only when every position is known', () => {
     const iso = scaleSample(), s = renderOrtho(iso, work(iso), 'plan'); expect(s.perInch).toBeGreaterThan(0); expect(says(s)).toContain('Drawn to scale');
@@ -116,6 +175,16 @@ describe('files', () => {
     const {iso, run} = maker('long'); iso.title.job = 'A very long job name that will not fit in its box whatever happens '.repeat(3); iso.title.notes = 'word '.repeat(900); for (let i = 0; i < 60; i++) run([i, 0, 0], [i + 1, 0, 0], '2', 'bw', '2\' 0');
     for (const page of ['letter', 'tabloid'] as const) { const ps = sheets(iso, work(iso), {page, lists: true}); expect(ps.length).toBeGreaterThan(3); for (const p of ps) for (const t of texts(p)) { const b = textBox(t); expect(b.c[0] - b.hw * Math.abs(Math.cos((t.angle ?? 0) * Math.PI / 180))).toBeGreaterThan(20); expect(b.c[0] + b.hw * Math.abs(Math.cos((t.angle ?? 0) * Math.PI / 180))).toBeLessThan(p.box.w - 20); expect(b.c[1]).toBeLessThan(p.box.h - 15); }
       const marks = new Set(ps.slice(1).flatMap(says)); for (let i = 1; i <= 60; i++) expect(marks.has(String(i))).toBe(true); expect(ps.flatMap(says).filter(s => s.startsWith('word')).join(' ').split(' ').length).toBeGreaterThanOrEqual(900); }
+  });
+  it('says where each kind of length stops, only for kinds on the drawing', () => {
+    const {iso, run, node} = maker('k'), at = (i: number): V3 => [i * 2, 0, 0], kinds: [string, () => void][] = [['At a reducer the length goes to the middle of the fitting.', () => node(at(1), {kind: 'reducer', shape: 'conc'})], ['At a union the length goes to the middle of the fitting.', () => node(at(1), {kind: 'union'})], ['At a coupling the length goes to the middle of the fitting.', () => { node(at(1), {kind: 'joint'}); iso.runs.forEach(r => { r.joint = 'sw'; }); }],
+      ['At bolted flanges the length goes to the middle of the gasket.', () => node(at(1), {kind: 'flange', cls: '300', pair: true})], ['At a single flange the length goes to the gasket face.', () => node(at(2), {kind: 'flange', cls: '300', pair: false})], ['At a cap the length goes to its outside end.', () => node(at(2), {kind: 'cap'})]];
+    run(at(0), at(1)); run(at(1), at(2)); const lines = () => says(sheets(iso, work(iso))[0]).filter(s => s.startsWith('At ')); expect(lines()).toEqual([]);
+    for (const [line, set] of kinds) { iso.nodes.forEach(n => { n.part = {kind: 'auto'}; }); iso.runs.forEach(r => { r.joint = 'bw'; }); set(); expect(lines()).toEqual([line]); }
+  });
+  it('gives millimetres beside the inches in the cut list, and a unit on every gap and valve length', () => {
+    const {iso, run, node} = maker('mm'); iso.gaps = {bw: '1/8', sw: '1.5 mm', gasket: '1/16'}; run([0, 0, 0], [3, 0, 0], '4', 'bw', '3\' 2-1/4'); run([3, 0, 0], [6, 0, 0], '4', 'bw', '610 mm'); node([3, 0, 0], {kind: 'valve', valve: 'globe', ends: 'bw', length: '14'});
+    const w = work(iso), ps = sheets(iso, w, {lists: true}), s = ps.flatMap(says); for (const x of ['3\' 2-1/4"', '972 mm', '610 mm', '2\'-0"', `${Math.round(w.pieces[0].cut! * 25.4)} mm`, `${Math.round(w.pieces[1].cut! * 25.4)} mm`, 'Root gap: 1/8"', 'Socket gap: 1.5 mm', 'Gasket thickness: 1/16"']) expect(s).toContain(x); expect(s.join(' ')).toContain('14" (356 mm), weld end to weld end');
   });
   it('prints to a standard scale when it can', () => { const iso = scaleSample(), p = sheets(iso, work(iso), {views: ['plan']})[0]; expect(says(p).some(s => /= 1'-0"$/.test(s))).toBe(true); });
   it('encodes what the PDF font has and spells out what it has not', () => { const s = (x: string) => String.fromCharCode(...winAnsi(x)); expect(s('½°×Ø')).toBe('\xbd\xb0\xd7\xd8'); expect(s('3″ 1⅜ – ok')).toBe('3" 1-3/8 \x96 ok'); expect(s('Ł日')).toMatch(/¤$/); });

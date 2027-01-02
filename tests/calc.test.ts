@@ -37,6 +37,12 @@ test('parseLen reads the ways a fitter types it', () => {
     assert.equal(C.parseLen(s), null, String(s));
 });
 
+test('parseLen refuses what a double tap makes, and never guesses', () => {
+  for (const s of ["1/23' 6", '1/21/2', "3''6", "1/2 3'", '3/4/8', "3'6 1/2 1/2", "3''", "3'' 6", "1/2'", "3 1/2' 4", '½\' 4', '11/2', '33/4', '4/4', '1/22', '1/3', '1/02', '1/164', '1/88', '1 1/22', '1 11/2', '1//2', '1--1/2', "3'--6", "3'66", "3'12", "3'6'", '6""', "3'6\"\"", "3'\"6", '3..5', '1..5', '12 inin', '12 mmmm', '3 ft ft 4', '--4', '1/2 1/2', "3'4'''", '1-1/2-', '1/2/'])
+    assert.equal(C.parseLen(s), null, s);
+  for (const [s, v] of [['63/64', 63 / 64], ['31/32', 31 / 32], ["3'11 15/16", 47.9375], ["3.5'", 42], ["12'-0\"", 144], ["3' 4''", 40], ["3'4 1/2''", 40.5], ['11 1/2', 11.5], ['12.', 12]] as [string, number][]) assert.equal(C.parseLen(s), v, s);
+});
+
 test('print then read gives the same length, every 1/16 from 0 to 10 ft', () => {
   for (let i = 0; i <= 1920; i++) {
     assert.equal(C.parseLen(C.fmtFrac(i / 16)), i / 16);

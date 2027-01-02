@@ -5,12 +5,12 @@
  *   side  = looking west, north on the right, up at the top (the view from the right-hand end of the front view)
  * When every point has a true position the view is to scale. Otherwise it is laid out in grid steps and says "Not to scale".
  */
-import type {Iso, Node, Prim, Scene, V3, Worked} from './types';
+import type {Iso, Node, Prim, V3, Worked} from './types';
 import {STEP} from './project';
-import {bounds, draft, northAxis, TEXT, type RenderOpts, type View} from './render';
+import {bounds, draft, northAxis, TEXT, type Drawn, type RenderOpts, type View} from './render';
 
 export type OrthoView = 'plan' | 'front' | 'side';
-export type OrthoScene = Scene & {/** drawing units to one real inch. Only set when the view is to scale */ perInch?: number};
+export type OrthoScene = Drawn & {/** drawing units to one real inch. Only set when the view is to scale */ perInch?: number};
 export const VIEW_NAMES: Record<OrthoView, {name: string; from: string}> = {
   plan: {name: 'PLAN', from: 'Looking down, north at top'}, front: {name: 'FRONT VIEW', from: 'Looking north'}, side: {name: 'SIDE VIEW', from: 'Looking west'},
 };
@@ -32,7 +32,7 @@ export function renderOrtho(iso: Iso, worked: Worked | null, which: OrthoView, o
   const s = draft(iso, worked, view, o), size = o.text ?? TEXT, cx = s.box.x + s.box.w / 2, y = s.box.y + s.box.h + size, v = VIEW_NAMES[which];
   const word = (t: string, i: number, k: number, bold?: boolean): Prim => ({t: 'text', at: [cx, y + i * size * 1.35], s: t, size: size * k, ink: 'text', anchor: 'middle', bold, id: 'title'});
   const title = [word(v.name, 0, 1.15, true), word(v.from, 1, 1), word(real ? 'Drawn to scale' : 'Not to scale', 2, 1)], t = bounds(title), x0 = Math.min(s.box.x, t.x - 8), x1 = Math.max(s.box.x + s.box.w, t.x + t.w + 8);
-  return {prims: [...s.prims, ...title], box: {x: x0, y: s.box.y, w: x1 - x0, h: t.y + t.h + 8 - s.box.y}, ...(real ? {perInch: f * STEP} : {})};
+  return {...s, prims: [...s.prims, ...title], box: {x: x0, y: s.box.y, w: x1 - x0, h: t.y + t.h + 8 - s.box.y}, ...(real ? {perInch: f * STEP} : {})};
 }
 
 /** Notes sit on grid points. In a view to scale they follow the pipe or the point they were put on. */

@@ -2,12 +2,15 @@
  * The changes a person can make to a pipe drawing. Pure: the drawing passed in is never altered, a new one comes back.
  * A change that cannot be made returns the very same drawing with the reason in `said`, so it is never an undo step.
  */
+import {calc} from '../engine';
 import {PIPE, SIZES} from '../../data/tables';
 import {armsAt, between, branchAt, partName} from './engine';
 import type {Drawing, Iso, Node, Part, Run, Sketch, TitleBlock, V3} from './types';
 
 /** `said` is for the person: what else happened, or why nothing did. */
-export type Edit = {iso: Iso; said: string[]; /** the run or point made, or the one left after joining */ run?: string; node?: string};
+export type Edit = {iso: Iso; said: string[]; /** the run or point made, or the one left after joining */ run?: string; node?: string; /** a measured run became two. Both are blank until `setSplit` is called */ split?: Split; /** the second one, when new pipe joins two measured runs */ alsoSplit?: Split};
+/** What was typed for the whole run, its two parts in order, and the point between them. */
+export type Split = {total: string; runs: [string, string]; node: string};
 export type RunSpec = Pick<Run, 'size' | 'sch' | 'joint'> & Partial<Pick<Run, 'length' | 'weld' | 'broken' | 'direct'>>;
 const no = (iso: Iso, why: string): Edit => ({iso, said: [why]});
 const same = (a: V3, b: V3) => a.every((v, i) => v === b[i]);
@@ -29,10 +32,10 @@ function rename(iso: Iso, nodeId: string, from: string, to: string | null): Iso 
   const {takes: _, ...bare} = p; return {...iso, nodes: iso.nodes.map(x => x === n ? {...x, part: (Object.keys(takes).length ? {...bare, takes} : bare) as Part} : x)};
 }
 /** Puts a point in a run. The first part keeps the name and place of the run, so cut marks before it do not change. */
-function split(iso: Iso, run: Run, at: V3, part: Part): {iso: Iso; node: string; said: string[]} {
+function split(iso: Iso, run: Run, at: V3, part: Part): {iso: Iso; node: string; said: string[]; split?: Split} {
   const node: Node = {id: fresh(iso.nodes, 'n'), at, part}, second: Run = {...run, id: fresh(iso.runs, 'r'), a: node.id, length: ''};
   const now = rename(iso, run.b, run.id, second.id); // the far end of the run is now the second part
-  return {node: node.id, said: [...(run.length.trim() ? [CLEARED] : []), ...(run.direct ? ['Both parts are still marked fitting to fitting, no pipe.'] : [])], iso: {...now, nodes: [...now.nodes, node], runs: [...iso.runs.map(r => r.id === run.id ? {...r, b: node.id, length: ''} : r), second]}};
+  return {node: node.id, ...(run.length.trim() && !run.direct ? {split: {total: run.length, runs: [run.id, second.id], node: node.id}} : {}), said: [...(run.length.trim() ? [CLEARED] : []), ...(run.direct ? ['Both parts are still marked fitting to fitting, no pipe.'] : [])], iso: {...now, nodes: [...now.nodes, node], runs: [...iso.runs.map(r => r.id === run.id ? {...r, b: node.id, length: ''} : r), second]}};
 }
 /** Draws pipe between two places. Joins a point already there, and splits a run when an end lands on the middle of it. */
 export function addRun(iso: Iso, from: string | V3, to: string | V3, spec: RunSpec): Edit {
@@ -41,13 +44,13 @@ export function addRun(iso: Iso, from: string | V3, to: string | V3, spec: RunSp
   const dir = b.map((v, i) => v - a[i]) as V3, twin = iso.runs.some(r => { const p = pos(iso, r.a), q = pos(iso, r.b); if (!p || !q) return false; if ((same(p, a) && same(q, b)) || (same(p, b) && same(q, a))) return true;
     const d = q.map((v, i) => v - p[i]), flat = [[0, 1], [1, 2], [0, 2]].every(([i, j]) => d[i] * dir[j] === d[j] * dir[i]); return flat && (between(p, a, b) || between(q, a, b) || between(a, p, q) || between(b, p, q)); });
   if (twin) return no(iso, 'There is already pipe along there.');
-  let now = iso; const said: string[] = [];
+  let now = iso; const said: string[] = [], cut: Split[] = [];
   const end = (x: string | V3, p: V3): string => { const n = typeof x === 'string' ? now.nodes.find(k => k.id === x)! : nodeAt(now, p);
     if (n) { if (n.part.kind === 'open' && armsAt(now, n.id).length) { now = {...now, nodes: now.nodes.map(k => k.id === n.id ? {...k, part: {kind: 'auto'}} : k)}; said.push('The open end there is now joined, so the fitting is worked out from the pipe.'); } return n.id; }
-    const r = onRun(now, p); if (r) { const s = split(now, r, p, {kind: 'auto'}); now = s.iso; for (const w of s.said) if (!said.includes(w)) said.push(w); return s.node; }
+    const r = onRun(now, p); if (r) { const s = split(now, r, p, {kind: 'auto'}); now = s.iso; if (s.split) cut.push(s.split); for (const w of s.said) if (!said.includes(w)) said.push(w); return s.node; }
     const made: Node = {id: fresh(now.nodes, 'n'), at: p, part: {kind: 'auto'}}; now = {...now, nodes: [...now.nodes, made]}; return made.id; };
   const A = end(from, a), B = end(to, b), run: Run = {length: '', ...spec, id: fresh(now.runs, 'r'), a: A, b: B};
-  return {iso: {...now, runs: [...now.runs, run]}, said, run: run.id, node: B};
+  return {iso: {...now, runs: [...now.runs, run]}, said, run: run.id, node: B, ...(cut[0] ? {split: cut[0]} : {}), ...(cut[1] ? {alsoSplit: cut[1]} : {})};
 }
 /** Typed lengths stay: they are what was measured, whatever the drawing looks like. */
 export function moveNode(iso: Iso, id: string, to: V3): Edit {
@@ -80,7 +83,15 @@ export function insertPart(iso: Iso, runId: string, part: Part, at?: V3): Edit {
   if (part.kind === 'cap' || part.kind === 'open' || part.kind === 'equipment' || part.kind === 'outlet' || (part.kind === 'flange' && !part.pair) || (part.kind === 'valve' && part.valve === 'angle')) return no(iso, `${partName(part)} does not go in the middle of a straight run. Put it on a point.`);
   const d = b.map((v, i) => v - a[i]), steps = d.reduce((g, v) => { let x = g, y = Math.abs(v); while (y) [x, y] = [y, x % y]; return x; }, 0), k = Math.floor(steps / 2), spot = at ? grid(at) : a.map((v, i) => v + d[i] / (steps || 1) * k) as V3;
   if (!at && steps < 2) return no(iso, 'This run is drawn too short to put anything in it. Move one end to make it longer, then add it.'); if (!between(spot, a, b)) return no(iso, 'That spot is not on the run.'); if (nodeAt(iso, spot)) return no(iso, 'There is already a point there.');
-  const s = split(iso, run, spot, part); return {iso: s.iso, node: s.node, run: run.id, said: [...s.said, ...(part.kind === 'reducer' ? ['Now set the pipe size on one side of the reducer.'] : [])]};
+  const s = split(iso, run, spot, part); return {iso: s.iso, node: s.node, run: run.id, ...(s.split ? {split: s.split} : {}), said: [...s.said, ...(part.kind === 'reducer' ? ['Now set the pipe size on one side of the reducer.'] : [])]};
+}
+/** Sets both parts of a run that was split, from its old total and the one distance typed. `of` is the part that was measured, the first if not given. The other part is what is left. */
+export function setSplit(iso: Iso, s: Split, distance: string, of: string = s.runs[0]): Edit {
+  const [p, q] = s.runs.map(id => iso.runs.find(r => r.id === id)); if (!p || !q || !s.runs.includes(of) || ![p, q].every(r => r.a === s.node || r.b === s.node)) return no(iso, 'Those two runs have changed since. Enter a length for each.');
+  const typed = distance.trim(), all = calc.parseLen(s.total), d = calc.parseLen(typed); if (all == null || all <= 0) return no(iso, `Could not read "${s.total.trim()}" as the whole length. Enter a length for each part.`); if (d == null) return no(iso, `Could not read "${typed}" as a length. Type it again.`);
+  if (d <= 0 || all - d < 1e-6) return no(iso, `The distance has to be more than zero and less than the whole length, ${s.total.trim()}.`);
+  const left = all - d, parts = left * 64, rest = /m$/i.test(s.total.trim()) ? `${+(left * 25.4).toFixed(4)} mm` : Math.abs(parts - Math.round(parts)) > 1e-6 ? `${+left.toFixed(4)}` : left < 12 ? calc.fmtFrac(left, 64) : calc.fmtFtIn(left, 64);
+  return {iso: {...iso, runs: iso.runs.map(r => r !== p && r !== q ? r : {...r, length: r.id === of ? typed : rest})}, said: [], run: p.id, node: s.node};
 }
 /** Undefined takes an optional value away. Nothing changed gives back the same drawing. */
 function patched<T extends {id: string}>(list: T[], id: string, patch: Partial<T>): T[] { const o = list.find(x => x.id === id); if (!o) return list; const n = {...o, ...patch}; for (const k of Object.keys(n) as (keyof T)[]) if (n[k] === undefined) delete n[k]; return JSON.stringify(n) === JSON.stringify(o) ? list : list.map(x => x === o ? n : x); }

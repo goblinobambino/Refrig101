@@ -18,7 +18,7 @@
  */
 import {calc, isRefusal} from '../engine';
 import {FITTINGS, SETS, SIZES, fittingTitle, pipeOf, tableEntryId, type Fitting} from '../../data/tables';
-import {GAP_PRESET, JOINT_OF, MAKEUP, TEE_WARNING, cautions, cutFor, isTee, lineTakeoff, takeoffs, threadedTake, type Takeoff} from '../calculators';
+import {GAP_PRESET, JOINT_OF, MAKEUP, TEE_WARNING, askMm, cautions, cutFor, isTee, lineTakeoff, takeoffs, threadedTake, type Takeoff} from '../calculators';
 import type {Direct, Fitted, Iso, Item, Joint, Node, Part, Piece, Problem, Run, V3, ValveType, Worked} from './types';
 
 type ValvePart = Extract<Part, {kind: 'valve'}>;
@@ -148,7 +148,7 @@ function decide(iso: Iso, node: Node, s: Given): Found {
     for (const h of [h1, h2]) ends.set(key(h.run), {take: 0, pipeOnly: 'The pipe runs straight through the branch outlet here, so it is pipe.'}); assume(stub ? 'stub' : 'olet');
     const row = `${h1.size}x${br.size}`, label = outletTakeLabel(part.style, br.joint), v = typed(part.take, 'the outlet takeoff', 'more than zero', `Enter the takeoff of the ${low(plain)}: ${label}. It is not in the tables.`);
     items.push(weldItem('Branch weld', br.size, br.run.weld, [br.run.id], id)); if (!stub) { items.push({kind: 'fitting', name: OUTLET[br.joint], size: row, qty: 1, unit: 'each', nodes: [id]}); weld([br]); }
-    const low_ = 'v' in v && !stub && v.v <= od(h1.size) / 2 ? `The outlet takeoff of ${calc.fmtFrac(v.v)} does not reach the outside of the ${h1.size}" pipe. Measure it from the centreline: ${label}.` : undefined, e: End = 'why' in v ? lack(v.why) : low_ ? lack(low_) : stub ? {take: v.v} : br.joint === 'thd' ? ended(br, threadedTake(v.v, br.size), '', s) : welded(br, v.v, s);
+    const low_ = 'v' in v && !stub && v.v <= od(h1.size) / 2 ? `The outlet takeoff of ${calc.fmtFrac(v.v)} does not reach the outside of the ${h1.size}" pipe. Measure it from the centreline: ${label}.` : undefined, e: End = 'why' in v ? lack(v.why) : low_ ? lack(low_) : stub ? {take: v.v, into: 0} : br.joint === 'thd' ? ended(br, threadedTake(v.v, br.size), '', s) : welded(br, v.v, s);
     if (stub) e.pipeOnly = 'The branch pipe itself is welded to the header here, so it is pipe.'; ends.set(key(br.run), warned(e, e.take == null ? [] : [`At the ${low(plain)} the takeoff is the one you typed, ${label}.`, stub && 'The branch end has to be coped to fit the header.']));
     const why = e.take == null ? e.why : undefined, gapOnly = why && [...s.asked.values()].includes(why); if (why && !gapOnly) stop(why); return found(who, {problem: gapOnly ? undefined : why}, {through: [h1.run.id, h2.run.id]}); }
 
@@ -163,10 +163,10 @@ function decide(iso: Iso, node: Node, s: Given): Found {
     const take = takeoffs(t, a.size).find(x => x.from === 'flange'); if (take) return warned(ended(a, take, '', s), said);
     return on(lack(({'fl-so': 'On a slip-on flange the pipe end is set back inside the face by the weld procedure, so the tables have no takeoff.', 'fl-sw': 'The depth of the socket in a socket weld flange is not in the tables, so there is no takeoff.'}[t.drawing] ?? 'The tables give the length of a threaded flange, not how far the pipe goes into it.') + ' Measure from the gasket face to the end of the pipe and type it.')); };
   /** The figure measured for this run. The old single figure is used only where just one kind of flange can need it. */
-  let oldUsed = false; const measured = (p: {table?: string; take?: string; takes?: Record<string, string>}, a: Arm): string | undefined => { const mine = p.takes?.[a.run.id]; if (mine?.trim()) return mine; if (!p.take?.trim()) return undefined;
-    const neck = (x: Arm) => p.table ? tableById(p.table)?.drawing === 'fl-wn' : x.joint === 'bw', need = arms.filter(x => !neck(x)), yes = arms.length === 1 || (!neck(a) && need.every(x => x.joint === a.joint)); if (yes) oldUsed = true; return yes ? p.take : undefined; };
-  const oldLeft = (p: {take?: string}) => { if (p.take?.trim() && !oldUsed) look('A measured flange takeoff is stored here, but not for which side, so it is not used. Enter it again for the side you measured.'); };
-  const studs = (sz: string, cls: '150' | '300', joints: number, odd?: string) => { const t = SETS.flanges.tables.find(x => x.id === `fl-bolts-${cls}`), r = t?.rows[sz], g = s.gasket, thick = 'v' in g ? calc.fmtFrac(g.v, 32) : null; if ('why' in g) s.asked.set('gasket', g.why);
+  let oldUsed = false, oldWanted = false; const measured = (p: {table?: string; take?: string; takes?: Record<string, string>}, a: Arm): string | undefined => { const mine = p.takes?.[a.run.id]; if (mine?.trim()) return mine; if (!p.take?.trim()) return undefined;
+    const neck = (x: Arm) => p.table ? tableById(p.table)?.drawing === 'fl-wn' : x.joint === 'bw', need = arms.filter(x => !neck(x)), yes = !neck(a) && need.every(x => x.joint === a.joint); oldWanted ||= need.length > 0; if (yes) oldUsed = true; return yes ? p.take : undefined; };
+  const oldLeft = (p: {take?: string}) => { if (p.take?.trim() && !oldUsed) look(oldWanted ? 'A measured flange takeoff is stored here, but not for which side, so it is not used. Enter it again for the side you measured.' : `The old measured flange takeoff stored here, ${p.take.trim()}, is ignored. A weld neck flange uses the figure in the table.`); };
+  const studs = (sz: string, cls: '150' | '300', joints: number, odd?: string) => { const t = SETS.flanges.tables.find(x => x.id === `fl-bolts-${cls}`), r = t?.rows[sz], g = s.gasket, thick = 'v' in g ? Math.abs(g.v * 32 - Math.round(g.v * 32)) < .01 ? calc.fmtFrac(g.v, 32) : `${+(g.v * 25.4).toFixed(2)} mm` : null; if ('why' in g) s.asked.set('gasket', g.why);
     const sl = odd ? null : r?.SL, n = r?.N, d = r?.BD, blank = odd ?? (!r || n == null || d == null ? `No bolting is listed for ${sz}" Class ${cls}.` : sl == null ? `The stud length for ${sz}" Class ${cls} is blank in the table. Measure the joint.` : undefined);
     items.push({kind: 'bolts', name: `${d == null ? 'Studs' : `Studs, ${calc.fmtFrac(d)}`}${sl == null ? ', length not listed' : ` × ${calc.fmtFrac(sl)}`}, two heavy hex nuts each, Class ${cls}`, size: sz, qty: (n ?? 0) * joints, unit: 'each', incomplete: blank, nodes: [id], setId: 'flanges', tableId: t?.id});
     items.push({kind: 'gasket', name: `Gasket, Class ${cls}${thick ? `, ${thick} thick` : ''}`, size: sz, qty: joints, unit: 'each', incomplete: thick ? undefined : 'Thickness not entered.', nodes: [id]}); };
@@ -314,7 +314,17 @@ export function work(iso: Iso): Worked {
   /** The runs that are one pipe with this one, in order, and the points at its true ends. Almost always just the run. */
   const chain = (r: Run) => { const runs = [r], walk = (from: string, last: Run, put: (x: Run) => void): string => { for (let node = from, now = last; ;) { const pair = found.get(node)?.through, next = pair?.includes(now.id) ? iso.runs.find(x => x.id === pair[pair[0] === now.id ? 1 : 0]) : undefined; if (!next || runs.includes(next)) return node; put(next); node = next.a === node ? next.b : next.a; now = next; } };
     const a = walk(r.a, r, x => runs.unshift(x)), b = walk(r.b, r, x => runs.push(x)); return {runs, a, b}; };
-  const piece = (r: Run, mark: string, runs: Run[], ends: [End, End]): Piece | null => {
+  /** Whether every outlet on a pipe clears what is at its ends and the other outlets. The true outlet is at least as wide as its branch pipe. Says nothing unless every length is known. */
+  const crowded = (c: {runs: Run[]; a: string; b: string}, [A, B]: [End, End], total: number): string[] => {
+    const stops: string[] = [], big = od(c.runs[0].size) / 2, stop = (text: string, node: string) => { stops.push(text); problems.push({level: 'stop', text, node, run: c.runs[0].id}); }, name = (id: string) => found.get(id)!.fitted.name, far = (v: number) => calc.fmtFtIn(v, 32), look = (text: string, node: string) => { problems.push({level: 'check', text: `${text} Confirm the spacing with the job spec and the weld procedure.`, node}); };
+    let id = c.a, x = 0; const on = c.runs.slice(0, -1).map(r => { id = r.a === id ? r.b : r.a; x += lengths.get(r.id)!; const {branch} = branchAt(armsAt(iso, id))!; return {id, x, r: od(branch.size) / 2, dir: branch.dir}; });
+    for (const o of on) for (const [e, tip, d] of [[A, c.a, o.x], [B, c.b, total - o.x]] as const) { if (e.take == null) continue; const edge = e.take + (e.into ?? 0), clear = d - o.r - edge, what = edge ? name(tip) : 'end of the pipe', half = `Half the branch is ${calc.fmtFrac(o.r, 32)}, and an outlet can be wider.`;
+      if (edge && d <= edge + 1e-6) stop(`The ${name(o.id)} lands on the ${what}. It is ${far(d)} from that point, and the fitting reaches ${far(edge)}.`, o.id); else if (clear <= 1e-6) stop(edge ? `The ${name(o.id)} runs into the ${what} or its weld. It is ${far(d)} from that point, and the fitting reaches ${far(edge)}. ${half}` : `The ${name(o.id)} hangs over the end of the pipe. It is ${far(d)} from the end. ${half}`, o.id);
+      else if (clear < o.r * 2 - 1e-6) look(`The ${name(o.id)} is ${far(clear)} at most from the ${what}.`, o.id); }
+    on.forEach((p, i) => { for (const q of on.slice(i + 1)) { const d = q.x - p.x, clear = d - p.r - q.r, turned = 180 - turn(p.dir, q.dir), both = `The ${name(p.id)} and the ${name(q.id)}`; if (d <= reach(p.r, q.r, big, turned) + 1e-6) stop(`${both} run into each other. They are ${far(d)} apart, centre to centre.`, q.id);
+      else if (clear < 2 * Math.max(p.r, q.r) - 1e-6) look(turned < 1e-6 ? `${both} have ${far(clear)} at most between them.` : `${both} are on different sides of the pipe, ${far(d)} apart along it.`, q.id); } });
+    return stops; };
+  const piece = (r: Run, mark: string, c: {runs: Run[]; a: string; b: string}, ends: [End, End]): Piece | null => { const {runs} = c;
     const why: string[] = [], say = (w?: string) => { if (w && !why.includes(w)) why.push(w); }, many = runs.length > 1, base = {run: r.id, ...(many ? {runs: runs.map(x => x.id)} : {}), mark, size: r.size, sch: r.sch};
     if (!real(r)) { const text = 'This run starts and ends at the same point. Remove it or move one end.'; problems.push({level: 'stop', text, run: r.id}); return {...base, centre: null, takeA: null, takeB: null, cut: null, why: text, warnings: []}; }
     let sum = 0, got = 0; for (const x of runs) { const l = typed(x.length, 'this run', 'more than zero', 'Enter the centre to centre length of this run.'); if ('v' in l) { sum += l.v; got++; lengths.set(x.id, l.v); continue; } if (x.length.trim()) { say(l.why); problems.push({level: 'stop', text: l.why, run: x.id}); } else { if (!many) say(l.why); if (!x.direct) noLength.push(x.id); } }
@@ -327,13 +337,14 @@ export function work(iso: Iso): Worked {
         if (both != null) { if (centre != null && Math.abs(centre - both) > LOOP_SLACK + 1e-9) problems.push({level: 'stop', text: `The length typed here is ${calc.fmtFtIn(centre)}, but the two fittings welded straight together come to ${calc.fmtFtIn(both)}. Clear the typed length, or put pipe between them.`, run: r.id}); lengths.set(r.id, both); } return null; }
       const text = `This is marked fitting to fitting, no pipe. ${cannot}`; problems.push({level: 'stop', text, run: odd.id}); return {...base, centre, takeA: A.take, takeB: B.take, cut: null, why: text, warnings}; }
     let cut: number | null = null;
-    if (!why.length && centre != null && A.take != null && B.take != null) { const c = cutFor(centre, A.take, B.take, [A.into, B.into], r.size), fail = (text: string) => { say(text); problems.push({level: 'stop', text, run: r.id}); };
+    if (!why.length && centre != null && A.take != null && B.take != null) { const c = cutFor(centre, A.take, B.take, [A.into, B.into], r.size, r.joint), fail = (text: string) => { say(text); problems.push({level: 'stop', text, run: r.id}); };
       if (isRefusal(c)) fail(c.error + (both != null && 'v' in g && centre - A.take - B.take >= -g.v - LOOP_SLACK - 1e-9 ? ` Two fittings welded straight to each other come to ${calc.fmtFtIn(both)} here. If that is what this is, mark the run fitting to fitting, no pipe.` : ''));
       else { cut = c.cut; if (c.warning) warnings.push(c.warning); } }
+    if (many && centre != null) { const no = crowded(c, ends, centre); if (no.length) { cut = null; no.forEach(say); } }
     return {...base, centre, takeA: A.take, takeB: B.take, cut, why: why.join(' '), warnings};
   };
   const real = (r: Run) => { const a = at.get(r.a), b = at.get(r.b); return !!a && !!b && r.a !== r.b && a.at.some((v, k) => v !== b.at[k]); }, taken = new Set<string>(), endOf = (node: string, run: string) => found.get(node)?.ends.get(run) ?? lack('Nothing is known about one end of this run.');
-  for (const r of iso.runs) { if (taken.has(r.id)) continue; const c = chain(r); for (const x of c.runs) taken.add(x.id); const p = piece(r, String(pieces.length + 1), c.runs, [endOf(c.a, c.runs[0].id), endOf(c.b, c.runs.at(-1)!.id)]); if (p) pieces.push(p); }
+  for (const r of iso.runs) { if (taken.has(r.id)) continue; const c = chain(r); for (const x of c.runs) taken.add(x.id); const p = piece(r, String(pieces.length + 1), c, [endOf(c.a, c.runs[0].id), endOf(c.b, c.runs.at(-1)!.id)]); if (p) pieces.push(p); }
 
   // ---- materials
   const all = [...found.values()], items: Item[] = [], undecided = all.filter(f => f.undecided);
@@ -349,6 +360,7 @@ export function work(iso: Iso): Worked {
   items.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind) || rank(b) - rank(a) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
   // ---- things said once for the whole drawing
+  for (const q of [askMm('root gap', iso.gaps.bw), askMm('socket gap', iso.gaps.sw), askMm('gasket thickness', iso.gaps.gasket)]) if (q) problems.push({level: 'check', text: q});
   for (const k of ['bw', 'sw', 'gasket']) { const w = s.asked.get(k); if (w) problems.push({level: 'stop', text: w}); }
   for (const f of all) problems.push(...f.problems);
   if (noLength.length) problems.push({level: 'check', text: `${count(noLength.length, 'run has', 'runs have')} no length yet.`, run: noLength[0]});
@@ -358,13 +370,22 @@ export function work(iso: Iso): Worked {
   if (iso.runs.some(r => r.joint === 'sw') && !iso.gaps.sw.trim() && GAP_PRESET) problems.push({level: 'check', text: `No socket gap is typed, so ${GAP_PRESET}" is used. Follow the weld procedure if it differs.`});
   const spot = new Map<string, string>(); for (const n of iso.nodes) { const k = n.at.join(), o = spot.get(k); if (o) problems.push({level: 'check', text: 'Two points sit on the same spot but are not joined.', node: n.id}); else spot.set(k, n.id); }
   for (const r of iso.runs) { const a = at.get(r.a), b = at.get(r.b); if (a && b) for (const n of iso.nodes) if (n.id !== r.a && n.id !== r.b && between(n.at, a.at, b.at)) problems.push({level: 'check', text: 'A point sits on the middle of this run but is not joined to it.', node: n.id, run: r.id}); }
+  const ran = iso.runs.flatMap(r => { const a = at.get(r.a)?.at, b = at.get(r.b)?.at; return a && b ? [{r, a, b}] : []; }), called = (id: string) => { const p = pieceOf({pieces}, id); return p ? `run ${p.mark}` : 'a run marked fitting to fitting'; };
+  ran.forEach((p, i) => { for (const q of ran.slice(i + 1)) { const x = crossing(p.a, p.b, q.a, q.b); if (x && !spot.has(x.join())) problems.push({level: 'check', text: `${cap(called(p.r.id))} and ${called(q.r.id)} cross here but are not joined.`, run: q.r.id, runs: [p.r.id, q.r.id], at: x}); } });
 
   const where = positions(iso, at, lengths, id => !!found.get(id)?.bent, (id, run) => { const k = found.get(id)?.step; return k?.run === run ? k.by : [0, 0, 0]; }); problems.push(...where.problems);
-  const seen = new Set<string>(); return {fitted, pieces, direct, items, place: where.place, problems: problems.filter(p => { const k = `${p.level}|${p.text}|${p.node ?? ''}|${p.run ?? ''}`; return !seen.has(k) && !!seen.add(k); }).sort((a, b) => +(a.level === 'check') - +(b.level === 'check'))};
+  const seen = new Set<string>(); return {fitted, pieces, direct, items, place: where.place, problems: problems.filter(p => { const k = `${p.level}|${p.text}|${p.node ?? ''}|${p.run ?? ''}|${p.runs ?? ''}`; return !seen.has(k) && !!seen.add(k); }).sort((a, b) => +(a.level === 'check') - +(b.level === 'check'))};
 }
 const join = (a?: string[], b?: string[]) => a || b ? [...new Set([...(a ?? []), ...(b ?? [])])] : undefined;
 /** Strictly between the two ends, on the line. Exact, because positions are whole numbers. */
 export function between(p: V3, a: V3, b: V3): boolean { const u = b.map((v, i) => v - a[i]) as V3, w = p.map((v, i) => v - a[i]) as V3, d = dot(u, w); return d > 0 && d < dot(u, u) && along(u, w); }
+
+/** Where two pipes pass through each other, both past their ends, or null. Whether they do is exact, because positions are whole numbers. */
+export function crossing(a: V3, b: V3, c: V3, d: V3): V3 | null {
+  const less = (p: V3, q: V3) => p.map((v, i) => v - q[i]) as V3, X = (p: V3, q: V3): V3 => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], u = less(b, a), v = less(d, c), w = less(c, a), n = X(u, v), nn = dot(n, n); if (!nn || dot(w, n)) return null;
+  const s = dot(X(w, v), n), t = dot(X(w, u), n); return s > 0 && s < nn && t > 0 && t < nn ? a.map((k, i) => k + u[i] * s / nn) as V3 : null; }
+/** How far apart along a pipe two branches still touch, when one is turned `deg` round the pipe from the other. Less than zero when they never do. */
+function reach(r1: number, r2: number, big: number, deg: number): number { let most = -1; for (let i = 0; i <= 360; i++) { const p = deg * i / 360 * Math.PI / 180, q = deg * (360 - i) / 360 * Math.PI / 180, x = r1 * r1 - (big * Math.sin(p)) ** 2, y = r2 * r2 - (big * Math.sin(q)) ** 2; if (p <= Math.PI / 2 + 1e-9 && q <= Math.PI / 2 + 1e-9 && x >= 0 && y >= 0) most = Math.max(most, Math.sqrt(x) + Math.sqrt(y)); } return most; }
 
 /**
  * True positions in inches. The drawing gives directions and the typed lengths give distances.

@@ -35,6 +35,17 @@ describe('changing', () => {
     const messy: Iso = {...d, nodes: [...d.nodes, {id: 'n9', at: [5, 5, 5], part: {kind: 'auto'}}], runs: [...d.runs, {...d.runs[0], id: 'r9', b: 'gone'}]}; expect(E.tidy(freeze(messy))).toEqual(d); });
 });
 
+describe('a measured run that is split', () => {
+  const s = () => E.insertPart(freeze(one()), 'r1', {kind: 'joint'}), lens = (e: E.Edit) => e.iso.runs.map(r => r.length);
+  test('the old total comes back, and both parts are blank', () => {
+    expect(s().split).toEqual({total: '96', runs: ['r1', 'r2'], node: 'n3'}); expect(lens(s())).toEqual(['', '']); expect(run(one(), [4, 0, 0], [4, 4, 0]).split).toEqual({total: '96', runs: ['r1', 'r2'], node: 'n3'}); expect(E.insertPart(run(E.newIso(), O, X).iso, 'r1', {kind: 'joint'}).split).toBeUndefined(); expect(run(one(), X, [8, 4, 0]).split).toBeUndefined();
+    const both = run(run(one(), [0, 4, 0], [8, 4, 0], {length: '50'}).iso, [4, 0, 0], [4, 4, 0]); expect(both.split!.total).toBe('96'); expect(both.alsoSplit).toMatchObject({total: '50', runs: ['r2', 'r4']}); expect(E.setSplit(E.setSplit(both.iso, both.split!, '36').iso, both.alsoSplit!, '20').iso.runs.map(r => r.length)).toEqual(['36', '20', `5'-0"`, `2'-6"`, '']); });
+  test('one distance gives both lengths', () => {
+    const e = s(), go = (d: string, of?: string, total = '96') => lens(E.setSplit(freeze(e.iso), {...e.split!, total}, d, of)); expect(go(' 40-1/2 ')).toEqual(['40-1/2', `4'-7 1/2"`]); expect(go(`3'`, 'r2')).toEqual([`5'-0"`, `3'`]); expect(go('90')).toEqual(['90', '6"']);
+    expect(go('500 mm', undefined, '1200 mm')).toEqual(['500 mm', '700 mm']); expect(go('12', undefined, '1200 mm')).toEqual(['12', '895.2 mm']); expect(go('500 mm')).toEqual(['500 mm', '76.315']); }); // 1200 - 304.8, and 96 - 19.68504
+  test('refused when it is not between nothing and the whole, cannot be read, or the runs are not those any more', () => { const e = s(), d = freeze(e.iso); for (const x of ['0', '96', '97', '-4', `8'`]) refused(d, E.setSplit(d, e.split!, x), /more than zero and less than the whole length, 96/); for (const x of ['', 'junk', '1/23']) refused(d, E.setSplit(d, e.split!, x), /Could not read/); const back = E.removeNode(d, 'n3').iso; refused(back, E.setSplit(back, e.split!, '40'), /have changed since/); refused(d, E.setSplit(d, e.split!, '40', 'r9'), /have changed since/); });
+});
+
 describe('measured figures go when what they were measured on changes', () => {
   const V: Part = {kind: 'valve', valve: 'globe', ends: 'bw', length: '12'}, F: Part = {kind: 'flange', cls: '150', pair: true, table: 'fl-so-150', takes: {r1: '1/2', r2: '3/4'}}, with_ = (p: Part) => freeze(E.insertPart(one(), 'r1', p).iso), mid = (d: Iso) => d.nodes.find(n => n.id === 'n3')!.part as any;
   test('a run changed', () => {
