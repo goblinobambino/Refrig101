@@ -93,7 +93,7 @@ export type Hit = {ref: string; title: string; sub: string; route: string; statu
 export type GroupId = 'tool' | 'entry' | 'maker' | 'spec' | 'doc' | 'page' | 'note' | 'drawing';
 export type Results = {groups: {id: GroupId; name: string; hits: Hit[]}[]; count: number; size?: string; /** nothing matched every word, so these match some of them */ loose: boolean; empty: boolean};
 const GROUPS: Record<GroupId, string> = {tool: 'Tools and tables', entry: 'Reference', maker: 'Makers and models', spec: 'Specs', doc: 'Documents', page: 'Inside documents', note: 'Your notes', drawing: 'Your jobs and drawings'};
-const LIMIT: Record<GroupId, number> = {tool: 40, entry: 40, maker: 30, spec: 40, doc: 30, page: 30, note: 20, drawing: 30};
+const LIMIT: Record<GroupId, number> = {tool: 60, entry: 150, maker: 30, spec: 40, doc: 30, page: 30, note: 20, drawing: 30};
 const RANK = 'bm25(search_index,0,0,0,0,10,5,1)';
 
 /** Pipe sizes each table or tool covers, by entry id. */
@@ -108,7 +108,7 @@ const ORDER = new Map((['buttweld', 'socketweld', 'threaded', 'flanges'] as cons
   const shape = t.drawing === 'bw-90lr' ? 0 : /street|90sr/.test(t.drawing) ? 3 : /-45$/.test(t.drawing) ? 2 : 1; return ['entry:' + tableEntryId(f, t.id), shape * 1000 + i * 200 + (/malleable/.test(t.std) ? 100 : 0) + k]; })));
 type Row = {rowid: number; ref: string; grp: string; route: string; sub: string; rank: number};
 
-const match = async (expr: string): Promise<Row[]> => (await Promise.all(([["grp IN ('tool','entry')", 200], ["grp IN ('maker','model')", 60], ["grp='spec'", 60], ["grp='doc'", 60], ["grp='page'", 60], ["grp='note'", 40], ["grp IN ('job','drawing')", 60]] as [string, number][]).map(([w, n]) => all<Row>(`SELECT rowid,ref,grp,route,sub,${RANK} AS rank FROM search_index WHERE search_index MATCH ? AND ${w} ORDER BY rank LIMIT ${n}`, [expr])))).flat();
+const match = async (expr: string): Promise<Row[]> => (await Promise.all(([["grp IN ('tool','entry')", 400], ["grp IN ('maker','model')", 60], ["grp='spec'", 60], ["grp='doc'", 60], ["grp='page'", 60], ["grp='note'", 40], ["grp IN ('job','drawing')", 60]] as [string, number][]).map(([w, n]) => all<Row>(`SELECT rowid,ref,grp,route,sub,${RANK} AS rank FROM search_index WHERE search_index MATCH ? AND ${w} ORDER BY rank LIMIT ${n}`, [expr])))).flat();
 const sized = (rows: Row[], size: string) => rows.filter(r => COVERS[r.ref.slice(6)]?.has(size));
 
 export async function search(input: string): Promise<Results> {

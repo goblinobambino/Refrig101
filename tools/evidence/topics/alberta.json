@@ -1,0 +1,2882 @@
+[
+ {
+  "entry": "ab-piping-registration",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "Has the pressure piping been registered with ABSA if the aggregate volume is greater than 500 liters (0.5 m3) ?"
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 1,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 52,
+  "quote": "exempts pressure piping from design registration if the aggregate internal volume of the system does not exceed 500 liters."
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 1,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 52,
+  "quote": "The exemption is from design registration only. All other requirements of the PESR shall apply."
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 3,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 52,
+  "quote": "The volume of pressure vessels to which the piping may be connected is not included in the pressure piping internal volume."
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 5,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 21,
+  "quote": "All other pressure piping systems must be designed and constructed in accordance with the latest adopted construction Code, and the design must be submitted to ABSA in accordance with PESR section 14 and section 16 when the aggregate capacity of the new pressure piping system exceeds 500 liters."
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 7,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 26,
+  "quote": "A pressure piping design is undertaken by: - a pressure piping fabricator, or, - an owner-user who fabricates piping for his/her own use."
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 7,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 26,
+  "quote": "design documents are stamped by a P.Eng when a pressure piping system is required to be registered with ABSA"
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 8,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 22,
+  "quote": "responsibility for the design and design registration with ABSA are identified"
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 9,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 29,
+  "quote": "ensure that the fittings ordered are registered with ABSA (have valid CRN for installation in Alberta)"
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 9,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 12,
+  "quote": "Welding, brazing and bonding procedures shall be registered with ABSA"
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 10,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 12,
+  "quote": "Before the initial operation of any pressure piping system that requires registration of its design, the person responsible for its construction must provide the Administrator with a completion of construction declaration using an AB-81 form"
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 11,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 1,
+  "quote": "Certified factory assembled refrigeration systems may be exempt from design registration, fabrication inspections and field testing"
+ },
+ {
+  "entry": "ab-piping-registration",
+  "block": 11,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 2,
+  "quote": "This exemption and information bulletin does not apply to refrigerant-containing pressure vessels (e.g., heat exchanger, refrigerant storage tank), portions of systems, individual components or field-installed piping and fittings."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 0,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 9,
+  "quote": "Unless otherwise exempt by the Act or the Regulations (see Sec. 6.0 Exemptions), a 'Certificate of Authorization Permit is required if a person wishes to construct and/or repair/alter: [...] pressure piping in accordance with the requirements of ASME B31.1, ASME B31.3, ASME B31.5 and ASME B31.9 Codes in Alberta."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 1,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 9,
+  "quote": "This includes brazed, welded or threaded piping containing refrigerant."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 1,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 9,
+  "quote": "This is commonly known as an ‘AQP’ for Alberta Quality Program."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 2,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 9,
+  "quote": "The requirement for a Certificate of Authorization Permit applies to both shop and field construction."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 4,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 16,
+  "quote": "A written description of the QMS shall meet the requirements of the AB-518 document."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 13,
+  "quote": "If you are seeking a Certificate of Authorization Permit for the construction of mechanical refrigeration piping and/or tubing, compliance with the CSA B52 Code is mandatory and you are required to maintain access to a current copy of this Code."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 14,
+  "quote": "If you are seeking a Certificate of Authorization Permit for the construction of ASME B31.5 refrigeration piping, you are required to maintain a current copy of this Code."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 6,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 50,
+  "quote": "Applicant submits an Application Form AB-29 along with an application fee."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 6,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 50,
+  "quote": "submits a draft copy of the written description of the QMS and a duly completed AB-518b checklist to ABSA for review"
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 6,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 50,
+  "quote": "If the site audit is successful, a Certificate of Authorization Permit is issued to the applicant. The normal term of the permit is 3 years."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 7,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 10,
+  "quote": "Organizations which are authorized to construct piping in other provinces and wish to set up fabrication facilities in Alberta for the construction of pressure piping are required to obtain a Certificate of Authorization Permit and register their WPSs with ABSA prior to the start of work."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 8,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 51,
+  "quote": "Pressure piping containing non-expansible fluid;"
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 8,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 51,
+  "quote": "Pressure piping which is fully vented or is protected by one or more PRDs which are set and sized so that the pressure will not exceed 103 kPa;"
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 9,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 51,
+  "quote": "Pressure piping (except for Boiler External Piping) that meets all of the following conditions – does not exceed DN 50; does not exceed MAWP 1035 kPa; design temperature is between -29ºC and 186ºC or the design minimum temperature is not lower than -46 ºC provided the pressure piping system components are fabricated from the P-1 or P-8 materials"
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 9,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 51,
+  "quote": "constructed to an applicable ASME code – is exempt from the requirements of PESR except that accidents shall be reported to ABSA."
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 10,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 51,
+  "quote": "contains air, nitrogen, argon, carbon dioxide, steam or hot water or contains a mixture of water and glycol which is used to distribute heat for heating a building or heating a process"
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 11,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "has a refrigerating capacity not exceeding 10.5 kilowatts (~3 tons of refrigeration) and exempt as per section 2(2)(r) of the Pressure Equipment Exemption Order (AR 56/2006)"
+ },
+ {
+  "entry": "ab-piping-permit",
+  "block": 11,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 52,
+  "quote": "no Certificate of Authorization Permit or design registration with ABSA or an implementation of a QMS is required. WPSs are not required to be registered with ABSA but shall meet the requirements of the ASME Section IX Code."
+ },
+ {
+  "entry": "ab-welder-qualification",
+  "block": 0,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 12,
+  "quote": "The above requirement refers to the use of certified ‘B’ or ‘C’ Pressure Welders, Machine Welding Operators and Pressure Tack Welders for the fabrication of pressure piping systems."
+ },
+ {
+  "entry": "ab-welder-qualification",
+  "block": 0,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 12,
+  "quote": "Pressure Welders Regulation establishes requirements for the Certificate of Competency and Performance Qualification Cards for welders, machine welding operators and pressure tack welders."
+ },
+ {
+  "entry": "ab-welder-qualification",
+  "block": 1,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 12,
+  "quote": "certified ‘B’ or ‘C’ Pressure Welders, Machine Welding Operators and Pressure Tack Welders for the fabrication of pressure piping systems"
+ },
+ {
+  "entry": "ab-welder-qualification",
+  "block": 2,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 12,
+  "quote": "pressure welder is not permitted to weld on any pressure equipment unless he/she is employed or contracted by a Certificate of Authorization Permit holder and is knowledgeable about the permit holder’s WPSs and the QMS’s requirements."
+ },
+ {
+  "entry": "ab-welder-qualification",
+  "block": 4,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 12,
+  "quote": "Welding, brazing and bonding procedures shall be registered with ABSA"
+ },
+ {
+  "entry": "ab-welder-qualification",
+  "block": 4,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 15,
+  "quote": "A WPS shall meet the requirements of this code as a pre-condition of registration with ABSA."
+ },
+ {
+  "entry": "ab-welder-qualification",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 33,
+  "quote": "copies of the registered WPS are available to the welders, reviewed with them and implemented effectively"
+ },
+ {
+  "entry": "ab-welder-qualification",
+  "block": 6,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 33,
+  "quote": "the welders are qualified for the job and records of the welders qualification are maintained, including evidence the welder has maintained qualification (i.e. continuity records) as applicable"
+ },
+ {
+  "entry": "ab-welder-qualification",
+  "block": 7,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 12,
+  "quote": "assignment of a weld symbol to the welder or operator; identification of the welds using the assigned symbol and maintenance of the records of the welders/operators"
+ },
+ {
+  "entry": "ab-welder-qualification",
+  "block": 8,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 14,
+  "quote": "Welders must hold a valid pressure welder Certificate of Competency and work under a qualified company that has the proper welding procedures. These qualification documents shall form part of the repair file."
+ },
+ {
+  "entry": "ab-welder-qualification",
+  "block": 9,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 15,
+  "quote": "If an organization is engaged in the mechanical assembly of pressure piping only, ASME Section IX Code does not apply."
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 0,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 12,
+  "quote": "A completed pressure piping system shall be hydro tested (Section 30 of the PESR)"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 1,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 39,
+  "quote": "PESR Section 30 requires that a pressure test be a hydrotest. If a hydrotest cannot be performed, a pneumatic, or a hydro pneumatic"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 1,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 40,
+  "quote": "may be performed, provided prior acceptance by an ABSA SCO is obtained"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 3,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "The system shall sustain the test pressure for a minimum test period of 2 hr."
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 4,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "The test pressure shall be sufficient to satisfy all applicable codes of construction (i.e. ASME B31.5 and CSA B52)."
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 4,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "High Side test: psig Low Side test: psig"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 5,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 11,
+  "quote": "paragraph 538.4.2(e) of ASME B31.5; paragraph 137.5.5 of ASME B31.1 (for non-boiler external piping only); paragraph 937.4.4 of ASME B31.9, or clause 5.10.3 of CSA B52"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 7,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 28,
+  "quote": "received from an owner provide information about the code of construction including edition, proper material specifications, design pressure, maximum and minimum design temperatures, ASME B31.3 fluid category for process piping, type and extent of NDE required, hydro test pressure and medium"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 8,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "ABSA SCO shall witness the system pressure test."
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 9,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 11,
+  "quote": "the AB-275 form may require a pressure test to be witnessed by the ABSA Safety Codes Officer prior to being placed into service"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 11,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "A field test is not required if the entire refrigeration system is a “Certified Factory Assembled Refrigeration System” that meets information bulletin IB25-003. Refrigeration component per IB25-004 still require testing."
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 12,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "Pneumatic testing shall follow the requirements of AB-522 and AB-532 as applicable."
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 13,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 6,
+  "quote": "A pressure piping system shall not be tested at a temperature that is colder than its minimum design temperature."
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 13,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 6,
+  "quote": "the ductile-to-brittle transition temperature and the possibility of brittle fracture must be considered by the contractor"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 14,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 39,
+  "quote": "performed safely upon completion of all construction activities such as welding, mechanical assembly, PWHT and NDE"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 14,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 46,
+  "quote": "All inspections and testing shall be carried out prior to the pipe being buried/covered."
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 15,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 39,
+  "quote": "a documented procedure is implemented to safely conduct the pressure tests; [...] over pressure is prevented during the pressure test; [...] the pressure test areas are secure and safe for all personnel;"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 15,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 39,
+  "quote": "the pressure gauges used are calibrated and are of proper range"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 16,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 4,
+  "quote": "Pneumatic testing is inherently more hazardous than a hydrostatic test of the same conditions of volume, pressure, and temperature."
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 17,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "We declare that the field pressure test was completed and witnessed by the ABSA Safety Codes Officer per CSA B52 5.10.4."
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 17,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "Authorized Representative Name Signature and Date [...] ABSA SCO (print name) Signature Date"
+ },
+ {
+  "entry": "ab-pressure-test",
+  "block": 18,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 39,
+  "quote": "the pressure test records are maintained"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "This form shall be completed in duplicate (page 1 & 2) to document the installation of a refrigeration system in a public occupancy* facility."
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "Completed forms shall be submitted to the ABSA Safety Codes Officer"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "A signed copy shall be returned to the submitter upon completion and acceptance of the form."
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 1,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "This form is not required when the refrigeration system: - contains less than 23 kg (50 lb) of refrigerant, or - has a refrigerating capacity not exceeding 10.5 kilowatts (~3 tons of refrigeration) and exempt as per section 2(2)(r) of the Pressure Equipment Exemption Order"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 2,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "“Public Occupancy” (per AB-506) and “ Public Assembly Occupancy” (per CSA B52) are not the same."
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 2,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "Any CSA B52 occupancy classification (i.e. residential, public assembly, institutional, commercial, industrial, etc) may be considered “Public Occupancy” if it is a facility where people are likely to be present and may have a relatively low awareness for the hazards"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 3,
+  "source": "absa-ib23-036",
+  "file": "ib23-036",
+  "page": 1,
+  "quote": "a two-page form which must be completed to document the construction of refrigeration system compliance with CSA B52 and the Pressure Equipment Safety Regulation for systems containing more than 23 kg of refrigerant"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 6,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "Refrigeration system prime mover nameplate rating: kW [...] Refrigeration class, type and amount:"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 7,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "Pressure Piping: [...] Has the pressure piping been registered with ABSA if the aggregate volume is greater than 500 liters (0.5 m3) ?"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 7,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "(AB-83, AB-83F or IB25-003 certification as applicable)"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 8,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "Are all fittings suitable for the specific design service conditions? Yes"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 8,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "Are all pressure vessels registered with ABSA?"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 8,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "Overpressure Protection is provided?"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 8,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "Emergency Discharge System or HAZOP per IB25-006?"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 9,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "High Side test: psig Low Side test: psig"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 9,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "List of vessel A# in the system (Number given during ABSA vessel inspection"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 10,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 9,
+  "quote": "shall be completed by the designer, signed, and presented to the local Safety Codes Officer"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 10,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "Company Name (print) AQP Number & Expiry Date"
+ },
+ {
+  "entry": "ab-275-form",
+  "block": 11,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 9,
+  "quote": "The completed AB-275 becomes part of the equipment records."
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 0,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 12,
+  "quote": "A completed pressure piping systems shall be certified by the contractor using an AB-83 form (Section 31 of the PESR)"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 1,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 5,
+  "quote": "Construction shall be certified by the fabricator and an owner’s inspector."
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 2,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 34,
+  "quote": "the completed job is certified using an AB-83 Form, a copy is supplied to the owner and records maintained"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 4,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 34,
+  "quote": "when a job partially meets requirements of the SCA, Regulations and applicable ASME B31 code(s), a partial AB-83 Form is completed and provided to the primary contractor"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 37,
+  "quote": "‘partial’ piping turnover packages received from pressure piping fabrication contractors within Alberta are accompanied by"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 38,
+  "quote": "‘Partial AB-83’ forms; [...] piping systems and documentation received from"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 38,
+  "quote": "located outside of Alberta are accompanied by Final/Partial ‘AB-83F’ or AB-83 forms as the case may be"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 6,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 34,
+  "quote": "when the piping system was originally registered with ABSA, unless specified otherwise by the contract, an AB-81 form is completed prior to the operation and submitted to ABSA."
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 6,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 34,
+  "quote": "The Owner must determine who the responsible party will be for completing and submitting the respective AB-81"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 7,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 29,
+  "quote": "AB-83, is used to document repairs and alterations to piping systems. If the AB-83 sections do not cover the scope of the piping repair (e.g. welded repairs for cracks, pits etc.), suitable notation shall be made in the remarks section."
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 7,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 29,
+  "quote": "is used to document new construction and is not required for repairs or alterations of pressure piping systems"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 8,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 29,
+  "quote": "Pressure piping data reports must be retained on file by the owner for at least five years"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 9,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "Completed forms shall be submitted to the ABSA Safety Codes Officer for the purpose of verified compliance"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 10,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 9,
+  "quote": "The local Safety Codes Officer requires a copy of the Manufacturer’s Data Report for any pressure vessels prior to the final installation inspection."
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 11,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 22,
+  "quote": "requirement of a turnover package and contents thereof are agreed upon"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 11,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 22,
+  "quote": "responsibility for certification of construction using AB-83 or AB-83 Partial or AB-83F is agreed upon between the contracting parties"
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 12,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 30,
+  "quote": "In most cases MTRs are not required for material acceptance in accordance with ASME B31 Codes or by ABSA."
+ },
+ {
+  "entry": "ab-handover-paperwork",
+  "block": 12,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 30,
+  "quote": "specify requirement for MTRs when requested by the owner"
+ },
+ {
+  "entry": "ab-weld-examination",
+  "block": 0,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 37,
+  "quote": "the term ‘examination’ is applied to the functions performed by the personnel employed by a pressure piping fabrication contractor (e.g. QC personnel) and the term ‘inspection’ to the functions performed by the owner’s inspector, ABSA or by anyone other than the pressure piping fabrication contractor"
+ },
+ {
+  "entry": "ab-weld-examination",
+  "block": 1,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 47,
+  "quote": "It is the owner’s responsibility to assign an inspector who is qualified per the requirements of an applicable ASME B31 code prior to the start of construction."
+ },
+ {
+  "entry": "ab-weld-examination",
+  "block": 2,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 34,
+  "quote": "Normally no inspections are carried out by ABSA SCO for the construction of pressure piping (except for boiler external piping)"
+ },
+ {
+  "entry": "ab-weld-examination",
+  "block": 2,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 47,
+  "quote": "An ABSA SCO reserves the right to inspect any pressure piping and/or related documents as necessary."
+ },
+ {
+  "entry": "ab-weld-examination",
+  "block": 2,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "ABSA SCO shall witness the system pressure test."
+ },
+ {
+  "entry": "ab-weld-examination",
+  "block": 4,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 36,
+  "quote": "NDE required for the pressure piping fabrication is determined from the design documents provided by the owner; [...] piping lot sizes are established in agreement with the owner"
+ },
+ {
+  "entry": "ab-weld-examination",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 36,
+  "quote": "procedures used for performing NDE are documented and meet requirements of the current Regulations, ASME Section V and the applicable ASME B31 Code of construction; [...] the NDE interpretations are performed by SNT-TC-IA Level II or III technicians"
+ },
+ {
+  "entry": "ab-weld-examination",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 37,
+  "quote": "employ qualified technicians (min. SNT-TC-1A Level II for"
+ },
+ {
+  "entry": "ab-weld-examination",
+  "block": 6,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 36,
+  "quote": "NDE subcontractors are not certified by ABSA."
+ },
+ {
+  "entry": "ab-weld-examination",
+  "block": 6,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 36,
+  "quote": "radiographic film and reports are reviewed and accepted by the pressure piping fabrication contractor"
+ },
+ {
+  "entry": "ab-weld-examination",
+  "block": 7,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 37,
+  "quote": "visual examination procedures and personnel qualifications for visual examination, as required by the applicable code of construction, are established and documented"
+ },
+ {
+  "entry": "ab-drawing-information",
+  "block": 0,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 28,
+  "quote": "the code of construction including edition, proper material specifications, design pressure, maximum and minimum design temperatures, ASME B31.3 fluid category for process piping, type and extent of NDE required, hydro test pressure and medium, preheat and PWHT treatment requirements, joint design details, WPSs and dimensions unless the listed information is provided through other appropriate documentation"
+ },
+ {
+  "entry": "ab-drawing-information",
+  "block": 1,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 28,
+  "quote": "unless the listed information is provided through other appropriate documentation by the owner"
+ },
+ {
+  "entry": "ab-drawing-information",
+  "block": 4,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 28,
+  "quote": "when the spool drawings or cut sheets are prepared by a pressure piping contractor, the drawings or cut sheets are controlled and linked to the owner supplied construction or design drawings"
+ },
+ {
+  "entry": "ab-drawing-information",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 33,
+  "quote": "when no design drawings or spool drawings are supplied by an owner and the spool drawings are prepared by the contractor, documented approval shall be obtained from the owner to confirm that the design, material, fabrication, NDE, PWHT, hydrotest and any other information specified in the documents is accurate"
+ },
+ {
+  "entry": "ab-drawing-information",
+  "block": 6,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 33,
+  "quote": "up to date and approved (by the QC Manager) drawing(s) is/are available for the construction"
+ },
+ {
+  "entry": "ab-drawing-information",
+  "block": 7,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 33,
+  "quote": "the materials are available, issued for construction and checked for conformance with the engineering design prior to the start of fabrication"
+ },
+ {
+  "entry": "ab-fittings-crn",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "All fittings shall either have the design registered (CRN), be part of a “refrigeration component” registered as per IB25-004 or part of a “Certified Factory Assembled System” as per IB25-003."
+ },
+ {
+  "entry": "ab-fittings-crn",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "Are all fittings suitable for the specific design service conditions?"
+ },
+ {
+  "entry": "ab-fittings-crn",
+  "block": 1,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 6,
+  "quote": "means a valve, gauge, regulating or controlling device, flange, pipe fitting or any other appurtenance that is attached to, or forms part of, a boiler, pressure vessel, fired-heater pressure coil, thermal liquid heating system or pressure piping system"
+ },
+ {
+  "entry": "ab-fittings-crn",
+  "block": 2,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 9,
+  "quote": "A valid CRN for Alberta will be a combination of letters and numerals with a numeral 2 on the right side of the decimal. E.g. A1234.2, 0G6789.52."
+ },
+ {
+  "entry": "ab-fittings-crn",
+  "block": 4,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 30,
+  "quote": "In most cases MTRs are not required for material acceptance in accordance with ASME B31 Codes or by ABSA. When specified by an owner, MTRs may be supplied by a pressure piping fabrication contractor."
+ },
+ {
+  "entry": "ab-fittings-crn",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 30,
+  "quote": "shall establish a process for identification of pipes, fittings, bolting, welding consumables and other materials used for piping fabrication while in storage and during the construction phases"
+ },
+ {
+  "entry": "ab-fittings-crn",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 32,
+  "quote": "may use unique colour coding, heat number, bar code or any other method to maintain traceability of materials"
+ },
+ {
+  "entry": "ab-fittings-crn",
+  "block": 6,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 32,
+  "quote": "If any piece is cut from an existing identifiable pipe, the process should ensure that the remaining piece of the pipe remains identifiable."
+ },
+ {
+  "entry": "ab-fittings-crn",
+  "block": 7,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 13,
+  "quote": "Any replacement of pressure components such as pipe, pipe fittings and valves, must be of the same grade and specification as the original code of construction."
+ },
+ {
+  "entry": "ab-threaded-ammonia",
+  "block": 0,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 9,
+  "quote": "plant equipment must be built by a company with the proper certification issued by ABSA. This includes brazed, welded or threaded piping containing refrigerant."
+ },
+ {
+  "entry": "ab-threaded-ammonia",
+  "block": 1,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 14,
+  "quote": "must be conducted by a company holding an ABSA certificate and follow all of the requirements of the AB-513 document. This includes welded, brazed and threaded piping."
+ },
+ {
+  "entry": "ab-threaded-ammonia",
+  "block": 4,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 45,
+  "quote": "Unless exempt by the regulations, mechanically assembled piping systems containing expansible fluid under pressure are designed, manufactured, examined and tested in accordance with the requirements of an ASME B31 pressure piping code, and therefore are treated in the same manner as the welded piping systems"
+ },
+ {
+  "entry": "ab-threaded-ammonia",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 15,
+  "quote": "If an organization is engaged in the mechanical assembly of pressure piping only, ASME Section IX Code does not apply."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 0,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 9,
+  "quote": "work necessary to restore an item of pressure equipment to a safe and satisfactory operating condition, provided that there is no deviation from the original registered design"
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 1,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 7,
+  "quote": "that requires a change of design calculations or otherwise affects the pressure-containing capability of the item of pressure equipment"
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 1,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 5,
+  "quote": "For the purpose of this AB-538, a change in a system refrigerant is also considered an alteration."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 2,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 7,
+  "quote": "Non-physical changes such as a change in the maximum allowable working pressure or design temperature of a boiler or pressure vessel pressure retaining item are considered alterations, as are reductions, such as reduction in minimum temperature."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 4,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 14,
+  "quote": "must be done by a repair organization that holds an Alberta QMS certificate of authorization permit for the scope of work that is to be undertaken"
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 4,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 14,
+  "quote": "This includes welded, brazed and threaded piping."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 5,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 16,
+  "quote": "All repairs and alterations must be authorized by a competent person designated by the owner prior to the start of work."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 5,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 19,
+  "quote": "The repair organization shall prepare a procedure and supporting documentation for each item to be repaired or altered."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 5,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 19,
+  "quote": "The repair or alteration procedure must be accepted by the Inspector prior to the start of work."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 6,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 17,
+  "quote": "Except as provided for below, notifying an ABSA SCO in advance of performing repairs or alterations of pressure piping is not normally required."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 6,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 17,
+  "quote": "For boiler external piping (BEP), notifying an ABSA SCO in advance is required"
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 7,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 14,
+  "quote": "The scope of a proposed alteration must be presented to the local ABSA Safety Codes Officer prior to starting the alteration."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 7,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 14,
+  "quote": "Depending on the scope of the alteration, submission to the ABSA Design Survey department for review and acceptance may be required."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 9,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 8,
+  "quote": "All pressure equipment located in facilities deemed as public occupancy shall be inspected and certified by an ABSA Safety Codes Officer regardless of any other inspections conducted. This includes all installation, in-service, and repair/alteration inspections of pressure equipment."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 10,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 14,
+  "quote": "A change of type of refrigerant is considered an alteration that must be submitted to ABSA’s Design Survey department for registration."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 11,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 13,
+  "quote": "Any replacement of pressure components such as pipe, pipe fittings and valves, must be of the same grade and specification as the original code of construction."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 12,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 13,
+  "quote": "The nondestructive examination (NDE) requirements, including technique, extent of coverage, and acceptance criteria, shall be in accordance with the original code of construction for the pressure-retaining item. Weld repairs and alterations shall be subjected to the same nondestructive examination requirements as the original welds."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 13,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 23,
+  "quote": "have the required valid Alberta performance qualification cards for the welding procedures to be used"
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 13,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 23,
+  "quote": "All welding, brazing and other joining procedures used for repairs and alterations shall meet the registration requirements per PESR sections 18 and 27."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 14,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 29,
+  "quote": "The code edition and addenda of the original code of construction shall be used for the pressure testing requirements of the repaired or altered item."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 14,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 30,
+  "quote": "pressure testing methods of the original code of construction are impractical. For those situations, acceptable technical justification shall be provided to ABSA."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 15,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 21,
+  "quote": "For Owner-Users, pressure piping and components that are replaced, modified or added to an existing registered pressure piping system in conformance to the original registered pressure piping design specifications are not considered to be alterations"
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 15,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 21,
+  "quote": "must be approved by the Owner-User’s Professional Engineer. This is intended to be used for maintenance activities, and does not apply to new plants."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 16,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 21,
+  "quote": "All other pressure piping systems must be designed and constructed in accordance with the latest adopted construction Code, and the design must be submitted to ABSA in accordance with PESR section 14 and section 16 when the aggregate capacity of the new pressure piping system exceeds 500 liters."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 17,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 29,
+  "quote": "Pressure piping listed under PESR section 4, partial exemption, is exempt from the specific requirements defined in this AB-513 document. However, the owner must ensure that any repairs or alterations done to such piping conform to the original code of construction."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 18,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 29,
+  "quote": "AB-83, is used to document repairs and alterations to piping systems."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 18,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 29,
+  "quote": "is used to document new construction and is not required for repairs or alterations of pressure piping systems"
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 18,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 26,
+  "quote": "ABSA Form AB-40, Boilers and Pressure Vessels Repair and Alteration Report, shall be used to document and certify each alteration and each repair in Alberta."
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 19,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 29,
+  "quote": "Pressure piping data reports must be retained on file by the owner for at least five years"
+ },
+ {
+  "entry": "ab-repair-alteration",
+  "block": 19,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 13,
+  "quote": "Documentation of repairs and alterations must be kept on file for the life of the equipment."
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 0,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 30,
+  "quote": "Hot tapping is the technique of attaching a welded branch fitting or a bolted or mechanical fitting to piping or equipment that is in service, and then creating an opening in that piping or equipment by drilling or cutting"
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 0,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 30,
+  "quote": "Hot tapping is deemed to be an alteration."
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 1,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 30,
+  "quote": "The process of hot tapping can be very hazardous."
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 1,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 31,
+  "quote": "The owner shall maintain documented procedures that cover the controls for all hot tap activities"
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 1,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 31,
+  "quote": "conducting job analysis and preparing the justification that no alternative method is feasible; [...] conducting a hazard evaluation and developing a risk mitigation plan"
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 2,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 30,
+  "quote": "Hot tapping of pressure piping systems and pressure vessels may be permitted. Hot tapping of boilers and boiler external piping is not permitted."
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 5,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 31,
+  "quote": "the hot tap procedure must be submitted to ABSA for each proposed hot tap"
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 5,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 31,
+  "quote": "may be authorized to perform hot taps without submitting individual hot tap procedures for registration"
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 6,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 31,
+  "quote": "hold a valid certificate of authorization permit for the hot tap activity"
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 6,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 31,
+  "quote": "The company creating an opening in the pressure equipment by drilling or cutting a portion of the item within the attached fitting shall have an Alberta certificate of authorization permit for this activity."
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 7,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 31,
+  "quote": "Only suitable hot tapping equipment and registered fittings shall be used."
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 7,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 31,
+  "quote": "certify the installation using an AB-83 form if the installation was performed on a pressure piping system"
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 8,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 31,
+  "quote": "Hot taps on pressure vessels shall be inspected and certified by an ABSA SCO."
+ },
+ {
+  "entry": "ab-hot-tap",
+  "block": 9,
+  "source": "absa-ab-513",
+  "file": "ab513",
+  "page": 30,
+  "quote": "The requirements for hot tapping that are contained in the Alberta Occupational Health and Safety Code apply to all hot tapping activities"
+ },
+ {
+  "entry": "ab-final-inspection",
+  "block": 0,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 10,
+  "quote": "A final construction inspection of the refrigeration system shall be performed by the owner’s representative and the ABSA Safety Codes Officer after the equipment has been installed and prior to commissioning/re-commissioning"
+ },
+ {
+  "entry": "ab-final-inspection",
+  "block": 2,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 10,
+  "quote": "verifying adequate safety relief device installation, [...] visual inspections of all pressure equipment, [...] pressure testing of the refrigeration system, [...] registration of pressure vessels in the system for the issuance of a Certificate of Inspection Permit, and [...] verification of the plant capacity for the plant registry."
+ },
+ {
+  "entry": "ab-final-inspection",
+  "block": 3,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 10,
+  "quote": "Additional installation inspections may consist of [...] baseline thickness readings of piping and pressure vessels subject to corrosion, [...] internal inspections of vessels, [...] checking for proper pipe supports, and [...] checking that all flange bolts are properly torqued."
+ },
+ {
+  "entry": "ab-final-inspection",
+  "block": 4,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 11,
+  "quote": "the safety valves have the correct set pressure, capacity and are piped to a safe location [...] the proper safety control devices are installed and in good working order"
+ },
+ {
+  "entry": "ab-final-inspection",
+  "block": 5,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 10,
+  "quote": "The ABSA Safety Codes Officer will request a copy of the AB-275 at this time."
+ },
+ {
+  "entry": "ab-final-inspection",
+  "block": 5,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 9,
+  "quote": "The local Safety Codes Officer requires a copy of the Manufacturer’s Data Report for any pressure vessels prior to the final installation inspection."
+ },
+ {
+  "entry": "ab-final-inspection",
+  "block": 6,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 10,
+  "quote": "The owner must involve a qualified contractor familiar with refrigeration system instrumentation, electrical, pipefitting, and inspection."
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 0,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 4,
+  "quote": "This document is intended primarily for ammonia refrigeration systems installed in recreational facilities (rinks, arenas etc.) or food processing/storage plants. It is not intended for large scale industrial facilities related to the oil & gas or petrochemical industries"
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 1,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 8,
+  "quote": "requires every owner to maintain an effective integrity management system for their pressure equipment"
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 1,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 8,
+  "quote": "covers the full lifecycle of their pressure equipment, encompassing design, construction, installation, operation, maintenance, inspection, and decommissioning"
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 3,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 9,
+  "quote": "The owner must select a manufacturer or contractor that holds a Certificate of Authorization Permit for the construction of the pressure equipment."
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 3,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 9,
+  "quote": "The owner should request a copy of the manufacturer or contractor’s Certificate of Authorization Permit to be part of the quality control file for the refrigeration system."
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 4,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 13,
+  "quote": "Maintenance must be performed by competent, qualified personnel, whether this is done by in-house staff or a qualified contractor hired by the owner."
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 5,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 16,
+  "quote": "The equipment records shall include design information, data reports, inspection plans, integrity assessment reports, repair and alteration records, Certificate of Inspection Permits, pressure relief valve servicing records, annual interlock checks"
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 6,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 14,
+  "quote": "All refrigeration pressure equipment installed in rinks, arenas, recreation facilities, food"
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 6,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 15,
+  "quote": "processing plants, cold storage facilities etc. must be inspected by an ABSA Safety Codes Officer regardless of any other inspections conducted."
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 7,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 12,
+  "quote": "The owner shall ensure that the brine is tested for pH, residual inhibitor, and iron content two times per year, at minimum."
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 7,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 12,
+  "quote": "Frequency of testing shall be increased should the system require the addition of ammonia or if there is a loss of brine."
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 8,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 13,
+  "quote": "The owner must also ensure that safety interlocks, control systems, and safety shutdowns are identified and calibrated annually. These inspections must be documented and kept as part of the equipment file records."
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 9,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 15,
+  "quote": "Owners shall perform annual reviews (self audits) of their integrity management system"
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 9,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 15,
+  "quote": "Any such review must be documented suitably"
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 10,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 9,
+  "quote": "Pressure relief valves shall be replaced or recertified at intervals no longer than five years."
+ },
+ {
+  "entry": "ab-538-owner-duties",
+  "block": 10,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 9,
+  "quote": "Pressure-limiting devices shall be tested at least once every 12 months for set point accuracy and for their ability to properly stop the affected equipment. [...] Other safety devices shall be tested at least once every 12 months"
+ },
+ {
+  "entry": "ab-ammonia-leak-report",
+  "block": 0,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 12,
+  "quote": "Any loss of containment (e.g. an ammonia leak) is considered a reportable incident to ABSA."
+ },
+ {
+  "entry": "ab-ammonia-leak-report",
+  "block": 1,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 15,
+  "quote": "Owners shall report unsafe conditions, accidents, and fires to the nearest ABSA office."
+ },
+ {
+  "entry": "ab-ammonia-leak-report",
+  "block": 1,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 15,
+  "quote": "Examples would be the release of ammonia, leak or failure of piping or piping components, failure of pressure vessels, leaking of evaporator tubes, which can"
+ },
+ {
+  "entry": "ab-ammonia-leak-report",
+  "block": 3,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 13,
+  "quote": "If an owner detects ammonia leaking into the brine, the ABSA Safety Codes Officer must be notified."
+ },
+ {
+  "entry": "ab-ammonia-leak-report",
+  "block": 4,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 12,
+  "quote": "A change in pH or loss of inhibitor requires immediate follow-up, as this may indicate a loss of containment."
+ },
+ {
+  "entry": "ab-ammonia-leak-report",
+  "block": 5,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 15,
+  "quote": "Owners shall report unsafe conditions, accidents, and fires to the nearest ABSA office."
+ },
+ {
+  "entry": "ab-ammonia-leak-report",
+  "block": 6,
+  "source": "absa-ib23-036",
+  "file": "ib23-036",
+  "page": 1,
+  "quote": "For information about pressure equipment in refrigeration service contact the local ABSA safety codes officer, email generalinq@absa.ca, or call (780) 437-9100"
+ },
+ {
+  "entry": "ab-ammonia-leak-report",
+  "block": 7,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 16,
+  "quote": "Information Bulletin IB18-004 (Reporting Unsafe Conditions, Accidents and Fires) was issued by the Administrator to clarify these requirements."
+ },
+ {
+  "entry": "ab-b52-authority",
+  "block": 0,
+  "source": "absa-ib23-036",
+  "file": "ib23-036",
+  "page": 1,
+  "quote": "Mechanical refrigeration systems include pressure equipment such as pressure vessels, pressure piping systems, fittings and safety relief devices. ABSA enforces the parts of CSA B52 respecting pressure equipment. This includes design registration, and inspection during construction and installation."
+ },
+ {
+  "entry": "ab-b52-authority",
+  "block": 1,
+  "source": "absa-ib23-036",
+  "file": "ib23-036",
+  "page": 2,
+  "quote": "The enforcement requirements for machinery rooms stipulated under CSA B52 is within the scope of the building discipline. For the machinery room construction, the building safety codes officer of the respective authority having jurisdiction (e.g. municipalities, accredited corporations etc.) shall be contacted"
+ },
+ {
+  "entry": "ab-b52-authority",
+  "block": 2,
+  "source": "absa-ib23-036",
+  "file": "ib23-036",
+  "page": 2,
+  "quote": "For a typical electrical installation, enforcement of requirements under the Canadian Electrical Code is the responsibility of the safety codes officer in the electrical discipline. Plumbing systems within a machinery room or other parts of the building are the responsibility of the safety codes officer in the plumbing discipline."
+ },
+ {
+  "entry": "ab-b52-authority",
+  "block": 4,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 6,
+  "quote": "It’s important to note the hierarchy of requirements specific to pressure equipment in refrigeration systems in Alberta. They are in descending order: [...] Safety Codes Act (SCA) [...] Pressure Equipment Safety Regulation (PESR) [...] Applicable ABSA AB-500 series documents [...] CSA B52 Mechanical Refrigeration Code [...] ASME B31.5 Refrigeration Piping and Heat Transfer Components"
+ },
+ {
+  "entry": "ab-b52-authority",
+  "block": 5,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 13,
+  "quote": "if there is a conflict between the provisions of the CSA B51 Code and other adopted codes or standards, the provisions of the CSA B51 Code shall prevail over the other codes or standards"
+ },
+ {
+  "entry": "ab-b52-authority",
+  "block": 6,
+  "source": "absa-ib23-036",
+  "file": "ib23-036",
+  "page": 1,
+  "quote": "email generalinq@absa.ca, or call (780) 437-9100"
+ },
+ {
+  "entry": "ab-b52-authority",
+  "block": 6,
+  "source": "absa-ib23-036",
+  "file": "ib23-036",
+  "page": 2,
+  "quote": "contact Alberta Municipal Affair’s Communication Inquiry Centre via telephone: 1-866-421-6929 or email safety.services@gov.ab.ca"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 3,
+  "quote": "The information provided on the following pages is for helpful reference only and is not a complete listing of all requirements contained in CSA B52."
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 3,
+  "quote": "all CSA B52 Mechanical Refrigeration Codes references are from the 2023 edition"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 2,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "shall discharge to the outside of the building, as required by Clause 7.3.6.1.2, on any system containing a) a Group A3 or B3 refrigerant; b) more than 3 kg of a Group A2, B1, B2L or B2 refrigerant; or c) more than 50 kg of a Group A1 or A2L refrigerant."
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 3,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "For A2L and B2L refrigerants including ammonia"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 3,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 1,
+  "quote": "Refrigeration class, type and amount: (A1, CO2, 100 kg)"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 4,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "a) not less than 4.6 m above the adjoining ground level or adjoining accessible roof level, b) not less than 2.1 m above any adjoining roof level limited to access by authorized personnel"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 5,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "not less than 7.6 m above any window, ventilation opening, pedestrian walkway or exit in any building"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 7,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "fashioned in a manner that prevents direct spray of discharged refrigerant on personnel in the vicinity, and shall prevent foreign material or debris from entering the discharge piping. Discharge piping shall allow for drainage of rain and snow and shall be adequately braced."
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 8,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "Ammonia from pressure-relief valves shall be discharged into one or more of the following: a) the atmosphere, as specified in Clauses 7.3.6.1.1 and 7.3.6.1.2; b) a tank containing"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 8,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "c) another treatment system that meets the requirements of the authority having jurisdiction"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 9,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "a tank containing 8 kg of water for each kilogram of ammonia that will be released in 1 h from the largest relief device connected to the discharge pipe. The water shall be prevented from freezing."
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 9,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "shall distribute ammonia in the bottom of the tank but not lower than 10 m below the maximum liquid level"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 10,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "If a pressure-relief valve is used under the conditions specified in Clause 7.1.3.1, a relief device system consisting of a pressure-relief valve, in parallel with a second pressure-relief valve"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 10,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "internal gross volume of 0.28 m3 or more. Each pressure-relief valve shall have sufficient capacity to prevent the pressure in the pressure vessel from rising more than 10% above the setting"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 10,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "Dual pressure-relief valves shall be installed with a three-way valve to allow testing or repair."
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 11,
+  "source": "absa-ib26-001",
+  "file": "ib26-001",
+  "page": 1,
+  "quote": "A certificate of authorization permit is required for a person to manufacture, service, repair, set, or seal a pressure relief valve under Section 11 of the Pressure Equipment Safety Regulation"
+ },
+ {
+  "entry": "ab-relief-discharge-piping",
+  "block": 11,
+  "source": "absa-ib26-001",
+  "file": "ib26-001",
+  "page": 1,
+  "quote": "selection, sizing, and installation of pressure relief devices in Alberta for which no certificate of authorization permit is required"
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 3,
+  "quote": "The information provided on the following pages is for helpful reference only and is not a complete listing of all requirements contained in CSA B52."
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 3,
+  "quote": "all CSA B52 Mechanical Refrigeration Codes references are from the 2023 edition"
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 2,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "Systems designed for operation over 103 kPa and containing 182 kg or more of Group A1 or 91 kg or more of all other refrigerants shall be constructed so that, in an emergency, the refrigerant can be safely and rapidly discharged into the atmosphere"
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 3,
+  "source": "absa-ib25-006",
+  "file": "ib25-006",
+  "page": 1,
+  "quote": "For a system to be installed in Alberta, CSA B52 Annex B Guideline for Emergency Discharge of Refrigerants must be followed to comply with the Clause 6.10 requirement except as provided below."
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 3,
+  "source": "absa-ib25-006",
+  "file": "ib25-006",
+  "page": 1,
+  "quote": "The report of the HAZOP study shall be signed by a professional engineer and shall be submitted to ABSA for evaluation."
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 3,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "Emergency Discharge System or HAZOP per IB25-006?"
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 4,
+  "source": "absa-ib25-006",
+  "file": "ib25-006",
+  "page": 1,
+  "quote": "consideration of elements such as fueling a fire in the immediate vicinity of the refrigerant system, release of stored energy leading to explosion, release of toxic fluids inside a building, safety of operators and others, and damage to property"
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 4,
+  "source": "absa-ib25-006",
+  "file": "ib25-006",
+  "page": 1,
+  "quote": "shall include all necessary actions required to make the system safe"
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 5,
+  "source": "absa-ib25-006",
+  "file": "ib25-006",
+  "page": 1,
+  "quote": "Annex B applies to Emergency Discharge lines only. Pressure relief valve discharge lines are covered in Clause 7.3.6."
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 6,
+  "source": "absa-ib25-006",
+  "file": "ib25-006",
+  "page": 1,
+  "quote": "Where the relief piping is in compliance with the requirements of CSA B52 Annex H, the use of Annex B, Clause B.2.2 is optional since the emergency line size determination is the responsibility of the design engineer."
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 7,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "The emergency discharge line shall be independent of any other line and shall be connected directly on top of the receiver, the condenser/receiver or other vessel used for storing liquid refrigerant."
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 8,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "No valve shall be installed between the vessel and the emergency discharge valve [...] The emergency valve shall not be smaller than the emergency line"
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 9,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "installed in a glass-fronted box that is painted bright red and placed outside the building in a location where it cannot be operated by anyone other than the plant operator, a firefighter, or a person who could be called on to open the valve in an emergency"
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 9,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "The valve shall be located at least 2.1 m above finished grade, except as permitted by the authority having jurisdiction"
+ },
+ {
+  "entry": "ab-emergency-discharge",
+  "block": 10,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "An emergency switch to stop the refrigeration equipment shall be provided alongside the emergency valve."
+ },
+ {
+  "entry": "ab-signs-pipe-labels",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 3,
+  "quote": "The information provided on the following pages is for helpful reference only and is not a complete listing of all requirements contained in CSA B52."
+ },
+ {
+  "entry": "ab-signs-pipe-labels",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 3,
+  "quote": "all CSA B52 Mechanical Refrigeration Codes references are from the 2023 edition"
+ },
+ {
+  "entry": "ab-signs-pipe-labels",
+  "block": 2,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 5,
+  "quote": "Each refrigeration system will have a permanent sign which is secured readily accessible and legible."
+ },
+ {
+  "entry": "ab-signs-pipe-labels",
+  "block": 3,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 5,
+  "quote": "name and address of installer [...] refrigerant type [...] lubricant type and amount [...] refrigerant weight [...] field test pressures applied [...] refrigerant capacity at design [...] prime mover rating (kW)"
+ },
+ {
+  "entry": "ab-signs-pipe-labels",
+  "block": 4,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 5,
+  "quote": "In addition systems containing more than 45 kg of refrigerant shall be provided with durable signs with letters not less than 13 mm."
+ },
+ {
+  "entry": "ab-signs-pipe-labels",
+  "block": 5,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 5,
+  "quote": "the main electrical disconnect [...] remote control switch(es) [...] pressure-limiting device(s) [...] each pressure vessel [...] the main shut off to each vessel [...] refrigerant piping indicating high-side or low-side, liquid or vapour"
+ },
+ {
+  "entry": "ab-signs-pipe-labels",
+  "block": 6,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 5,
+  "quote": "refrigerant weight [...] field test pressures applied"
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 3,
+  "quote": "The information provided on the following pages is for helpful reference only and is not a complete listing of all requirements contained in CSA B52."
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 0,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 3,
+  "quote": "all CSA B52 Mechanical Refrigeration Codes references are from the 2023 edition"
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 2,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "All pipes piercing the interior walls, ceiling, or floor of a shall be tightly sealed to the walls, ceiling, or floor through which they pass"
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 2,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "Flammable refrigerant machinery rooms shall meet the following requirements in addition to those specified in Clause 6.2."
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 2,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "For A2, B2, A3, B3 and ammonia refrigerants"
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 3,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 6,
+  "quote": "There shall be no openings that will permit passage of escaping refrigerant to other parts of the building."
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 4,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 6,
+  "quote": "Except as permitted by Clause 6.2.4.3, no open flames or apparatus to produce an open flame shall be installed in a machinery room"
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 6,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "No service containers shall be left connected to a system, except while refrigerant is being charged or withdrawn."
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 7,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 8,
+  "quote": "Refrigerant, in addition to that in the system, shall be stored only in a machinery room. Such refrigerant shall not exceed a maximum limit of 136 kg and shall be stored in acceptable storage containers. Storage of the refrigerant in any other room shall first be approved by the regulatory authority having jurisdiction."
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 8,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 9,
+  "quote": "Installation and service personnel working on a refrigeration system shall be equipped, on arrival at the premises, with the personal protective equipment required by the jurisdiction where the system is located."
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 9,
+  "source": "absa-ib23-036",
+  "file": "ib23-036",
+  "page": 2,
+  "quote": "The enforcement requirements for machinery rooms stipulated under CSA B52 is within the scope of the building discipline."
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 10,
+  "source": "absa-ib25-011",
+  "file": "ib25-011",
+  "page": 1,
+  "quote": "Update No. 1 to the 2023 edition of CSA B52 Mechanical refrigeration code was issued in April 2025 and is an integral part of the code."
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 10,
+  "source": "absa-ib25-011",
+  "file": "ib25-011",
+  "page": 1,
+  "quote": "Update No. 1 includes additions of new Clauses"
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 10,
+  "source": "absa-ib25-011",
+  "file": "ib25-011",
+  "page": 1,
+  "quote": "revisions of Clauses 3.1, 6.2.2, 6.2.2.2, 6.2.3, 6.2.5.3, 6.2.251, 6.3.1.1, and 6.3.2.4.2"
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 10,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "AB-275 Supplementary Page 5 of 7 2025-03"
+ },
+ {
+  "entry": "ab-machinery-room-piping",
+  "block": 11,
+  "source": "absa-ib25-011",
+  "file": "ib25-011",
+  "page": 1,
+  "quote": "Update No. 1 provides the requirements for exit doors and vestibules in mechanical rooms, additional requirements with respect to machinery rooms for flammable and toxic (including ammonia) refrigerants, and requirements for eyewash and safety shower units for ammonia machinery rooms."
+ },
+ {
+  "entry": "ab-decommissioning",
+  "block": 0,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 15,
+  "quote": "Pressure equipment that is decommissioned must be left in a condition that presents no risk to the public. Equipment must be properly vented and purged of any process fluid."
+ },
+ {
+  "entry": "ab-decommissioning",
+  "block": 1,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 15,
+  "quote": "Pressure equipment that is taken out of service as a result of its condition must be left in an unpressurized state and isolated from any process that may cause it to be pressurized."
+ },
+ {
+  "entry": "ab-decommissioning",
+  "block": 3,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 9,
+  "quote": "Partial and complete decommissioning and dismantling of refrigeration equipment shall be as per an accepted decommissioning plan (including a risk assessment) and shall be performed by individuals satisfying the requirements of local codes and regulations."
+ },
+ {
+  "entry": "ab-decommissioning",
+  "block": 4,
+  "source": "absa-ab-538",
+  "file": "ab538",
+  "page": 15,
+  "quote": "ABSA must be notified of the decommissioning of the equipment. This notification may be made using form AB-10 (Status Report)"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 0,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 6,
+  "quote": "If it is not possible to perform a hydrostatic test, then alternative testing may be considered. The organization responsible for the test must justify the rationale to, and seek acceptance from ABSA for the alternative test."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 1,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 7,
+  "quote": "Pneumatic testing of pressure piping systems in Alberta may be undertaken only by an organization that holds a certificate of authorization permit to construct pressure piping. If pneumatic testing is to be undertaken, the quality management system manual must describe the procedures"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 2,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 3,
+  "quote": "A registered application-specific test procedure in accordance with AB-532 is required if the pneumatic test procedure does not conform to AB-522."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 2,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 7,
+  "quote": "ABSA’s acceptance of the testing procedure can be obtained during the quality management system audit."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 3,
+  "source": "absa-ab-532",
+  "file": "ab532",
+  "page": 4,
+  "quote": "Pneumatic testing of pressure equipment requiring a test pressure greater than 103 kPa (15 psi) must be conducted in accordance with an application-specific pneumatic test procedure that is registered with ABSA, unless it is conducted on a pressure piping system and the test meets the requirements of ABSA document AB-522"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 5,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 7,
+  "quote": "The stored energy value will not exceed 1,677 kJ, [...] The pressure piping system is made of materials comprising only the following: [...] P-No. 1 carbon steels [...] P-No. 8 stainless steels [...] P-Nos. 31, 32, 33, 34, and 35 copper and brass alloys [...] The test medium is air or nitrogen"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 5,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 7,
+  "quote": "Any additional requirements of the applicable code of construction."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 6,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 7,
+  "quote": "Testing will be conducted at a temperature at least 17°C (30°F) above the piping system design minimum temperature"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 6,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 7,
+  "quote": "If the design minimum temperature is not specified, then the owner or his designee must establish the minimum test temperature, but in any case, the testing shall not be conducted at a temperature lower than 16°C (61°F)."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 7,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 7,
+  "quote": "An application-specific pneumatic test procedure must be submitted to ABSA for review and acceptance prior to the test when any of these limits are not met."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 8,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 7,
+  "quote": "The 1,677 kJ stored energy threshold was calculated using the equation in ASME PCC-2"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 8,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 7,
+  "quote": "Test Pressure: 2,172 kPa (315 psi); [...] Volume: 0.5 m3 (18 ft3)"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 8,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 11,
+  "quote": "The calculation outcome will result in a relatively higher volume for lower pressures, and conversely lower volume for higher pressures"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 9,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 12,
+  "quote": "[psi] [ft3] [kPa] [m3]"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 9,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 12,
+  "quote": "250 22.84 1724 0.647 [...] 300 18.52 2068 0.524 [...] 400 13.33 2758 0.378 [...] 500 10.35 3447 0.293"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 9,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 11,
+  "quote": "VOLUME (V) including volume of any vessels that will be tested with this piping system"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 10,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 6,
+  "quote": "If a pneumatic pressure test is selected, it shall be performed at the test pressure defined in accordance with the code of construction (usually 110% of the design pressure)."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 11,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 9,
+  "quote": "The AQP holder is responsible to conduct an appropriate hazard assessment to ensure suitable engineered and administrative controls are in place"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 11,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 9,
+  "quote": "A standard minimum safe distance of 30 meters may be used"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 11,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 9,
+  "quote": "may, unless the hazard assessment suggests otherwise, reduce this safe distance limit by one or more of the following: - Installing properly designed and fabricated barriers"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 12,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 8,
+  "quote": "A pressure relief device (PRD) shall be provided for the test, and shall be capacity-certified with a category ‘G’ fitting CRN that is valid in Alberta."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 12,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 15,
+  "quote": "It is not permitted to use a pressure regulator instead of a certified PRD."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 12,
+  "source": "absa-ab-532",
+  "file": "ab532",
+  "page": 11,
+  "quote": "It is not permitted to use a pressure regulator instead of a certified pressure relief valve."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 13,
+  "source": "absa-ab-532",
+  "file": "ab532",
+  "page": 11,
+  "quote": "set at pressure not higher than the test pressure plus the lesser of 345 kPa (50 psi) or 10% of the test pressure"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 13,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 8,
+  "quote": "The set pressure for the PRD shall meet the requirements of the code of construction for such a device"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 13,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 15,
+  "quote": "The set point of the PRD shall not be greater than the test pressure, plus the lesser of 345 kPa (50 psi) or 10% of the test pressure."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 14,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 15,
+  "quote": "Parts of mechanically assembled systems must not be adjusted while the system is under pressure."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 14,
+  "source": "absa-ab-532",
+  "file": "ab532",
+  "page": 13,
+  "quote": "All assembled connections such as flanged and threaded joints, bolted closures and covers, and other components that can be separated from the tested system must be checked prior to pressurization"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 15,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 16,
+  "quote": "The procedure must address the dangers of confined space and the possibility of asphyxiation from a test medium such as nitrogen. This danger is especially high should a leak occur, or at the time of depressurization."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 17,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 6,
+  "quote": "the vessel has been previously tested; [...] the MAWP of the vessel is greater than or equal to the piping design pressure; [...] the test temperature will be at least 17°C (30°F) above the vessel MDMT; and, [...] the volume of the vessel is included in the stored energy calculations"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 18,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 8,
+  "quote": "shall be designed and constructed to the same code of construction as the pressure piping system to be tested, and shall be suited to at least the same design conditions"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 18,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 8,
+  "quote": "the manifold design need not1 be registered"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 18,
+  "source": "absa-ab-522",
+  "file": "ab522",
+  "page": 8,
+  "quote": "the manifold shall be inspected by the Owner, with that inspection being documented an AB-83"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 19,
+  "source": "absa-ab-532",
+  "file": "ab532",
+  "page": 11,
+  "quote": "The test manifold design shall be registered in accordance with the PESR Section 14 and CSA B51."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 19,
+  "source": "absa-ab-532",
+  "file": "ab532",
+  "page": 13,
+  "quote": "must be submitted to ABSA’s Design Survey department for registration prior to conducting the test"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 19,
+  "source": "absa-ab-532",
+  "file": "ab532",
+  "page": 13,
+  "quote": "in the case of a pneumatic test on a pressure piping system, a letter from the Owner accepting the use of pneumatic testing"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 20,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "The system shall sustain the test pressure for a minimum test period of 2 hr."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 20,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 2,
+  "quote": "ABSA SCO shall witness the system pressure test."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 21,
+  "source": "absa-ib23-016",
+  "file": "ib23-016",
+  "page": 1,
+  "quote": "Information Bulletin No. IB23-016 WITHDRAWN 2024-10-10 April 18, 2023 REPLACED BY IB24-010"
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 0,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 1,
+  "quote": "is a system that all pressure containing components for the primary refrigerant have been constructed, assembled and tested together as a system at the factory"
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 1,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 2,
+  "quote": "may be exempt if all the clauses of 5.2 including the following conditions are met"
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 1,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 1,
+  "quote": "may be exempt from design registration, fabrication inspections and field testing if the system is covered by one of the standards listed in CSA B52 clause 5.2 b) and is tested and certified by an accredited certification body at the factory"
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 2,
+  "source": "absa-ib25-004",
+  "file": "ib25-004",
+  "page": 1,
+  "quote": "cannot be considered a certified factory assembled refrigeration system per Clause 5.2 of CSA B52:23. Additional pressure piping system or refrigeration components are necessary, and field assembly is required to complete the refrigeration system."
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 4,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 2,
+  "quote": "A1 or A2L with a prime mover rating of 500 kW or less, or [...] Other than A1 or A2L with a prime mover rating of 125 kW or less"
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 5,
+  "source": "absa-ab-275",
+  "file": "ab275",
+  "page": 7,
+  "quote": "For A2L and B2L refrigerants including ammonia"
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 5,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 2,
+  "quote": "Other than A1 or A2L with a prime mover rating of 125 kW or less"
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 6,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 2,
+  "quote": "Independent of each other and not connected with a common header on the refrigerant side or other means such that failure of one system will not impact on another system, or [...] interconnected and the total rating of all prime movers added together does not exceed the kW rating"
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 7,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 2,
+  "quote": "This exemption and information bulletin does not apply to refrigerant-containing pressure vessels (e.g., heat exchanger, refrigerant storage tank), portions of systems, individual components or field-installed piping and fittings."
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 8,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 2,
+  "quote": "A factory supplied document must be presented to ABSA at the time of installation prior to operation."
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 8,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 2,
+  "quote": "Traceability to the specific certified factory assembled refrigeration system (i.e. specific serial number or series of serial numbers). [...] Prime mover nameplate kW capacity."
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 8,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 2,
+  "quote": "A signature by a factory representative confirming that the system has been tested and is certified by an accredited certification body."
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 9,
+  "source": "absa-ib25-003",
+  "file": "ib25-003",
+  "page": 2,
+  "quote": "All other provisions of CSA B52 shall be complied with as applicable, including the total refrigerant charge limit, occupancy classification, the use of machinery room, etc."
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 10,
+  "source": "absa-ib25-004",
+  "file": "ib25-004",
+  "page": 3,
+  "quote": "Field assembled piping and pressure vessels shall follow the requirements in CSA B51 and CSA B52:23."
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 10,
+  "source": "absa-ib25-004",
+  "file": "ib25-004",
+  "page": 2,
+  "quote": "Welding and brazing performed in the field shall follow CSA B52:23 and CSA B51."
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 11,
+  "source": "absa-ib25-004",
+  "file": "ib25-004",
+  "page": 2,
+  "quote": "Design needs to be registered in accordance with the Pressure Equipment Safety Regulation"
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 11,
+  "source": "absa-ib25-004",
+  "file": "ib25-004",
+  "page": 3,
+  "quote": "Prior to the initial operation, and after completion of the construction, the hybrid refrigeration system shall be tested in accordance with Section 30 of the Pressure Equipment Safety Regulation."
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 12,
+  "source": "absa-ib25-004",
+  "file": "ib25-004",
+  "page": 3,
+  "quote": "The hybrid refrigeration system and all its refrigeration components shall be documented on the AB-83 and AB-275 as applicable."
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 12,
+  "source": "absa-ib25-004",
+  "file": "ib25-004",
+  "page": 1,
+  "quote": "It is typical that these hybrid refrigeration systems require ABSA field inspection activities."
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 13,
+  "source": "absa-ib23-035",
+  "file": "ib23-035",
+  "page": 1,
+  "quote": "Information Bulletin No. IB23-035 WITHDRAWN 2025-03-06 August 21, 2023 REPLACED BY IB25-003"
+ },
+ {
+  "entry": "ab-packaged-hybrid",
+  "block": 13,
+  "source": "absa-ib23-035",
+  "file": "ib23-035",
+  "page": 1,
+  "quote": "DESCRIPTION: Design Registration of Components used in Mechanical Refrigeration Systems rated at 125 kW or less"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 0,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 1,
+  "quote": "CSA B52-13, Mechanical Refrigeration Code 2023 Edition"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 0,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 1,
+  "quote": "Information Bulletin No. IB24-002 Rev.13 October 1, 2026"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 1,
+  "source": "absa-ib25-011",
+  "file": "ib25-011",
+  "page": 1,
+  "quote": "The 2023 edition of CSA B52 Mechanical refrigeration code with Update No. 1 is declared in force."
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 1,
+  "source": "absa-ib25-011",
+  "file": "ib25-011",
+  "page": 1,
+  "quote": "was issued in April 2025 and is an integral part of the code"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 2,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 2,
+  "quote": "ASME B31.5 - 2013, Refrigeration Piping and Heat Transfer Components 2022 Edition"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 3,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 1,
+  "quote": "CSA B51-14, Boiler, Pressure Vessel and Pressure Piping Code (parts 1, 2, and 3) 2019 Edition"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 3,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 3,
+  "quote": "the Minister issued the order to not adopt CSA B51:24, and CSA B51:19 will remain in force"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 4,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 2,
+  "quote": "ASME Boiler and Pressure Vessel Code - 2015"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 4,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 2,
+  "quote": "This code is adopted with limitations on the use of ASME Section VIII-2, Part 5; see PESR 6(d) for details. 2025 Edition"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 6,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 1,
+  "quote": "Although section 6 of the Pressure Equipment Safety Regulation lists specific editions of the codes and standards that it declares in force"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 6,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 1,
+  "quote": "CSA B52-13, Mechanical Refrigeration Code 2023 Edition"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 6,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 2,
+  "quote": "ASME B31.5 - 2013, Refrigeration Piping and Heat Transfer Components 2022 Edition"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 7,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 1,
+  "quote": "the new document automatically comes into force on the first day of the month following one year after that replacement is published unless the Minister publishes an order"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 7,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 1,
+  "quote": "newer published editions of these documents can be used before they become mandatory unless specified differently in this document"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 8,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 3,
+  "quote": "Updates (CSA), Tentative Interim Amendments (NFPA), and other documents that are not part of the codes declared in force. These documents shall not be used unless accepted by the Administrator or Safety Codes Officer on the case-by-case basis."
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 8,
+  "source": "absa-ib25-011",
+  "file": "ib25-011",
+  "page": 1,
+  "quote": "The 2023 edition of CSA B52 Mechanical refrigeration code with Update No. 1 is declared in force."
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 8,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 3,
+  "quote": "IB25-011 – CSA B52 Mechanical Refrigeration Code, 2023 edition in Force with Update No. 1 issued in April 2025"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 10,
+  "source": "absa-ib24-002",
+  "file": "ib24-002r13",
+  "page": 2,
+  "quote": "The 2026 Edition was published on September 11, 16, 2026"
+ },
+ {
+  "entry": "ab-codes-in-force",
+  "block": 11,
+  "source": "absa-ab-518",
+  "file": "ab518",
+  "page": 28,
+  "quote": "provide information about the code of construction including edition"
+ },
+ {
+  "entry": "ab-sa105-cold-flanges",
+  "block": 0,
+  "source": "absa-ib26-007",
+  "file": "ib26-007",
+  "page": 1,
+  "quote": "provides compliance guidance to designers, manufacturers, end- users and inspectors of certain pressure vessels constructed to the 2025 Edition of ASME Section VIII, Division 1"
+ },
+ {
+  "entry": "ab-sa105-cold-flanges",
+  "block": 2,
+  "source": "absa-ib26-007",
+  "file": "ib26-007",
+  "page": 1,
+  "quote": "Based on industry experience with SA-105 flanges having poor low-temperature toughness properties, the 2019 edition of ASME VIII-1 introduced more stringent requirements for impact test exemption of SA-105 flange materials."
+ },
+ {
+  "entry": "ab-sa105-cold-flanges",
+  "block": 4,
+  "source": "absa-ib26-007",
+  "file": "ib26-007",
+  "page": 2,
+  "quote": "subparagraph UCS-66(c)(1) provides for a separate impact test exemption for certain"
+ },
+ {
+  "entry": "ab-sa105-cold-flanges",
+  "block": 4,
+  "source": "absa-ib26-007",
+  "file": "ib26-007",
+  "page": 2,
+  "quote": "to raise the impact test exemption temperature for ferritic steel flanges to 0°F (-18°C) when they are provided in the as-forged condition. An exemption temperature of -20°F (-29°C) is still permitted for such flanges when they are produced to fine-grain practice and either normalized, normalized and tempered, or quenched and tempered after forging."
+ },
+ {
+  "entry": "ab-sa105-cold-flanges",
+  "block": 5,
+  "source": "absa-ib26-007",
+  "file": "ib26-007",
+  "page": 4,
+  "quote": "Other construction codes have not yet been revised to reflect the recognized problems with SA-105 flange material, and may continue to allow it to be used to an MDMT of -20°F without imposing additional requirements."
+ },
+ {
+  "entry": "ab-sa105-cold-flanges",
+  "block": 5,
+  "source": "absa-ib26-007",
+  "file": "ib26-007",
+  "page": 4,
+  "quote": "caution is warranted when considering the use of SA-105 flanges in low-temperature services for which they may not be suitable"
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 22,
+  "source": "absa-ib24-010",
+  "file": "ib24-010",
+  "page": 1,
+  "quote": "A registered application-specific test procedure is required if the pneumatic test procedure does not conform to AB-522."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 22,
+  "source": "absa-ib24-010",
+  "file": "ib24-010",
+  "page": 1,
+  "quote": "This Information Bulletin replaces IB23-016 which has been withdrawn."
+ },
+ {
+  "entry": "ab-pneumatic-test",
+  "block": 22,
+  "source": "absa-ib24-010",
+  "file": "ib24-010",
+  "page": 2,
+  "quote": "Hydrostatic pressure testing with water is the preferred method, as pneumatic testing is inherently more hazardous than a hydrostatic test of the same volume, pressure, and temperature."
+ }
+]

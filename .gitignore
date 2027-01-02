@@ -1,3 +1,6 @@
 node_modules
 dist
 *.zip
+
+# Downloaded source documents. Other people own these, so they are never uploaded.
+tools/library/

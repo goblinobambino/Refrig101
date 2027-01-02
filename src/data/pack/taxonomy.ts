@@ -29,6 +29,8 @@ export const categories: PackCategory[] = [
     ['mech-pumps', 'Pump installation'],
     ['mech-installation', 'Equipment setting and alignment'],
     ['mech-testing', 'Testing, evacuation and commissioning'],
+    ['mech-codes-bc', 'BC codes, permits and inspection'],
+    ['mech-codes', 'Alberta codes, permits and inspection'],
   ]),
   ...inSection('equipment', [
     ['eq-compressors', 'Compressors'],
@@ -75,6 +77,8 @@ export const categories: PackCategory[] = [
     ['dr-supports', 'Supports and structural details'],
   ]),
   ...inSection('knowledge', [
+    ['kn-safety', 'Ammonia and CO2 safety'],
+    ['kn-incidents', 'What went wrong: real incidents'],
     ['kn-refrigeration', 'Refrigeration theory'],
     ['kn-heat-transfer', 'Heat transfer'],
     ['kn-fluid-flow', 'Fluid flow and pumping'],

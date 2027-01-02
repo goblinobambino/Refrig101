@@ -41,8 +41,8 @@ test('finds words inside documents, with the page, in the current revision only'
   expect(hits(await search('older equipment built serviced'), 'page').filter(h => h.route.includes('manual-a'))).toEqual([]);
 });
 test('the index follows what the person adds, changes and deletes', async () => {
-  const id = await saveNote({ref: 'entry:pipe', body: 'blueberry header by door'}); let h = hits(await search('blueberry')); expect(h).toMatchObject([{title: 'Pipe size', route: '#/pipe', ref: 'note:' + id}]);
-  await saveNote({id, ref: 'entry:pipe', body: 'raspberry'}); expect((await search('blueberry')).count).toBe(0); expect((await search('raspberry')).count).toBe(1); await deleteNote(id); expect((await search('raspberry')).count).toBe(0);
+  const id = await saveNote({ref: 'entry:pipe', body: 'zucchini header by door'}); let h = hits(await search('zucchini')); expect(h).toMatchObject([{title: 'Pipe size', route: '#/pipe', ref: 'note:' + id}]);
+  await saveNote({id, ref: 'entry:pipe', body: 'raspberry'}); expect((await search('zucchini')).count).toBe(0); expect((await search('raspberry')).count).toBe(1); await deleteNote(id); expect((await search('raspberry')).count).toBe(0);
   d.exec(`INSERT INTO manufacturer(id,name,origin,updated_at) VALUES('u','Zubrowka Works','user',''); INSERT INTO equipment_model(id,manufacturer_id,equipment_type_id,model,origin,updated_at) VALUES('ux','u','motor','QX-9000','user',''); INSERT INTO stored_file VALUES('f','a','application/pdf',1,'x',''); INSERT INTO document(id,title,doc_type,manufacturer_id,origin,updated_at) VALUES('ud','Grease guide','service','u','user','');
     INSERT INTO document_revision(id,document_id,revision,state,file_id,added_at) VALUES('ur','ud','','current','f',''); INSERT INTO document_page VALUES('ur',7,'the gudgeon pin')`);
   expect(await refs('zubrowka')).toEqual(expect.arrayContaining(['maker:u', 'model:ux', 'doc:ud'])); expect(await refs('qx-9000')).toContain('model:ux'); expect(hits(await search('gudgeon'))[0].route).toBe('#/doc/ud?rev=ur&page=7');
