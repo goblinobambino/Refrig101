@@ -1,4 +1,5 @@
 /** Plain words for directions and for what is still wrong. Pure. */
+import type {Split} from '../../domain/iso/edit';
 import {armsAt, pieceOf} from '../../domain/iso/engine';
 import type {Iso, Problem, V3, Worked} from '../../domain/iso/types';
 /** North, then clockwise seen from above. */
@@ -17,6 +18,13 @@ export function measureTo(iso: Iso, w: Worked, id: string): string[] {
   const p = pieceOf(w, id), r = iso.runs.find(x => x.id === id); if (!p || !r) return []; const all = p.warnings.filter(t => /the length is (measured|taken) to/i.test(t)); if (!p.runs || p.runs.length < 2) return all;
   const names = [r.a, r.b].filter(n => armsAt(iso, n).filter(a => p.runs!.includes(a.run.id)).length < 2).map(n => (w.fitted.get(n)?.name ?? '').toLowerCase()), kinds = ['reducer', 'coupling', 'straight joint', 'union', 'flange', 'cap']; // one pipe in several parts: only what is at the ends of this part
   return all.filter(t => kinds.some(k => t.toLowerCase().includes(k) && names.some(n => n.includes(k))));
+}
+const ENDS: Record<string, string> = {up: 'top', down: 'bottom'};
+/** Asks for one distance in a run that has become two. Says which end to measure from by where it is and what is there, because both ends are often the same elbow. */
+export function splitQuestion(iso: Iso, w: Worked, s: Split): string {
+  const r = iso.runs.find(x => x.id === s.runs[0])!, q = iso.runs.find(x => x.id === s.runs[1])!, from = r.a === s.node ? r.b : r.a, to = q.a === s.node ? q.b : q.a, at = (id: string) => iso.nodes.find(n => n.id === id)!, low = (t: string) => t && t[0].toLowerCase() + t.slice(1), /* short, so the keys below stay in sight */ name = (id: string) => low((w.fitted.get(id)?.name ?? '').split(',')[0]);
+  const a = at(from), b = at(to), where = direction(a.at.map((v, i) => v - b.at[i]) as V3, iso.north).toLowerCase().split(', ').map(x => ENDS[x] ?? x).join(' '), what = [name(from), a.tag].filter(Boolean).join(', ');
+  return `How far from the ${where} end${what ? ` (${what})` : ''} to the middle of the ${name(s.node) || 'new point'}?`;
 }
 export type Trouble = {problems: Problem[]; missing: number; short: string};
 /** The one line that is always on screen. Missing lengths are counted apart, because they are the usual thing to go and measure. */

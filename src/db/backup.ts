@@ -9,6 +9,8 @@ import {MIGRATIONS} from './schema';
 import {changed, checkProblem} from './repo';
 import {rebuildIndex} from './search';
 import {refile, soundSpecs} from './specs';
+import {dropSteps} from './drawings';
+import {dropAll, storeFirst} from './unsaved';
 import {openZip, type Entry} from './zip';
 import {check} from '../domain/iso/edit';
 
@@ -40,7 +42,7 @@ export async function myCounts(): Promise<Counts & {bytes: number}> { return (aw
 
 // ---- making one
 export async function makeBackup(withFiles: boolean, onStep: (s: string) => void = () => {}): Promise<{file: File; counts: Counts; /** documents whose file could not be read, so it is not in the backup */ missing: string[]}> {
-  const read = async (t: string, w: string) => all<Row>(`SELECT * FROM ${t} WHERE ${w} ORDER BY rowid`), data = {} as Data, around = {} as Backup['around'];
+  await storeFirst('No backup was made.'); const read = async (t: string, w: string) => all<Row>(`SELECT * FROM ${t} WHERE ${w} ORDER BY rowid`), data = {} as Data, around = {} as Backup['around'];
   for (const t of TABLES) data[t] = await read(t, MINE[t]); for (const t of ['equipment_type', 'manufacturer', 'equipment_model'] as const) around[t] = await read(t, AROUND[t]);
   const unread = data.drawing.filter(r => !drawable(r)); data.drawing = data.drawing.filter(r => !unread.includes(r)); // one that cannot be read would make the whole backup impossible to restore
   const parts: BlobPart[] = [], missing: string[] = unread.map(r => `drawing “${r.title}”`), head: Backup = {app: APP, format: FORMAT, schema: MIGRATIONS.length, created: now(), withFiles, data, around};
@@ -54,6 +56,10 @@ export async function makeBackup(withFiles: boolean, onStep: (s: string) => void
   zip.end(); if (fail) throw fail;
   return {file: new File(parts, `refrigeration-backup-${head.created.slice(0, 10)}.zip`, {type: 'application/zip'}), counts: count(data), missing};
 }
+
+const KINDS: [keyof Counts, string, string][] = [['drawings', 'drawing', 'drawings'], ['jobs', 'job', 'jobs'], ['notes', 'note', 'notes'], ['documents', 'document', 'documents'], ['specs', 'spec', 'specs'], ['models', 'model you added', 'models you added'], ['makers', 'maker you added', 'makers you added'], ['checks', 'check', 'checks'], ['favourites', 'favourite', 'favourites']];
+/** What a restore would take away with nothing in the backup to put in its place, said in words. */
+export const willGo = (backup: Counts, phone: Counts): string[] => KINDS.filter(([k]) => phone[k] && !backup[k]).map(([k, one, more]) => `This backup has no ${more}. The ${phone[k] === 1 ? one : `${phone[k]} ${more}`} on this phone will be removed.`);
 
 // ---- reading one
 export class BackupProblem extends Error {}
@@ -98,7 +104,7 @@ export async function openBackup(file: Blob): Promise<Opened> {
     if (zip.has(name)) { const bytes = await pull(name, Number(f.size)); if (!bytes || bytes.length !== f.size || await hex(bytes) !== f.sha256) no(BROKEN); inside.push(String(f.id)); }
     else { try { if ((await files.get(String(f.id))).size !== f.size) missing++; } catch { missing++; } } }
 
-  const apply: Opened['apply'] = (onStep = () => {}) => exclusive(async () => { // never while a document is being added: the two would undo each other
+  const apply: Opened['apply'] = async (onStep = () => {}) => { await storeFirst('Nothing was restored, and nothing was changed.'); await exclusive(async () => { // never while a document is being added: the two would undo each other
     const fresh: string[] = [], rename = new Map<string, string>();
     try {
       const had = (await all<{id: string}>('SELECT id FROM stored_file')).map(x => x.id), old = new Set(had);
@@ -107,11 +113,11 @@ export async function openBackup(file: Blob): Promise<Opened> {
         fresh.push(at); await tx(unsettle([at])); await files.put(at, x.slice().buffer as ArrayBuffer); }
       const r = (v: string | number | null) => rename.get(String(v)) ?? v, mapped: Data = {...d, stored_file: d.stored_file.map(f => ({...f, id: r(f.id)})), document_revision: d.document_revision.map(x => ({...x, file_id: r(x.file_id)}))};
       const stmts = await statements(mapped, around), ids = mapped.stored_file.map(f => String(f.id)), going = had.filter(id => !ids.includes(id));
-      onStep('Saving'); await tx([...stmts, ...settle(fresh), ...unsettle(going)]);
+      onStep('Saving'); await tx([...stmts, ...settle(fresh), ...unsettle(going), dropSteps]);
     } catch (e) { await clearUnsettled().catch(() => {}); console.warn('restore', e); const m = String((e as Error)?.message ?? e);
       throw new BackupProblem(/not saving anything/.test(m) ? m : /storage|quota|space/i.test(m) ? 'There is not enough free space on this phone. Nothing was changed.' : 'This backup does not fit together, so it was not used. Nothing on this phone was changed.'); }
-    await clearUnsettled().catch(() => {}); changed();
-  });
+    dropAll(); await clearUnsettled().catch(() => {}); changed();
+  }); };
   return {created: b.created, counts: count(d), withFiles: b.withFiles === true, missing, apply};
 }
 async function same(id: string, x: Uint8Array) { try { const f = await files.get(id); return f.size === x.length && await hex(await f.arrayBuffer()) === await hex(x); } catch { return false; } }

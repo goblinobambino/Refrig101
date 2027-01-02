@@ -4,6 +4,7 @@ import {Btn, Chips, Empty, NumField, Pick, Row, Section, Seg, Text, useUi} from 
 import {DN, SIZES, pipeOf} from '../../data/tables';
 import {setNode} from '../../domain/iso/edit';
 import {armsAt, branchAt, fittingName, tablesFor} from '../../domain/iso/engine';
+import {inchMark} from '../../domain/iso/render';
 import type {Plane} from '../../domain/iso/project';
 import type {Iso, Joint, Node, Part, Run, ValveType, Worked} from '../../domain/iso/types';
 import {fitSch, JOINT, PLANES, schedule, type Pen, type Shape} from './iso';
@@ -58,7 +59,7 @@ export function PartSheet({title, iso, node, joint: given, shape, done}: {/** of
 /** Typed from the weld procedure and the job. There is no figure here to start from. */
 export function GapsSheet({iso, set}: {iso: Iso; set: (d: Iso) => void}) {
   const ui = useUi(), put = (k: keyof Iso['gaps']) => (v: string) => { const next = {...iso, gaps: {...iso.gaps, [k]: v.trim()}}; if (v.trim() !== (iso.gaps[k] ?? '')) set(next); ui.open(<GapsSheet iso={next} set={set} />); };
-  return <><h2>Weld gaps and gaskets</h2><p className="small">For this drawing only. Take them from the weld procedure and the job.</p><NumField label="Root gap at butt welds" kind="len" value={iso.gaps.bw} onChange={put('bw')} /><NumField label="Gap in the socket at socket welds" kind="len" value={iso.gaps.sw} onChange={put('sw')} /><NumField label="Gasket thickness at bolted flanges" kind="len" value={iso.gaps.gasket ?? ''} onChange={put('gasket')} /><Btn main onClick={ui.close}>Done</Btn></>;
+  return <><h2>Weld gaps and gaskets</h2><p className="small">For this drawing only. Take them from the weld procedure and the job.</p><NumField label="Root gap at butt welds" kind="len" value={iso.gaps.bw} show={inchMark(iso.gaps.bw)} onChange={put('bw')} /><NumField label="Gap in the socket at socket welds" kind="len" value={iso.gaps.sw} show={inchMark(iso.gaps.sw)} onChange={put('sw')} /><NumField label="Gasket thickness at bolted flanges" kind="len" value={iso.gaps.gasket ?? ''} show={inchMark(iso.gaps.gasket ?? '')} onChange={put('gasket')} /><Btn main onClick={ui.close}>Done</Btn></>;
 }
 
 export function ProblemSheet({iso, t, worked, pick, gaps}: {iso: Iso; t: Trouble; worked: Worked; pick: (p: Picked) => void; gaps: () => void}) {

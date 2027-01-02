@@ -33,28 +33,35 @@ export async function loadDrawing(id: string): Promise<Loaded | null> {
 }
 const insert = (id: string, jobId: string, title: string, d: Drawing): Stmt => { const t = now(); return ['INSERT INTO drawing(id,job_id,title,kind,body,created_at,updated_at) VALUES(?,?,?,?,?,?,?)', [id, jobId, title, d.kind, JSON.stringify(d), t, t]]; };
 export async function addDrawing(jobId: string, title: string, d: Drawing): Promise<string> { const id = uid(); await tx([insert(id, jobId, named(title, 'drawing'), d)]); changed(); return id; }
-export async function renameDrawing(id: string, title: string) { await run('UPDATE drawing SET title=?, updated_at=? WHERE id=?', [named(title, 'drawing'), now(), id]); changed(); }
+/** The name in the title block follows the name of the drawing for as long as the two are the same. One the person made different is left alone. */
+export const retitled = <T extends Drawing>(d: T, from: string, to: string): T => d.title.drawing.trim() === from.trim() ? {...d, title: {...d.title, drawing: to}} : d;
+export async function renameDrawing(id: string, title: string) {
+  const to = named(title, 'drawing'), o = await loadDrawing(id); if (!o) return; const d = o.drawing && retitled(o.drawing, o.row.title, to);
+  await run('UPDATE drawing SET title=?, body=?, updated_at=? WHERE id=?', [to, d && d !== o.drawing ? JSON.stringify(d) : o.body, now(), id]); changed();
+}
 export async function duplicateDrawing(id: string): Promise<string> {
   const o = await loadDrawing(id); if (!o?.drawing) throw new Error('That drawing could not be read, so it was not copied.');
   const names = new Set((await drawingsIn(o.row.job_id)).map(d => d.title)), base = o.row.title.replace(/ copy( \d+)?$/, ''); let title = `${base} copy`; for (let n = 2; names.has(title); n++) title = `${base} copy ${n}`;
-  const to = uid(); await tx([insert(to, o.row.job_id, title, o.drawing)]); changed(); return to;
+  const to = uid(); await tx([insert(to, o.row.job_id, title, retitled(o.drawing, o.row.title, title))]); changed(); return to;
 }
 export async function deleteDrawing(id: string) { const r = await one<DrawingRow>(`SELECT ${COLS} FROM drawing WHERE id=?`, [id]); if (!r) return; await tx([...forget('drawing:' + id, r.title), ['DELETE FROM drawing WHERE id=?', [id]]]); changed(); }
 
 // ---- saving while drawing
 /**
  * Writes every change at once, one write at a time. If changes come faster than the phone can store them, the newest wins,
- * so what is stored is always a whole drawing. `onState` hears when a save fails and when one works again.
+ * so what is stored is always a whole drawing. `onState` hears when a save fails and when one works again. A failed save is tried again by itself, less and less often.
  */
-export function saver(id: string, onState: (s: 'saving' | 'saved' | 'failed') => void, write = (body: string) => run('UPDATE drawing SET body=?, updated_at=? WHERE id=?', [body, now(), id])) {
-  let next: string | null = null, busy: Promise<void> | null = null;
-  const go = async () => { try { while (next !== null) { const body: string = next; next = null; try { await write(body); } catch { if (next === null) { next = body; onState('failed'); return; } continue; } if (next === null) onState('saved'); } } finally { busy = null; } };
-  const start = () => busy ?? (busy = go());
-  return {save: (d: Drawing) => { next = JSON.stringify(d); onState('saving'); return start(); }, /** tries again after a failure */ retry: () => { if (next !== null) onState('saving'); return start(); }, pending: () => next !== null || busy !== null};
+export function saver(id: string, onState: (s: 'saving' | 'saved' | 'failed') => void, write = (body: string) => run('UPDATE drawing SET body=?, updated_at=? WHERE id=?', [body, now(), id]), wait = (n: number) => Math.min(60_000, 2000 * 2 ** n)) {
+  let next: string | null = null, busy: Promise<void> | null = null, fails = 0, timer: ReturnType<typeof setTimeout> | undefined, off = false;
+  const go = async () => { try { while (next !== null) { const body: string = next; next = null; try { await write(body); } catch { if (off) return; if (next === null) { next = body; timer = setTimeout(() => void start(), wait(fails++)); onState('failed'); return; } continue; } fails = 0; if (next === null && !off) onState('saved'); } } finally { busy = null; } };
+  const start = (): Promise<void> => { clearTimeout(timer); return busy ?? (next === null ? Promise.resolve() : busy = go()); };
+  return {save: (d: Drawing) => { if (off) return Promise.resolve(); next = JSON.stringify(d); if (!fails) onState('saving'); return start(); }, /** tries again after a failure */ retry: () => { if (next !== null) onState('saving'); return start(); }, pending: () => next !== null || busy !== null,
+    /** tries now and says whether everything is stored */ flush: async () => { do await start(); while (busy); return next === null; }, /** writes nothing more, ever */ stop: () => { off = true; next = null; clearTimeout(timer); }};
 }
 
 // ---- undo steps of the drawing last worked on, so they are still there after the phone has closed the app
 const KEY = 'drawing-undo', MOST = 3_000_000;
+export const dropSteps: Stmt = ['DELETE FROM app_state WHERE key=?', [KEY]];
 export const keepSteps = async (id: string, steps: string) => { await tx([steps.length > MOST ? ['DELETE FROM app_state WHERE key=?', [KEY]] : stateStmt(KEY, JSON.stringify({id, steps}))]); };
 export async function keptSteps(id: string): Promise<string | null> {
   const r = await one<{value: string}>('SELECT value FROM app_state WHERE key=?', [KEY]); if (!r) return null;

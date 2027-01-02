@@ -1,14 +1,14 @@
 /** A blank square grid for a plan, an elevation or a detail. Same fingers, same undo and same saving as the isometric. */
 import {useMemo, useRef, useState} from 'react';
-import {Row, Seg, useLengthPad, useUi} from '../../ui/kit';
+import {holdTaps, Row, Seg, useUi} from '../../ui/kit';
 import {STEP} from '../../domain/iso/project';
-import {renderSketch} from '../../domain/iso/render';
+import {inchMark, renderSketch} from '../../domain/iso/render';
 import type {Sketch} from '../../domain/iso/types';
 import {Frame, Glyph, Tool, UndoRedo} from './Frame';
 import type {Act} from './gesture';
 import {SQUARE_GRID} from './iso';
 import {Bubble} from './IsoEditor';
-import {TextSheet} from './panels';
+import {TextSheet, usePad} from './panels';
 import type {Open} from './session';
 import {addCircle, addDim, addLine, addText, end, half, move, near, pick, remove, setStyle, setText, type LineStyle, type Picked} from './sketch';
 import {Stage} from './Stage';
@@ -22,7 +22,7 @@ const VIEWS: Record<Sketch['view'], string> = {plan: 'Plan', front: 'Front view'
 type Going = {kind: 'new'; from: Pt; to: Pt; finger: Pt} | {kind: 'move'; p: Picked; by: Pt; finger: Pt} | {kind: 'pan'; view: View};
 
 export function SketchEditor({o}: {o: Open}) {
-  const s = o.hist!.now as Sketch, empty = !(s.lines.length + s.circles.length + s.dims.length + s.texts.length), ui = useUi(), pad = useLengthPad(), [mode, setMode] = useState<Mode>(empty ? 'draw' : 'select'), [what, setWhat] = useState<What>('pipe'), [sel, setSel] = useState<Picked | null>(null);
+  const s = o.hist!.now as Sketch, empty = !(s.lines.length + s.circles.length + s.dims.length + s.texts.length), ui = useUi(), pad = usePad(), [mode, setMode] = useState<Mode>(empty ? 'draw' : 'select'), [what, setWhat] = useState<What>('pipe'), [sel, setSel] = useState<Picked | null>(null);
   const [going, setGoing_] = useState<Going | null>(null), live = useRef<Going | null>(null), setGoing = (g: Going | null) => { live.current = g; setGoing_(g); }, [view, setView] = useState<View>({k: 1, x: 0, y: 0}), size = useRef<Pt>([0, 0]);
   const shown = going?.kind === 'move' ? move(s, going.p, going.by) : s, chosen = going?.kind === 'move' ? going.p.id : sel?.id, scene = useMemo(() => renderSketch(shown, {selected: chosen}), [s, chosen, going?.kind === 'move' ? going.by.join() : '']);
   const grid = (p: Pt): Pt => { const [x, y] = fromView(view, p); return [x / STEP, y / STEP]; }, whole = () => { const [w, h] = size.current; setView(empty ? {k: 1, x: Math.round(w / 2), y: Math.round(h / 2)} : fit(renderSketch(s).box, w, h, 30)); };
@@ -47,7 +47,7 @@ export function SketchEditor({o}: {o: Open}) {
     <Stage scene={scene} grid={SQUARE_GRID} view={view} setView={setView} onSize={sized} onAct={act} over={over} label={`${VIEWS[s.view]} sketch with ${s.lines.length} lines, ${s.circles.length} circles, ${s.dims.length} dimensions and ${s.texts.length} pieces of text. ${s.texts.map(t => t.text).join('. ')}`}>
       <div className="fit"><Tool label="Show the whole sketch" onClick={whole}><Glyph n="fit" /></Tool></div>{mode === 'draw' && !going && (empty || what === 'text') && <p className="hint">{what === 'text' ? 'Tap where the text goes.' : 'Drag one finger to draw. Two fingers move the page.'}</p>}
       {line && <Bubble at={line.finger} size={size.current} from={line.from} to={line.to} title={what === 'circle' ? `${rad * 2} across` : squares(line.to[0] - line.from[0], line.to[1] - line.from[1])} sub={what === 'circle' ? 'squares' : ''} />}{going?.kind === 'move' && <Bubble at={going.finger} size={size.current} from={[0, 0]} to={going.by} title={squares(...going.by)} sub="" />}
-      {sel && find && !going && <div className="edpanel" role="region" aria-label="Picked"><div className="head"><p>{sel.kind === 'line' ? WHATS.find(w => w[0] === find.style)![1] : sel.kind === 'circle' ? 'Circle' : find.text}</p><Tool label="Close this" onClick={() => setSel(null)}>Done</Tool></div><div className="acts">
+      {sel && find && !going && <div className="edpanel" role="region" aria-label="Picked"><div className="head"><p>{sel.kind === 'line' ? WHATS.find(w => w[0] === find.style)![1] : sel.kind === 'circle' ? 'Circle' : sel.kind === 'dim' ? inchMark(find.text!) : find.text}</p><Tool label="Close this" onClick={() => { holdTaps(); setSel(null); }}>Done</Tool></div><div className="acts">
         {sel.kind === 'line' && <Tool onClick={() => choose(STYLES, find.style!, 'Kind of line', st => { if (st !== find.style) o.set(setStyle(s, sel.id, st)); })}>Change line</Tool>}{sel.kind === 'dim' && <Tool main onClick={() => pad('Dimension', find.text!, v => { if (v !== find.text) o.set(setText(s, sel, v)); })}>Change figure</Tool>}{(sel.kind === 'text' || sel.kind === 'dim') && <Tool onClick={() => ui.open(<TextSheet title="Edit text" start={find.text} save={t => { if (t !== find.text) o.set(setText(s, sel, t)); }} />)}>Edit text</Tool>}
-        <Tool danger onClick={() => { o.set(remove(s, sel)); setSel(null); }}>Delete</Tool></div></div>}</Stage></Frame>;
+        <Tool danger onClick={() => { holdTaps(); o.set(remove(s, sel)); setSel(null); }}>Delete</Tool></div></div>}</Stage></Frame>;
 }

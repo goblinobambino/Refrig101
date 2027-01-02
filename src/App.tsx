@@ -1,7 +1,8 @@
-import {Component, lazy, Suspense, useEffect, useRef, type ReactNode} from 'react';
+import {Component, lazy, Suspense, useEffect, useRef, useSyncExternalStore, type ReactNode} from 'react';
 import {Callout, Empty, hasTyping, Page, TrustCtx, UiProvider, useUi} from './ui/kit';
 import {useRoute, type Route} from './ui/router';
 import {onSaveError, useSettings} from './ui/settings';
+import {onUnsaved, tryAgain, unsaved} from './db/unsaved';
 import {installUpdate, reloadOnlyWhen, useOffline} from './offline';
 import {BootCtx, type Boot} from './screens/shared';
 import {Icon} from './screens/icons';
@@ -43,8 +44,8 @@ function useScroll(raw: string) {
   }, [path]);
 }
 function Shell({boot}: {boot: Boot}) {
-  const route = useRoute(), s = useSettings(), ui = useUi(), off = useOffline(), main = useRef<HTMLElement>(null), first = useRef(true), at = route.path[0], path = route.raw.split('?')[0]; useScroll(route.raw);
-  useEffect(() => { reloadOnlyWhen(() => !hasTyping()); }, []);
+  const route = useRoute(), s = useSettings(), ui = useUi(), off = useOffline(), left = useSyncExternalStore(onUnsaved, unsaved), main = useRef<HTMLElement>(null), first = useRef(true), at = route.path[0], path = route.raw.split('?')[0]; useScroll(route.raw);
+  useEffect(() => { reloadOnlyWhen(() => !hasTyping() && !unsaved().length); }, []);
   useEffect(() => { onSaveError(m => boot.db && ui.toast(m)); }, [boot.db, ui]);
   useEffect(() => { const m = matchMedia('(prefers-color-scheme: dark)'), f = () => { const dark = s.theme === 'dark' || s.theme === 'auto' && m.matches; document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#17212a' : '#0a1217'); }; f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [s.theme]);
   useEffect(() => { if (first.current) { first.current = false; return; } if (!main.current?.contains(document.activeElement) || document.activeElement === document.body) main.current?.focus({preventScroll: true}); }, [path]);
@@ -54,6 +55,7 @@ function Shell({boot}: {boot: Boot}) {
       {!boot.db ? <Callout kind="warn" title="The app’s storage did not open"><p>Pipe tables, fittings and calculators work. Search, topics, documents and saving do not.</p><p>Close other windows of this app and open it again. Private browsing can also cause this.</p></Callout>
         : !boot.keeps ? <Callout kind="warn" title="Nothing you save now will be kept"><p>The app is open in another window, or this is a private window. Close the others and open the app again. You can still look things up.</p></Callout>
         : boot.content && <Callout kind="warn" title="The app’s content did not update"><p>Pipe tables and calculators work. Everything shows as unverified for now, because the checks you made may belong to older figures. None of them were changed.</p><p>Close the app and open it again.</p></Callout>}
+      {left.length > 0 && !(at === 'draw' && !route.path[2]) && <Callout kind="warn" title={left.length === 1 ? 'A drawing is not saved' : `${left.length} drawings are not saved`}><p>The phone could not store the last changes to {left.map((d, i) => <span key={d.id}>{i > 0 && ' and '}<a href={'#/draw/' + d.id}>“{d.name}”</a></span>)}. It may be out of space. Keep the app open. It keeps trying by itself.</p><button className="btn" onClick={tryAgain}>Try again now</button></Callout>}
       <Guard at={route.raw}><Suspense fallback={<p className="sub">Opening…</p>}>{screen(route, boot.db)}</Suspense></Guard></main>
     <nav className="tabs" aria-label="Main">{TABS.map(([t, icon, to, own]) => <a key={to} href={to} aria-current={(at === undefined ? to === '#/' : own.includes(at)) ? 'page' : undefined}><Icon n={icon} />{t}</a>)}</nav></>;
 }

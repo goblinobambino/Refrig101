@@ -1,8 +1,8 @@
 import {beforeEach, describe, expect, test} from 'vitest';
 import {strFromU8, strToU8, unzipSync, zipSync} from 'fflate';
 import {freshDb} from './db';
-import {makeBackup, openBackup, myCounts} from '../src/db/backup';
-import {addDrawing, addJob, deleteDrawing, deleteJob, drawingsIn, duplicateDrawing, editJob, job, jobs, keepSteps, keptSteps, latestDrawings, loadDrawing, renameDrawing, saver} from '../src/db/drawings';
+import {makeBackup, openBackup, myCounts, willGo} from '../src/db/backup';
+import {addDrawing, addJob, deleteDrawing, deleteJob, drawingsIn, duplicateDrawing, editJob, job, jobs, keepSteps, keptSteps, latestDrawings, loadDrawing, renameDrawing, retitled, saver} from '../src/db/drawings';
 import {favourites, notes, recents, resolve, saveNote, toggleFavourite, trackView} from '../src/db/repo';
 import {rebuildIndex, search} from '../src/db/search';
 import {tx} from '../src/db/client';
@@ -10,7 +10,10 @@ import {addNote, addRun, check, insertPart, newIso, setNode, setRun} from '../sr
 import {toScreen} from '../src/domain/iso/project';
 import {work} from '../src/domain/iso/engine';
 import type {Iso, Sketch} from '../src/domain/iso/types';
-import {begin, change, pack, redo, STEPS, undo, unpack} from '../src/screens/drawing/history';
+import {begin, change, every, pack, redo, STEPS, undo, unpack} from '../src/screens/drawing/history';
+import {dropAll, forget, lookAgain, NotStored, storeFirst, unsaved, watchOpen} from '../src/db/unsaved';
+import {splitQuestion} from '../src/screens/drawing/words';
+import {understood} from '../src/ui/kit';
 import {idle, SLOP, touch, type Act, type Touch} from '../src/screens/drawing/gesture';
 import {fit, fromView, pinch, reveal, toView, zoomAt} from '../src/screens/drawing/view';
 import {firstPen, onLevel, onRun, reverseFlow, shapeAt} from '../src/screens/drawing/iso';
@@ -99,4 +102,36 @@ describe('stored on the phone', () => {
     for (const [name, f] of bad) await expect(open(file, x => f(x.data.drawing[0])), name).rejects.toThrow(/Nothing on this phone was changed/); const o = await open(file, x => { x.data.drawing[0].job_id = 'nobody'; }); await expect(o.apply()).rejects.toThrow(/Nothing on this phone was changed/); expect((await jobs()).length).toBe(1);
   });
   test('one unreadable drawing does not spoil the backup, and is named', async () => { const j = await addJob('J'), i = await addDrawing(j, 'Bad one', U()); await addDrawing(j, 'Good one', U()); await tx([['UPDATE drawing SET body=? WHERE id=?', ['{', i]]]); const {file, missing, counts} = await makeBackup(true); expect(missing).toEqual(['drawing “Bad one”']); expect(counts.drawings).toBe(1); await (await openBackup(file)).apply(); expect((await drawingsIn(j)).map(x => x.title)).toEqual(['Good one']); });
+});
+
+describe('what a reviewer with real fingers broke', () => {
+  const pipe = {size: '2', sch: '40', joint: 'bw'} as const, el = () => { let d = addRun(newIso(), [0, 0, 0], [0, 0, 3], pipe).iso; d = addRun(d, [0, 0, 3], [4, 0, 3], pipe).iso; return setRun(d, 'r1', {length: "6'"}); };
+  test('asking for everything to be stored, with nothing waiting, answers at once', async () => {
+    const s = saver('x', () => {}, async () => {}); expect(await s.flush()).toBe(true); await s.save(newIso()); expect(await s.flush()).toBe(true); expect(s.pending()).toBe(false);
+  });
+  test('a failed save tries again by itself, waiting longer each time, and stops for good when told', async () => {
+    const waits: number[] = [], said: string[] = []; let fail = 3, n = 0; const s = saver('x', x => said.push(x), async () => { n++; if (fail-- > 0) throw new Error('full'); }, k => { waits.push(k); return 1; });
+    await s.save(newIso()); expect(said.at(-1)).toBe('failed'); await new Promise(r => setTimeout(r, 60)); expect(waits).toEqual([0, 1, 2]); expect(said.at(-1)).toBe('saved'); expect(n).toBe(4);
+    fail = 99; await s.save(newIso()); expect(await s.flush()).toBe(false); s.stop(); const at = n; await new Promise(r => setTimeout(r, 30)); expect(n).toBe(at); await s.save(newIso()); expect(n).toBe(at);
+  });
+  test('a backup and a restore refuse while a drawing is not stored, and a restore forgets what was open', async () => {
+    await freshDb(); const j = await addJob('J'), id = await addDrawing(j, 'L-1', newIso()), zip = new Blob([(await makeBackup(false)).file]); let stored = false, dropped = 0;
+    watchOpen(id, {name: () => 'L-1', failed: () => !stored, flush: async () => stored, drop: () => { dropped++; }}); lookAgain(); expect(unsaved()).toEqual([{id, name: 'L-1'}]);
+    await expect(makeBackup(false)).rejects.toThrow(/“L-1”.*No backup was made\./); const o = await openBackup(zip); await expect(o.apply()).rejects.toThrow(/Nothing was restored/); await expect(storeFirst('x', 'other')).resolves.toBeUndefined(); await expect(storeFirst('x')).rejects.toBeInstanceOf(NotStored);
+    stored = true; await o.apply(); expect(dropped).toBe(1); expect(unsaved()).toEqual([]); forget(id); dropAll();
+  });
+  test('a restore says what it would take away', () => {
+    const none = {drawings: 0, jobs: 0, notes: 0, documents: 0, specs: 0, models: 0, makers: 0, checks: 0, favourites: 0}; expect(willGo(none, {...none, drawings: 4})).toEqual(['This backup has no drawings. The 4 drawings on this phone will be removed.']);
+    expect(willGo(none, {...none, drawings: 1})).toEqual(['This backup has no drawings. The drawing on this phone will be removed.']); expect(willGo({...none, drawings: 1}, {...none, drawings: 4})).toEqual([]);
+  });
+  test('the title block follows a new name only when it had the old one', async () => {
+    const d = {...newIso(), title: {...newIso().title, drawing: 'A'}}; expect(retitled(d, 'A', 'B').title.drawing).toBe('B'); expect(retitled({...d, title: {...d.title, drawing: 'P-100'}}, 'A', 'B').title.drawing).toBe('P-100');
+    const h = every(change(begin(d), {...d, north: 1} as Iso), x => retitled(x, 'A', 'B')); expect(undo(h).now.title.drawing).toBe('B');
+    await freshDb(); const j = await addJob('J'), id = await addDrawing(j, 'A', d); await renameDrawing(id, 'B'); expect((await loadDrawing(id))!.drawing!.title.drawing).toBe('B'); const c = (await loadDrawing(await duplicateDrawing(id)))!; expect(c.drawing!.title.drawing).toBe(c.row.title);
+  });
+  test('the keypad says what it understood', () => { expect(understood(42, false)).toBe('3\'-6" · 1066.8 mm'); expect(understood(8, false)).toBe('8" · 203.2 mm'); expect(understood(0.125, false)).toMatch(/^1\/8"/); expect(understood(500 / 25.4, true)).toMatch(/^500 mm · /); });
+  test('a split run asks from an end that can be told from the other', () => {
+    const e = insertPart(el(), 'r1', {kind: 'valve', valve: 'globe', ends: 'bw', length: ''}), q = splitQuestion(e.iso, work(e.iso), e.split!); expect(q).toMatch(/^How far from the (top|bottom) end.* to the middle of the 2" globe valve/); expect(e.iso.runs.filter(r => r.length).length).toBe(0);
+    const b = addRun(el(), [0, 0, 1], [0, 3, 1], pipe); expect(splitQuestion(b.iso, work(b.iso), b.split!)).toMatch(/to the middle of the .*tee/i);
+  });
 });

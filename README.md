@@ -15,4 +15,5 @@ See `ARCHITECTURE.md` for how it is put together. The first version is kept on t
 
 ## For whoever works on the code
 `npm install`, then `npm run dev` (try it), `npm test`, `npm run build`, `npm run e2e` and `npm run e2e:drawing` (full tests with the server switched off), `npm run report` (rewrites REPORT.md).
+`node tests/e2e-upgrade.cjs` checks that saved work survives an update from the published version.
 `sh tools/publish.sh` builds the app and puts it on the `gh-pages` branch, which is what the phone installs.

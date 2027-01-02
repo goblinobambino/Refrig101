@@ -3,12 +3,13 @@ import {useState} from 'react';
 import {Btn, Empty, Page, Pair, Row, Section, Seg, Text, useUi} from '../../ui/kit';
 import {go} from '../../ui/router';
 import {today} from '../../db/client';
-import {addDrawing, addJob, deleteDrawing, deleteJob, drawingsIn, duplicateDrawing, editJob, job, jobs, renameDrawing, type DrawingRow, type Job} from '../../db/drawings';
+import {addDrawing, addJob, deleteDrawing, deleteJob, drawingsIn, duplicateDrawing, editJob, job, jobs, type DrawingRow, type Job} from '../../db/drawings';
 import {newIso} from '../../domain/iso/edit';
 import type {Sketch, TitleBlock} from '../../domain/iso/types';
 import {Failed, Sure, useSaving} from '../library/parts';
 import {niceDate, SaveBar, TrackView, useBoot, useLive} from '../shared';
-import {forgetSession} from './session';
+import {storeFirst} from '../../db/unsaved';
+import {forgetSession, rename} from './session';
 import {newSketch} from './sketch';
 import './drawing.css';
 
@@ -38,12 +39,12 @@ function NewDrawing({j, kind}: {j: Job; kind: 'iso' | 'sketch'}) {
 }
 export function RenameDrawing({d, done}: {d: {id: string; title: string}; done?: () => void}) {
   const ui = useUi(), s = useSaving(), [title, setTitle] = useState(d.title);
-  return <form onSubmit={e => { e.preventDefault(); void s.save(async () => { await renameDrawing(d.id, title); ui.close(); done?.(); ui.toast('Renamed.'); }); }}><h2>Rename drawing</h2><Text label="Drawing name" required value={title} onChange={setTitle} /><Failed text={s.error} /><Pair><Btn onClick={ui.close}>Cancel</Btn><Btn main type="submit" disabled={s.busy || !title.trim()}>Save</Btn></Pair></form>;
+  return <form onSubmit={e => { e.preventDefault(); void s.save(async () => { await rename(d.id, title); ui.close(); done?.(); ui.toast('Renamed.'); }); }}><h2>Rename drawing</h2><Text label="Drawing name" required value={title} onChange={setTitle} /><Failed text={s.error} /><Pair><Btn onClick={ui.close}>Cancel</Btn><Btn main type="submit" disabled={s.busy || !title.trim()}>Save</Btn></Pair></form>;
 }
 function DrawingSheet({d}: {d: DrawingRow}) {
   const ui = useUi(), s = useSaving();
   return <><h2>{d.title}</h2><p className="sub">{drawingSub(d)}</p><Btn main onClick={() => { ui.close(); go('#/draw/' + d.id); }}>Open</Btn><Btn onClick={() => ui.open(<RenameDrawing d={d} />)}>Rename</Btn>
-    <Btn disabled={s.busy} onClick={() => void s.save(async () => { await duplicateDrawing(d.id); ui.close(); ui.toast('Copied. The copy is at the top.'); })}>Duplicate</Btn><Failed text={s.error} />
+    <Btn disabled={s.busy} onClick={() => void s.save(async () => { await storeFirst('It was not copied.', d.id); await duplicateDrawing(d.id); ui.close(); ui.toast('Copied. The copy is at the top.'); })}>Duplicate</Btn><Failed text={s.error} />
     <Btn danger onClick={() => ui.open(<Sure title={`Delete “${d.title}”?`} yes="Delete drawing" run={async () => { await deleteDrawing(d.id); forgetSession(d.id); ui.close(); ui.toast('Drawing deleted.'); }}><p>The drawing and its undo steps go for good. A note you wrote about it is kept under Saved.</p></Sure>)}>Delete</Btn><Btn onClick={ui.close}>Close</Btn></>;
 }
 export function JobPage({id}: {id: string}) {

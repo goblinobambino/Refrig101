@@ -6,6 +6,8 @@ export const begin = <T>(now: T): History<T> => ({past: [], now, next: []});
 export const change = <T>(h: History<T>, now: T): History<T> => now === h.now ? h : {past: [...h.past, h.now].slice(-STEPS), now, next: []};
 export const undo = <T>(h: History<T>): History<T> => h.past.length ? {past: h.past.slice(0, -1), now: h.past.at(-1)!, next: [h.now, ...h.next]} : h;
 export const redo = <T>(h: History<T>): History<T> => h.next.length ? {past: [...h.past, h.now], now: h.next[0], next: h.next.slice(1)} : h;
+/** The same change to every step. Steps that do not need it stay the same value. */
+export const every = <T>(h: History<T>, f: (d: T) => T): History<T> => ({past: h.past.map(f), now: f(h.now), next: h.next.map(f)});
 
 // ---- writing the steps down. Most steps share nearly everything with the next one, so each different part is written once.
 type Obj = Record<string, unknown>;

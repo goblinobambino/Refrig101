@@ -16,7 +16,7 @@ export const Tool = ({label, on, main, danger, bad, grow, disabled, onClick, chi
 function Saving({o}: {o: Open}) {
   const {keeps} = useBoot();
   if (!keeps) return <div className="ed-warn" role="alert"><span>This window is not saving. What you draw is lost when it closes.</span></div>;
-  return o.save === 'failed' ? <div className="ed-warn" role="alert"><span>Not saved. The phone may be out of space. Keep this open.</span><Tool onClick={o.retry}>Try again</Tool></div> : o.refused ? <div className="ed-warn" role="alert"><span>That change could not be kept, so it was not made. Text may be too long.</span></div> : null;
+  return o.save === 'failed' ? <div className="ed-warn" role="alert"><span>Not saved. The phone may be out of space. Keep this open. It keeps trying.</span><Tool onClick={o.retry}>Try again</Tool></div> : o.refused ? <div className="ed-warn" role="alert"><span>That change could not be kept, so it was not made. Text may be too long.</span></div> : null;
 }
 export const UndoRedo = ({o, moved}: {o: Open; moved: (way: 'undo' | 'redo') => void}) => <><Tool label="Undo" disabled={!o.hist?.past.length} onClick={() => { o.undo(); moved('undo'); }}><Glyph n="undo" /></Tool><Tool label="Redo" disabled={!o.hist?.next.length} onClick={() => { o.redo(); moved('redo'); }}><Glyph n="redo" /></Tool></>;
 
