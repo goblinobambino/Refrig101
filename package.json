@@ -9,7 +9,8 @@
     "test": "vitest run --dir tests",
     "e2e": "node tests/e2e.cjs",
     "preview": "vite preview",
-    "report": "vitest run --dir tools"
+    "report": "vitest run --dir tools",
+    "e2e:drawing": "node tests/e2e-drawing.cjs"
   },
   "dependencies": {
     "@sqlite.org/sqlite-wasm": "^3.55.0-build1",

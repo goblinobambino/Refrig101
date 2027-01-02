@@ -2,7 +2,7 @@
 
 An offline iPhone reference app for industrial refrigeration mechanics and pipefitters.
 
-**To put it on your iPhone, follow [INSTALL.md](INSTALL.md).** Check results, blanks and what to confirm are in [REPORT.md](REPORT.md).
+**To put it on your iPhone, follow [INSTALL.md](INSTALL.md).** Check results, blanks and what to confirm are in [REPORT.md](REPORT.md). How to draw is in [DRAWING.md](DRAWING.md).
 
 The trade topics that come with it are samples written by AI to show how pages work. Do not work from them.
 
@@ -14,5 +14,5 @@ The trade topics that come with it are samples written by AI to show how pages w
 See `ARCHITECTURE.md` for how it is put together. The first version is kept on the `version-1` branch.
 
 ## For whoever works on the code
-`npm install`, then `npm run dev` (try it), `npm test`, `npm run build`, `npm run e2e` (full test with the server switched off), `npm run report` (rewrites REPORT.md).
+`npm install`, then `npm run dev` (try it), `npm test`, `npm run build`, `npm run e2e` and `npm run e2e:drawing` (full tests with the server switched off), `npm run report` (rewrites REPORT.md).
 `sh tools/publish.sh` builds the app and puts it on the `gh-pages` branch, which is what the phone installs.
